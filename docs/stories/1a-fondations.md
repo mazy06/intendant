@@ -2,17 +2,19 @@
 
 > Source : [roadmap](../../cadrage/10-roadmap.md), bloc 1a (≈ 3,5 semaines). Le bloc dépasse largement 3 jours : il est découpé en tranches verticales, chacune testable de bout en bout.
 
-| # | Story | Contexte | Estimation | Dépend de |
-|---|---|---|---|---|
-| S0 | Dépôt, outillage qualité, CI, ADR fondateurs | (tous) | 1 j | — |
-| **S1** | **Configuration effective d'une UO, avec l'origine de chaque valeur, et refus des surcharges interdites** | `organisation` | 2,5 j | S0 |
-| S2 | Validation du pack par JSON Schema versionné ; résolution `env://` et `vault://` | `organisation` | 2 j | S1 |
-| S3 | Import de l'arbre des UO et des utilisateurs depuis un export SCIM ; cohérence avec les surcharges | `organisation` | 2,5 j | S1 |
-| S4 | Journal d'audit chaîné (hash précédent) et traces OpenTelemetry | `socle` | 2 j | S0 |
-| S5 | Passerelle LLM : port, routage par UO et confidentialité, coût par UO, budgets avec coupure, adaptateur compatible OpenAI | `socle` | 3 j | S1, S4 |
-| S6 | Orchestration LangGraph minimale : `WorkflowRunner`, checkpointer Postgres, pause et reprise | `socle` | 2,5 j | S4 |
-| S7 | `docker compose` : Postgres + pgvector, Redis, Langfuse ; API FastAPI (santé, OpenAPI) | `socle` | 1,5 j | S0 |
-| S8 | Squelette Angular : connexion OIDC + PKCE, client généré, écran « configuration effective d'une UO » | `frontend` | 3 j | S1, S7 |
+| # | Story | Contexte | Estimation | Dépend de | Issue |
+|---|---|---|---|---|---|
+| S0 | Dépôt, outillage qualité, CI, ADR fondateurs | (tous) | 1 j | — | [#1](https://github.com/mazy06/morphic-ai/issues/1) |
+| **S1** | **Configuration effective d'une UO, avec l'origine de chaque valeur, et refus des surcharges interdites** | `organisation` | 2,5 j | S0 | [#2](https://github.com/mazy06/morphic-ai/issues/2) |
+| S2 | Validation du pack par JSON Schema versionné ; résolution `env://` et `vault://` | `organisation` | 2 j | S1 | [#3](https://github.com/mazy06/morphic-ai/issues/3) |
+| S3 | Import de l'arbre des UO et des utilisateurs depuis un export SCIM ; cohérence avec les surcharges | `organisation` | 2,5 j | S1 | [#4](https://github.com/mazy06/morphic-ai/issues/4) |
+| S4 | Journal d'audit chaîné (hash précédent) et traces OpenTelemetry | `socle` | 2 j | S0 | [#5](https://github.com/mazy06/morphic-ai/issues/5) |
+| S5 | Passerelle LLM : port, routage par UO et confidentialité, coût par UO, budgets avec coupure, adaptateur compatible OpenAI | `socle` | 3 j | S1, S4 | [#6](https://github.com/mazy06/morphic-ai/issues/6) |
+| S6 | Orchestration LangGraph minimale : `WorkflowRunner`, checkpointer Postgres, pause et reprise | `socle` | 2,5 j | S4 | [#7](https://github.com/mazy06/morphic-ai/issues/7) |
+| S7 | `docker compose` : Postgres + pgvector, Redis, Langfuse ; API FastAPI (santé, OpenAPI) | `socle` | 1,5 j | S0 | [#8](https://github.com/mazy06/morphic-ai/issues/8) |
+| S8 | Squelette Angular : connexion OIDC + PKCE, client généré, écran « configuration effective d'une UO » | `frontend` | 3 j | S1, S7 | [#9](https://github.com/mazy06/morphic-ai/issues/9) |
+
+Chaque story est suivie dans son issue GitHub, avec sa Definition of Done ; une PR qui la livre contient « Closes #n ».
 
 Total ≈ 20 jours de travail, cohérent avec 3,5 semaines.
 
