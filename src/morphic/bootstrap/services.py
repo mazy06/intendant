@@ -15,6 +15,7 @@ from opentelemetry.trace import TracerProvider
 from morphic.organisation.infrastructure.audit import SocleAuditTrail
 from morphic.organisation.infrastructure.directory import JsonDirectoryRepository, ScimExportReader
 from morphic.organisation.infrastructure.json_schema import JsonSchemaPackChecker
+from morphic.organisation.infrastructure.llm_policy import PackLlmPolicy
 from morphic.organisation.infrastructure.secrets import (
     EnvSecretResolver,
     SchemeSecretResolver,
@@ -33,12 +34,30 @@ from morphic.organisation.public import (
 )
 from morphic.socle.audit.infrastructure.jsonl_log import JsonlAuditLog, SystemClock
 from morphic.socle.audit.public import AuditRecorder, VerifyAuditLog
+from morphic.socle.llm.infrastructure.catalog import YamlModelCatalog
+from morphic.socle.llm.infrastructure.ledger import JsonlCostLedger
+from morphic.socle.llm.infrastructure.providers import (
+    AnthropicProvider,
+    OpenAICompatibleProvider,
+    ProviderRouter,
+    SimulatedProvider,
+)
+from morphic.socle.llm.public import LlmGateway, LlmProvider, MonthlySpending
 from morphic.socle.observabilite.tracing import OtelTracer, configure_tracing
 
 _PRODUCT_DATA = Path(__file__).resolve().parents[1] / "organisation" / "infrastructure" / "data"
+_MODEL_CATALOG = (
+    Path(__file__).resolve().parents[1]
+    / "socle"
+    / "llm"
+    / "infrastructure"
+    / "data"
+    / "models.yaml"
+)
 # État local d'un pack, exclu de Git par son propre .gitignore : annuaire et journal d'audit.
 DIRECTORY_SNAPSHOT = Path(".morphic") / "annuaire.json"
 AUDIT_LOG = Path(".morphic") / "audit.jsonl"
+COST_LEDGER = Path(".morphic")  # un fichier `couts-AAAA-MM.jsonl` par mois
 # Le contexte organisation porte les fonctions du socle : configuration et annuaire.
 ORGANISATION_PRODUCT = "socle"
 _LOCAL_ACCOUNT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
@@ -72,6 +91,48 @@ def build_pack_services(
         import_directory=ImportDirectory(pack, directory, audit, tracer),
         directory=DirectoryQueries(directory, audit, tracer),
     )
+
+
+def build_llm_gateway(
+    pack_dir: Path,
+    environ: Mapping[str, str] | None = None,
+    tracer_provider: TracerProvider | None = None,
+    provider: LlmProvider | None = None,
+) -> LlmGateway:
+    """`provider` : fournisseur imposé (tests) ; sinon `MORPHIC_LLM_SIMULATION=1` pour une
+    démonstration sans clé, ou les vrais fournisseurs du catalogue."""
+    env = os.environ if environ is None else environ
+    otel = tracer_provider if tracer_provider is not None else _tracer_provider(env)
+    actor = audit_actor(env)
+    catalog = YamlModelCatalog(_MODEL_CATALOG)
+    if provider is None:
+        provider = (
+            SimulatedProvider()
+            if env.get("MORPHIC_LLM_SIMULATION") == "1"
+            else ProviderRouter(
+                {
+                    "anthropic": AnthropicProvider(),
+                    "openai_compatible": OpenAICompatibleProvider(catalog.endpoints, env),
+                }
+            )
+        )
+    services = build_pack_services(pack_dir, env, otel)
+    return LlmGateway(
+        policies=PackLlmPolicy(services.resolve),
+        catalog=catalog,
+        provider=provider,
+        ledger=JsonlCostLedger(pack_dir / COST_LEDGER),
+        audit=AuditRecorder(
+            JsonlAuditLog(pack_dir / AUDIT_LOG), SystemClock(), actor, ORGANISATION_PRODUCT
+        ),
+        tracer=OtelTracer(otel, product=ORGANISATION_PRODUCT),
+        clock=SystemClock(),
+        actor=actor,
+    )
+
+
+def build_llm_spending(pack_dir: Path) -> MonthlySpending:
+    return MonthlySpending(JsonlCostLedger(pack_dir / COST_LEDGER))
 
 
 def build_audit_verifier(pack_dir: Path) -> VerifyAuditLog:

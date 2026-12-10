@@ -72,6 +72,7 @@ def test_hash_covers_every_field() -> None:
         "outcome": "refuse",
         "details": (("utilisateurs", 4),),
         "previous_hash": "f" * 64,
+        "resource": "claude-sonnet-5-5",
     }
     for name, value in changes.items():
         assert dataclasses.replace(event, **{name: value}).computed_hash() != event.hash, name
@@ -195,3 +196,17 @@ def test_any_single_deletion_is_detected(index: int, length: int) -> None:
     del events[min(index, length - 1)]
 
     assert not verify_chain(events, anchor=anchor).intact
+
+
+def test_resource_is_hashed_only_when_set_so_older_events_keep_their_hash() -> None:
+    event = next_event(None, _entry(), T0)
+
+    assert "resource" not in event.canonical()
+    with_model = next_event(None, dataclasses.replace(_entry(), resource="local/modele-de"), T0)
+    assert with_model.canonical()["resource"] == "local/modele-de"
+    assert with_model.hash != event.hash
+
+
+def test_resource_must_be_an_identifier() -> None:
+    with pytest.raises(InvalidAuditEntryError, match="resource"):
+        dataclasses.replace(_entry(), resource="Modèle d'Alice")

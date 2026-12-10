@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from morphic.socle.audit.application.ports import AuditLog, Clock
 from morphic.socle.audit.domain.journal import AuditEntry, ChainReport, verify_chain
@@ -22,6 +22,10 @@ class AuditRecorder:
     actor: str
     product: str
 
+    def for_product(self, product: str) -> AuditRecorder:
+        """Même journal et même acteur, pour un autre produit (une passerelle en sert plusieurs)."""
+        return replace(self, product=product)
+
     def record(
         self,
         action: str,
@@ -29,6 +33,7 @@ class AuditRecorder:
         *,
         outcome: str,
         details: Mapping[str, int] | None = None,
+        resource: str = "",
     ) -> None:
         entry = AuditEntry(
             actor=self.actor,
@@ -37,6 +42,7 @@ class AuditRecorder:
             action=action,
             outcome=outcome,
             details=tuple(sorted((details or {}).items())),
+            resource=resource,
         )
         self.log.append(entry, self.clock.now())
 

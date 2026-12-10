@@ -219,3 +219,53 @@ Pack et export SCIM de démonstration de S3 ; secret fictif passé par l'environ
 2. La consultation d'un membre est auditée avec son UO de rattachement mais sans son identifiant de connexion (donnée personnelle) : l'audit dit qui a consulté l'annuaire, pas qui a été consulté.
 3. Le journal est propre à chaque pack (`<pack>/.morphic/audit.jsonl`), comme l'annuaire importé.
 4. Le paramètre `security.audit` du pack ne désactive pas l'audit : l'audit ne peut pas être désactivé depuis l'application.
+
+## [S5] Passerelle LLM : routage, coût et budget par UO
+
+**En tant que** responsable du budget IA d'une BU
+**je veux** que chaque appel LLM passe par une passerelle qui route, mesure et plafonne
+**afin de** maîtriser le coût et la confidentialité par UO.
+
+**Produit / contexte :** socle / `socle.llm` — **Issue :** [#6](https://github.com/mazy06/morphic-ai/issues/6)
+
+### Critères d'acceptation
+- Un port `LlmProvider` et trois adaptateurs : Anthropic (SDK officiel), compatible OpenAI (`/chat/completions` : Mistral, vLLM, Ollama, Bedrock via passerelle) et simulé pour la démonstration.
+- Le modèle vient de la configuration effective de l'UO (`llm.default`) ; une tâche sensible part vers `llm.sensitive_tasks`, et elle est refusée avant l'envoi si l'UO n'en impose aucun.
+- Le coût de chaque appel est imputé à l'UO, au produit et à l'acteur ; un appel qui dépasserait le budget mensuel de l'UO ou d'un de ses ancêtres (`budgets.llm_monthly_eur`) est refusé avant l'envoi.
+- Chaque appel, refusé ou non, écrit un événement d'audit `llm.complete` et une trace, sans les instructions ni les données.
+- Aucun appel réel en test.
+
+### Règles et exemples
+| Règle | Exemple | Résultat |
+|---|---|---|
+| Modèle par défaut | `exemple-france/bu-services`, tâche ordinaire | `claude-sonnet-5-5` |
+| Tâche sensible | `exemple-deutschland/bu-equipements` | `local/modele-heberge-en-allemagne` |
+| Tâche sensible sans modèle imposé | `exemple-france/bu-services` | refusée, rien n'est envoyé |
+| Budget de l'UO | 199,99 € dépensés sur 200 € | refusé avant l'envoi |
+| Budget de l'entité | la BU allemande a dépensé 399,99 € | l'entité (400 €) est refusée |
+| Budget d'une sœur | `bu-services` à 199,99 € | `bu-equipements` passe |
+| Coût | 1 000 jetons en entrée, 500 en sortie, Sonnet | 0,006020 € (prix publics à 0,86 €/$) |
+| Repli du fournisseur | Opus répond à la place de Sonnet | coût au prix d'Opus |
+
+### Hors périmètre
+Cache sémantique, évaluation des modèles, masquage des PII avant envoi, sortie structurée validée (`structured()`), plongements (`embed()`), streaming, tableau de bord des dépenses.
+
+### Sécurité (STRIDE)
+- **Divulgation :** tâche sensible sans repli ; ni prompt ni réponse dans le journal, les traces, les logs ou le registre ; erreurs sans contenu ; instructions et données envoyées séparément (`system` / `user`).
+- **Déni de service financier :** réservation sous verrou exclusif avant l'envoi : deux appels simultanés ne consomment pas ensemble le même reste de budget.
+- **Répudiation :** chaque appel audité avec l'acteur, l'UO, le produit, le modèle, les jetons et le coût.
+- **Altération :** registre en ajout seul, 0600, `O_NOFOLLOW`, hors Git ; registre illisible = aucun appel.
+
+### Données de test
+Pack de démonstration ; fournisseur simulé ; serveur HTTP local qui imite les API Anthropic et OpenAI.
+
+### Estimation
+3 jours.
+
+### Hypothèses prises (à confirmer)
+1. Prix : prix publics des fournisseurs convertis au taux fixe `usd_to_eur: 0.86` du catalogue ; un modèle hébergé par le client coûte 0 € à la passerelle.
+2. Une UO sans `budgets.llm_monthly_eur` hérite du budget de son parent ; sans aucun budget (valeur produit 0 €), seuls les modèles gratuits passent.
+3. Le coût estimé avant l'envoi compte la sortie au maximum demandé (`--max-jetons`, 4 000 par défaut en CLI).
+4. Une tâche sensible est déclarée par le produit appelant (`--sensible`) ; la passerelle ne classe pas les données elle-même.
+5. L'acteur imputé est celui de l'audit (`MORPHIC_ACTOR` ou `local:<compte>`).
+

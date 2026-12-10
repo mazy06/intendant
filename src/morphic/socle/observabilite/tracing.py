@@ -1,8 +1,9 @@
 """Traces OpenTelemetry des traitements, avec l'UO et le produit en attributs.
 
-Seuls trois attributs sont posés : `morphic.uo`, `morphic.product` et, en cas d'échec,
-`morphic.error.type` (nom de la classe d'erreur). Les exceptions ne sont pas enregistrées
-dans la trace : leur message peut citer une donnée de l'entrée.
+Attributs posés : `morphic.uo`, `morphic.product`, ceux que l'appelant fournit (identifiants
+techniques) et, en cas d'échec, `morphic.error.type` (nom de la classe d'erreur).
+Les exceptions ne sont pas enregistrées dans la trace : leur message peut citer une donnée
+de l'entrée.
 
 Export OTLP (HTTP/protobuf) activé par les variables standard `OTEL_EXPORTER_OTLP_ENDPOINT`
 ou `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` ; `OTEL_SDK_DISABLED=true` coupe tout ;
@@ -38,8 +39,20 @@ class OtelTracer:
         self._product = product
 
     @contextmanager
-    def span(self, name: str, org_unit: str) -> Iterator[None]:
-        attributes = {"morphic.uo": org_unit, "morphic.product": self._product}
+    def span(
+        self,
+        name: str,
+        org_unit: str,
+        product: str | None = None,
+        attributes: Mapping[str, str] | None = None,
+    ) -> Iterator[None]:
+        """`product` remplace le produit par défaut ; `attributes` : identifiants techniques
+        choisis par l'appelant (tâche, modèle), jamais une donnée de l'entrée."""
+        attributes = {
+            **(attributes or {}),
+            "morphic.uo": org_unit,
+            "morphic.product": product or self._product,
+        }
         with self._tracer.start_as_current_span(
             name, attributes=attributes, record_exception=False, set_status_on_exception=False
         ) as span:

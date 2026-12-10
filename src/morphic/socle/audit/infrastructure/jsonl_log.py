@@ -123,6 +123,7 @@ def _parse(number: int, raw: bytes) -> AuditEvent | CorruptRecord:
             details=tuple(sorted(document["details"].items())),
             previous_hash=document["previous_hash"],
             hash=document["hash"],
+            resource=document.get("resource", ""),
         )
     except (KeyError, TypeError, AttributeError, ValueError):
         return CorruptRecord(number, "événement hors format")

@@ -100,3 +100,17 @@ def test_sdk_can_be_disabled() -> None:
     env = {"OTEL_SDK_DISABLED": "true", "OTEL_EXPORTER_OTLP_ENDPOINT": "http://collecteur:4318"}
 
     assert configure_tracing(env).exporting_to is None
+
+
+def test_caller_can_set_the_product_and_technical_attributes(
+    tracer: OtelTracer, exporter: InMemorySpanExporter
+) -> None:
+    with tracer.span("llm.complete", "fr", "documents", {"morphic.task": "extraction"}):
+        pass
+
+    (span,) = exporter.get_finished_spans()
+    assert dict(span.attributes or {}) == {
+        "morphic.uo": "fr",
+        "morphic.product": "documents",
+        "morphic.task": "extraction",
+    }
