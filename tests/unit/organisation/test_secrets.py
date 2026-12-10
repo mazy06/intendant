@@ -81,8 +81,9 @@ def test_secret_value_never_shows_its_content() -> None:
 
 
 def test_secret_values_compare_by_content_without_revealing_it() -> None:
-    assert SecretValue("a") == SecretValue("a")
-    assert SecretValue("a") != SecretValue("b")
+    distinct = {SecretValue("a"), SecretValue("a"), SecretValue("b")}
+
+    assert len(distinct) == 2
 
 
 def test_references_are_found_in_flat_values() -> None:
