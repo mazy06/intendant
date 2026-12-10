@@ -64,6 +64,10 @@ jobs:
 
       - name: Valider le pack de démonstration
         run: uv run morphic pack validate packs/exemple-groupe
+      - name: Valider la démonstration docker compose
+        run: |
+          docker compose config -q
+          docker compose --profile langfuse config -q
 
       - name: Analyse SonarQube et quality gate
         if: env.SONAR_TOKEN != ''

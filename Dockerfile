@@ -1,5 +1,6 @@
 # Image de Morphic : construction avec uv, exécution sans uv ni outils de build, utilisateur non root.
-# Aujourd'hui l'image porte la CLI (`morphic pack ...`) ; l'API FastAPI arrive avec la story S7.
+# Par défaut l'image lance l'API (`morphic serve`) ; toute autre commande de la CLI reste possible
+# (`docker run <image> pack validate packs/exemple-groupe`).
 
 FROM python:3.12-slim AS build
 COPY --from=ghcr.io/astral-sh/uv:0.8 /uv /usr/local/bin/uv
@@ -16,8 +17,13 @@ FROM python:3.12-slim AS runtime
 RUN useradd --create-home --uid 10001 morphic
 COPY --from=build --chown=morphic:morphic /app/.venv /app/.venv
 COPY --chown=morphic:morphic packs /app/packs
+# État local du pack de démonstration (journal d'audit, traitements) : volume dans compose.
+RUN install -d -o morphic -g morphic -m 0700 /app/packs/exemple-groupe/.morphic
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 WORKDIR /app
 USER morphic
+EXPOSE 8000
+HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
+  CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=2)"]
 ENTRYPOINT ["morphic"]
-CMD ["--help"]
+CMD ["serve", "--host", "0.0.0.0"]

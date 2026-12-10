@@ -19,9 +19,30 @@ Socle commun et 4 produits métier (Documents, Données, Connaissances et demand
 | 1a Fondations | S4 Journal d'audit chaîné et traces OpenTelemetry | ✅ |
 | 1a Fondations | S5 Passerelle LLM : routage, coût et budget par UO | ✅ |
 | 1a Fondations | S6 Traitement en étapes avec pause humaine et reprise (LangGraph) | ✅ |
-| 1a Fondations | S7 et S8 | À faire, voir [docs/stories/1a-fondations.md](docs/stories/1a-fondations.md) |
+| 1a Fondations | S7 Démonstration `docker compose` et API FastAPI (santé, OpenAPI) | ✅ |
+| 1a Fondations | S8 | À faire, voir [docs/stories/1a-fondations.md](docs/stories/1a-fondations.md) |
 
 ## Démarrer
+
+Avec Docker, toute la démonstration en une commande ([ADR-0009](docs/adr/0009-api-et-demonstration-compose.md)) :
+
+```bash
+docker compose up
+```
+
+L'API répond sur http://localhost:8000 : `/health` (état des dépendances), `/v1/configuration-effective?uo=exemple-deutschland/bu-equipements` (configuration effective d'une UO, secrets masqués), `/docs` (documentation interactive). Son contrat est versionné dans [`docs/api/openapi.json`](docs/api/openapi.json). Pour ajouter Langfuse, qui reçoit les traces de l'API :
+
+```bash
+docker compose --profile langfuse up
+```
+
+```bash
+docker compose --profile langfuse run --rm langfuse-secrets cat /secrets/connexion.txt
+```
+
+La seconde commande affiche l'adresse (http://localhost:3000) et le compte de démonstration, dont le mot de passe est généré au premier lancement. `docker compose --profile langfuse down -v` efface tout, secrets compris. L'API n'a pas encore d'authentification (S8) : elle n'est publiée que sur l'hôte local.
+
+Sans Docker, avec la CLI :
 
 ```bash
 uv sync
@@ -36,6 +57,7 @@ uv run morphic llm spend packs/exemple-groupe
 uv run morphic workflow start packs/exemple-groupe approbation_depense \
   --uo exemple-deutschland/bu-equipements --entree reference=R-42 --entree montant=3000
 uv run morphic workflow decide packs/exemple-groupe <identifiant> --uo exemple-deutschland --decision approuve
+uv run morphic serve   # API sur http://127.0.0.1:8000
 ```
 
 `resolve` affiche chaque paramètre effectif et le fichier qui l'a fixé ; avec `--secrets`, il résout les références de secrets (`env://`, `vault://`) et les affiche masquées. `validate` refuse (code de sortie 1) un pack qui ne respecte pas son JSON Schema, contient une référence de secret mal formée, ou dont une BU assouplit une règle de sécurité du groupe ou modifie une valeur verrouillée. `directory import` lit un export d'annuaire SCIM 2.0 : les UO et les utilisateurs suivent alors la structure réelle du client, et une surcharge qui vise une UO absente de l'annuaire rend le pack invalide.
@@ -56,12 +78,12 @@ Les règles de développement (DoR, BDD, TDD, architecture hexagonale, contrôle
 
 ## Architecture
 
-Monolithe modulaire, hexagonal par contexte métier ([ADR-0001](docs/adr/0001-monolithe-modulaire-hexagonal.md)) ; orchestration LangGraph cantonnée à l'infrastructure ([ADR-0002](docs/adr/0002-langgraph-pour-l-orchestration.md)) ; règles de fusion de la configuration déclarées ([ADR-0003](docs/adr/0003-politique-de-fusion-declarative.md)) ; secrets passés par référence ([ADR-0004](docs/adr/0004-secrets-par-reference.md)) ; annuaire importé en instantané local ([ADR-0005](docs/adr/0005-annuaire-importe-en-instantane.md)) ; journal d'audit chaîné et traces OpenTelemetry derrière des ports ([ADR-0006](docs/adr/0006-journal-d-audit-chaine.md)) ; passerelle LLM avec réservation du coût ([ADR-0007](docs/adr/0007-passerelle-llm.md)) ; traitements en étapes avec pause humaine ([ADR-0008](docs/adr/0008-orchestration-workflowrunner.md)).
+Monolithe modulaire, hexagonal par contexte métier ([ADR-0001](docs/adr/0001-monolithe-modulaire-hexagonal.md)) ; orchestration LangGraph cantonnée à l'infrastructure ([ADR-0002](docs/adr/0002-langgraph-pour-l-orchestration.md)) ; règles de fusion de la configuration déclarées ([ADR-0003](docs/adr/0003-politique-de-fusion-declarative.md)) ; secrets passés par référence ([ADR-0004](docs/adr/0004-secrets-par-reference.md)) ; annuaire importé en instantané local ([ADR-0005](docs/adr/0005-annuaire-importe-en-instantane.md)) ; journal d'audit chaîné et traces OpenTelemetry derrière des ports ([ADR-0006](docs/adr/0006-journal-d-audit-chaine.md)) ; passerelle LLM avec réservation du coût ([ADR-0007](docs/adr/0007-passerelle-llm.md)) ; traitements en étapes avec pause humaine ([ADR-0008](docs/adr/0008-orchestration-workflowrunner.md)) ; API FastAPI et démonstration `docker compose` ([ADR-0009](docs/adr/0009-api-et-demonstration-compose.md)).
 
 ```
 src/morphic/
 ├── shared_kernel/   bootstrap/
-├── socle/           # audit, llm (passerelle), orchestration (LangGraph), observabilite
+├── socle/           # audit, llm (passerelle), orchestration (LangGraph), sante, observabilite
 └── organisation/    # UO, configuration hiérarchique (domain, application, infrastructure, entrypoints)
 packs/exemple-groupe/  # pack de démonstration : 3 BU, 2 pays
 tests/                 # unit, contract, bdd (Gherkin en français), architecture
