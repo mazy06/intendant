@@ -1,0 +1,25 @@
+# Refuse une pull request sans user story liée ou dont la Definition of Done n'est pas remplie.
+# Relancé quand la description est modifiée : cocher une case suffit à relancer le contrôle.
+name: Definition of Done
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  definition-of-done:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Vérifier la story liée et la DoD
+        env:
+          # Passée par variable d'environnement, jamais interpolée dans le script : une
+          # description de PR est une entrée non fiable (injection de commandes).
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: python scripts/verifier_pr.py .github/definition-of-done.md

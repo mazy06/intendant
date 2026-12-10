@@ -1,0 +1,95 @@
+# Pipeline de déploiement continu.
+#
+#   push sur main  → contrôles qualité → image Docker (ghcr.io) → test de fumée → staging
+#   tag v*.*.*     → contrôles qualité → image Docker versionnée  → production (approbation)
+#
+# Le déploiement sur AWS (k3s + Helm, roadmap bloc 1e) s'active avec la variable de dépôt
+# DEPLOY_ENABLED=true une fois l'infrastructure créée ; avant, les jobs de déploiement
+# sont ignorés et la pipeline s'arrête à l'image publiée.
+name: Déploiement
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploiement-${{ github.ref }}
+  cancel-in-progress: false   # ne jamais interrompre un déploiement en cours
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  qualite:
+    uses: ./.github/workflows/qualite.yml
+    secrets: inherit
+
+  image:
+    needs: qualite
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=sha,format=long
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+      - name: Construire l'image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: morphic:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Test de fumée (CLI et pack de démonstration dans l'image)
+        run: |
+          docker run --rm morphic:test --help
+          docker run --rm morphic:test pack validate packs/exemple-groupe
+          docker run --rm morphic:test pack resolve packs/exemple-groupe --ou exemple-france/bu-services
+      - name: Publier l'image
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+
+  staging:
+    needs: image
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    uses: ./.github/workflows/deployer.yml
+    with:
+      environment: staging
+      image: ghcr.io/${{ github.repository }}@${{ needs.image.outputs.digest }}
+    secrets: inherit
+
+  production:
+    needs: image
+    if: startsWith(github.ref, 'refs/tags/v') && vars.DEPLOY_ENABLED == 'true'
+    uses: ./.github/workflows/deployer.yml
+    with:
+      environment: production
+      image: ghcr.io/${{ github.repository }}@${{ needs.image.outputs.digest }}
+    secrets: inherit

@@ -1,0 +1,51 @@
+# Déploie une image (par digest, jamais par tag mobile) dans un environnement GitHub.
+# L'environnement porte ses protections : « production » exige une approbation manuelle.
+#
+# Prérequis (bloc 1e) par environnement :
+#   variables AWS_ROLE_ARN, AWS_REGION (eu-west-3), CLUSTER_NAME ; secret KUBECONFIG_B64
+#   chart Helm dans deploy/helm/morphic
+# Authentification AWS par OIDC : aucune clé d'accès longue durée dans GitHub.
+name: Déployer
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      image:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  id-token: write   # jeton OIDC pour assumer le rôle AWS
+
+jobs:
+  deployer:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: azure/setup-helm@v4
+      - name: Accès au cluster k3s
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}
+        run: |
+          mkdir -p ~/.kube
+          echo "$KUBECONFIG_B64" | base64 -d > ~/.kube/config
+          chmod 600 ~/.kube/config
+      - name: Helm upgrade
+        env:
+          IMAGE: ${{ inputs.image }}
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          helm upgrade --install morphic deploy/helm/morphic \
+            --namespace "morphic-$ENVIRONMENT" --create-namespace \
+            --set image.reference="$IMAGE" \
+            --values "deploy/helm/morphic/values-$ENVIRONMENT.yaml" \
+            --atomic --wait --timeout 10m
