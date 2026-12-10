@@ -29,8 +29,12 @@ test-all:
 cov:
 	uv run pytest -m "unit or contract or bdd or security" --cov --cov-branch --cov-report=term-missing
 
+# Exception temporaire : orjson 3.13.0 (dépendance de langgraph et langsmith) a quatre
+# alertes sans version corrigée publiée. À retirer dès qu'elle existe, voir l'issue #58.
+ORJSON_SANS_CORRECTIF = PYSEC-2026-4403 PYSEC-2026-4404 PYSEC-2026-4405 PYSEC-2026-4406
+
 audit:
-	uv run pip-audit
+	uv run pip-audit $(addprefix --ignore-vuln ,$(ORJSON_SANS_CORRECTIF))
 
 bench:
 	uv run pytest -m slow tests/performance --benchmark-only
