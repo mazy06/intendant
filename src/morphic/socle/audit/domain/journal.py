@@ -25,6 +25,8 @@ _ORG_UNIT = re.compile(r"(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*
 _TOKEN = re.compile(r"[a-z][a-z0-9_]*")
 _ACTION = re.compile(r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+")
 _HASH = re.compile(r"[0-9a-f]{64}")
+# Ressource visée : identifiant technique, éventuellement préfixé (`local/modele-x`).
+_RESOURCE = re.compile(r"(?:[a-z0-9][a-z0-9._-]*(?:/[a-z0-9][a-z0-9._-]*)*)?")
 
 
 class InvalidAuditEntryError(ValueError):
@@ -36,6 +38,7 @@ class AuditEntry:
     """Ce qu'un cas d'usage déclare : qui, pour quelle UO et quel produit, quoi, avec quel effet.
 
     `org_unit` vide : le groupe. `details` : compteurs nommés, par exemple `(("utilisateurs", 3),)`.
+    `resource` : ce sur quoi porte l'action (un modèle, par exemple), vide si sans objet.
     """
 
     actor: str
@@ -44,8 +47,10 @@ class AuditEntry:
     action: str
     outcome: str
     details: tuple[tuple[str, int], ...] = ()
+    resource: str = ""
 
     def __post_init__(self) -> None:
+        _check("resource", self.resource, _RESOURCE)
         _check("actor", self.actor, _ACTOR)
         _check("org_unit", self.org_unit, _ORG_UNIT)
         _check("product", self.product, _TOKEN)
@@ -68,9 +73,18 @@ class AuditEvent:
     details: tuple[tuple[str, int], ...]
     previous_hash: str
     hash: str
+    resource: str = ""
 
     def __post_init__(self) -> None:
-        AuditEntry(self.actor, self.org_unit, self.product, self.action, self.outcome, self.details)
+        AuditEntry(
+            self.actor,
+            self.org_unit,
+            self.product,
+            self.action,
+            self.outcome,
+            self.details,
+            self.resource,
+        )
         if self.timestamp.utcoffset() != timedelta(0):
             raise InvalidAuditEntryError("timestamp : horodatage UTC attendu")
         if type(self.sequence) is not int or self.sequence < 1:
@@ -79,8 +93,12 @@ class AuditEvent:
         _check("hash", self.hash, _HASH)
 
     def canonical(self) -> dict[str, object]:
-        """Champs hachés, dans une forme stable : c'est aussi la forme écrite au journal."""
-        return {
+        """Champs hachés, dans une forme stable : c'est aussi la forme écrite au journal.
+
+        `resource` n'y figure que s'il est renseigné : les événements écrits avant son
+        introduction gardent le même hash.
+        """
+        canonical: dict[str, object] = {
             "sequence": self.sequence,
             "timestamp": self.timestamp.astimezone(UTC).isoformat(timespec="microseconds"),
             "actor": self.actor,
@@ -91,6 +109,9 @@ class AuditEvent:
             "details": dict(self.details),
             "previous_hash": self.previous_hash,
         }
+        if self.resource:
+            canonical["resource"] = self.resource
+        return canonical
 
     def computed_hash(self) -> str:
         payload = json.dumps(self.canonical(), sort_keys=True, separators=(",", ":"))
@@ -129,6 +150,7 @@ def next_event(previous: AuditEvent | None, entry: AuditEntry, at: datetime) -> 
         details=tuple(sorted(entry.details)),
         previous_hash=GENESIS_HASH if previous is None else previous.hash,
         hash=GENESIS_HASH,
+        resource=entry.resource,
     )
     return replace(draft, hash=draft.computed_hash())
 

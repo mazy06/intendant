@@ -17,7 +17,8 @@ Socle commun et 4 produits métier (Documents, Données, Connaissances et demand
 | 1a Fondations | S2 Schéma du pack et références de secrets | ✅ |
 | 1a Fondations | S3 Import de l'annuaire (SCIM 2.0) | ✅ |
 | 1a Fondations | S4 Journal d'audit chaîné et traces OpenTelemetry | ✅ |
-| 1a Fondations | S5 à S8 | À faire, voir [docs/stories/1a-fondations.md](docs/stories/1a-fondations.md) |
+| 1a Fondations | S5 Passerelle LLM : routage, coût et budget par UO | ✅ |
+| 1a Fondations | S6 à S8 | À faire, voir [docs/stories/1a-fondations.md](docs/stories/1a-fondations.md) |
 
 ## Démarrer
 
@@ -27,11 +28,17 @@ uv run morphic pack validate packs/exemple-groupe
 uv run morphic pack resolve packs/exemple-groupe --ou exemple-deutschland/bu-equipements
 uv run morphic directory import packs/exemple-groupe --scim packs/exemple-groupe/annuaire-demo
 uv run morphic audit verify packs/exemple-groupe
+echo "Facture 118" | MORPHIC_LLM_SIMULATION=1 uv run morphic llm complete packs/exemple-groupe \
+  --uo exemple-deutschland/bu-equipements --produit documents --tache extraction \
+  --instructions "Extrais le montant." --sensible
+uv run morphic llm spend packs/exemple-groupe
 ```
 
 `resolve` affiche chaque paramètre effectif et le fichier qui l'a fixé ; avec `--secrets`, il résout les références de secrets (`env://`, `vault://`) et les affiche masquées. `validate` refuse (code de sortie 1) un pack qui ne respecte pas son JSON Schema, contient une référence de secret mal formée, ou dont une BU assouplit une règle de sécurité du groupe ou modifie une valeur verrouillée. `directory import` lit un export d'annuaire SCIM 2.0 : les UO et les utilisateurs suivent alors la structure réelle du client, et une surcharge qui vise une UO absente de l'annuaire rend le pack invalide.
 
 Les actions sensibles (import de l'annuaire, consultation d'un membre, résolution des secrets) sont inscrites dans un journal d'audit chaîné par hash, `<pack>/.morphic/audit.jsonl`, hors Git. `audit verify` détecte toute modification, suppression ou insertion ; notez la tête qu'il affiche hors du journal et repassez-la avec `--ancre` pour détecter aussi une troncature ([ADR-0006](docs/adr/0006-journal-d-audit-chaine.md)). L'acteur vient de `MORPHIC_ACTOR` (par exemple `oidc:<sujet>`), sinon du compte système (`local:<compte>`). Les traitements sont tracés en OpenTelemetry avec `morphic.uo` et `morphic.product` : définissez `OTEL_EXPORTER_OTLP_ENDPOINT` (par exemple `http://localhost:4318`) pour les exporter en OTLP.
+
+Tout appel à un modèle passe par la passerelle `morphic llm` ([ADR-0007](docs/adr/0007-passerelle-llm.md)) : le modèle vient de la configuration de l'UO, une tâche `--sensible` part vers le modèle imposé par `llm.sensitive_tasks` (ou est refusée), et le coût est réservé avant l'envoi sur le budget mensuel de l'UO et de ses ancêtres (code de sortie 1 en cas de refus). Les dépenses sont dans `<pack>/.morphic/couts-AAAA-MM.jsonl`, hors Git. Sans `MORPHIC_LLM_SIMULATION=1`, les modèles Anthropic utilisent `ANTHROPIC_API_KEY` (ou un profil `ant auth login`), et le modèle allemand `MORPHIC_LLM_LOCAL_DE_URL`.
 
 ## Qualité
 
@@ -48,7 +55,7 @@ Monolithe modulaire, hexagonal par contexte métier ([ADR-0001](docs/adr/0001-mo
 ```
 src/morphic/
 ├── shared_kernel/   bootstrap/
-├── socle/           # audit (journal chaîné, hexagonal), observabilite (OpenTelemetry)
+├── socle/           # audit (journal chaîné), llm (passerelle), observabilite (OpenTelemetry)
 └── organisation/    # UO, configuration hiérarchique (domain, application, infrastructure, entrypoints)
 packs/exemple-groupe/  # pack de démonstration : 3 BU, 2 pays
 tests/                 # unit, contract, bdd (Gherkin en français), architecture

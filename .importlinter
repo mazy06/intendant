@@ -19,6 +19,7 @@ layers =
 containers =
     morphic.organisation
     morphic.socle.audit
+    morphic.socle.llm
 
 [importlinter:contract:entrypoints-sans-infrastructure]
 name = Les entrypoints reçoivent les adaptateurs par injection, sans importer l'infrastructure
@@ -26,9 +27,11 @@ type = forbidden
 source_modules =
     morphic.organisation.entrypoints
     morphic.socle.audit.entrypoints
+    morphic.socle.llm.entrypoints
 forbidden_modules =
     morphic.organisation.infrastructure
     morphic.socle.audit.infrastructure
+    morphic.socle.llm.infrastructure
     morphic.socle.observabilite
 
 [importlinter:contract:domaine-pur]
@@ -145,3 +148,36 @@ source_modules =
 forbidden_modules =
     opentelemetry
     morphic.socle.observabilite
+
+[importlinter:contract:llm-coeur-sans-fournisseur]
+name = Le domaine et l'application de la passerelle LLM ne connaissent aucun fournisseur
+type = forbidden
+source_modules =
+    morphic.socle.llm.domain
+    morphic.socle.llm.application
+forbidden_modules =
+    anthropic
+    openai
+    httpx
+    urllib
+    opentelemetry
+    morphic.socle.observabilite
+    morphic.socle.audit
+    morphic.bootstrap
+
+[importlinter:contract:sdk-confines-a-la-passerelle]
+name = Seuls les adaptateurs de la passerelle LLM importent les SDK des fournisseurs
+type = forbidden
+source_modules =
+    morphic.organisation
+    morphic.socle.audit
+    morphic.socle.observabilite
+    morphic.socle.llm.domain
+    morphic.socle.llm.application
+    morphic.socle.llm.entrypoints
+    morphic.bootstrap
+forbidden_modules =
+    anthropic
+    openai
+; La racine de composition instancie les adaptateurs : seul l'import direct est interdit.
+allow_indirect_imports = True

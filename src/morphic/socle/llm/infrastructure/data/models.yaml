@@ -1,0 +1,29 @@
+# Catalogue des modèles de la passerelle LLM (story S5).
+# Prix publics du fournisseur, en dollars par million de jetons, convertis en euros au taux
+# `usd_to_eur` : à fixer et mettre à jour par le contrôle de gestion du client.
+usd_to_eur: 0.86
+models:
+  claude-opus-5-5:
+    provider: anthropic
+    provider_model: claude-opus-5-5
+    hosting: anthropic
+    usd_per_mtok: { input: 4.00, output: 20.00 }
+  claude-sonnet-5-5:
+    provider: anthropic
+    provider_model: claude-sonnet-5-5
+    hosting: anthropic
+    usd_per_mtok: { input: 2.00, output: 10.00 }
+  claude-haiku-5-5:
+    provider: anthropic
+    provider_model: claude-haiku-5-5
+    hosting: anthropic
+    usd_per_mtok: { input: 0.10, output: 0.50 }
+  # Modèle servi par le client (vLLM, Ollama…) dans son centre de données allemand.
+  # Coût marginal nul pour la passerelle : l'infrastructure est imputée ailleurs.
+  local/modele-heberge-en-allemagne:
+    provider: openai_compatible
+    provider_model: modele-heberge-en-allemagne
+    hosting: client-de
+    base_url_env: MORPHIC_LLM_LOCAL_DE_URL
+    api_key_env: MORPHIC_LLM_LOCAL_DE_KEY
+    usd_per_mtok: { input: 0, output: 0 }

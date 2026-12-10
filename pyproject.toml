@@ -5,6 +5,7 @@ description = "Enterprise AI that takes the shape of your organization: shared c
 requires-python = ">=3.12"
 license = "Apache-2.0"
 dependencies = [
+  "anthropic>=2.19.0",
   "jsonschema>=4.26.0",
   "opentelemetry-api>=1.46.1",
   "opentelemetry-exporter-otlp-proto-http>=1.46.1",
@@ -82,6 +83,8 @@ max-statements = 30
 # TRY003 : les erreurs portent volontairement un message métier contextualisé (fichier,
 # paramètre, valeur héritée) ; le cadrage exige « un message précis » quand un pack est refusé.
 "src/**" = ["TRY003"]
+# Commandes Typer : chaque option de la ligne de commande est un paramètre de la fonction.
+"src/morphic/**/entrypoints/cli.py" = ["TRY003", "PLR0913", "PLR0917"]
 # Scripts de CI : leur sortie standard est le message lu dans l'onglet Checks de la PR.
 "scripts/**" = ["T201"]
 "tests/**" = ["TRY003", "S101", "PLR2004", "ARG001", "FBT001", "FBT003"]
