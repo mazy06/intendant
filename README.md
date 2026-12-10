@@ -23,7 +23,8 @@ Socle commun et 4 produits métier (Documents, Données, Connaissances et demand
 | 1a Fondations | S8 Interface Angular : connexion OIDC + PKCE, configuration effective d'une UO | ✅ |
 | 1b Données de démo | S9 Générateur déterministe : organisation, annuaire, référentiels | ✅ |
 | 1b Données de démo | S10 Factures, avoirs et commandes FR / DE, PDF et formats électroniques, vérité terrain | ✅ |
-| 1b Données de démo | S11 et S12 | À faire, voir [docs/stories/1b-donnees-demo.md](docs/stories/1b-donnees-demo.md) et les [issues](https://github.com/mazy06/morphic-ai/milestones) |
+| 1b Données de démo | S11 Catalogue de défauts volontaires paramétrable | ✅ |
+| 1b Données de démo | S12 | À faire, voir [docs/stories/1b-donnees-demo.md](docs/stories/1b-donnees-demo.md) et les [issues](https://github.com/mazy06/morphic-ai/milestones) |
 
 ## Démarrer
 
@@ -47,10 +48,12 @@ docker compose --profile langfuse up
 
 `docker compose --profile langfuse down -v` efface tout, secrets compris. Tout est publié sur l'hôte local uniquement.
 
-Groupe fictif complet et reproductible (1 500 salariés, fournisseurs FR / DE, référentiels, vérité terrain), voir [ADR-0011](docs/adr/0011-generateur-de-donnees-de-demonstration.md). Il comprend environ 600 documents d'achat (commandes, factures, avoirs en PDF français et allemands ; Factur-X, CII, UBL et XRechnung), la position de chaque champ (`verite-terrain/documents.jsonl`) et le jeu d'évaluation du produit A (`evaluation/produit-a.jsonl`), voir [ADR-0012](docs/adr/0012-documents-d-achat-et-factures-electroniques.md) :
+Groupe fictif complet et reproductible (1 500 salariés, fournisseurs FR / DE, référentiels, vérité terrain), voir [ADR-0011](docs/adr/0011-generateur-de-donnees-de-demonstration.md). Il comprend environ 600 documents d'achat (commandes, factures, avoirs en PDF français et allemands ; Factur-X, CII, UBL et XRechnung), la position de chaque champ (`verite-terrain/documents.jsonl`) et le jeu d'évaluation du produit A (`evaluation/produit-a.jsonl`), voir [ADR-0012](docs/adr/0012-documents-d-achat-et-factures-electroniques.md). Environ 38 % des documents reçus portent un défaut volontaire annoté avec le comportement attendu (scans de travers et tamponnés, lots de factures, doublons, erreurs de totaux, changement d'IBAN, instructions cachées, fournisseur inconnu, mélange de langues) ; les instructions cachées forment la suite d'injection `evaluation/injection-produit-a.jsonl`, voir [ADR-0013](docs/adr/0013-defauts-volontaires-des-documents-de-demonstration.md) :
 
 ```bash
 uv run morphic demo generate --seed 42 --profile eti-standard --out demo
+uv run morphic demo generate --out demo-propre --sans-defauts            # jeu sans défaut
+uv run morphic demo generate --out demo-scans --defauts defauts.json     # ex. {"scan": 30}
 uv run morphic directory import packs/exemple-groupe --scim demo/annuaire
 make einvoices   # validation KoSIT (EN 16931, XRechnung) des factures électroniques, docker requis
 ```
