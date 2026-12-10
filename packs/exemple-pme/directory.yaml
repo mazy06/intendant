@@ -1,0 +1,4 @@
+# Mapping annuaire → UO : le groupe SCIM GRP-PME donne l'entité unique.
+mappings:
+  - group: GRP-PME
+    org_unit: exemple-pme

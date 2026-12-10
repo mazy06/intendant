@@ -18,3 +18,7 @@ prive/
 
 # Instantanés locaux (annuaire importé : données personnelles)
 .morphic/
+
+# Sorties du générateur de démonstration (morphic demo generate)
+/demo/
+/demo-*/

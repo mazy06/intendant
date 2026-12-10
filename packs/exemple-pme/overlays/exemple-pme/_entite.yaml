@@ -1,0 +1,6 @@
+# Exemple PME SARL (entité unique, FR, Odoo)
+connectors:
+  erp: { type: odoo, endpoint: env://ODOO_PME_URL }
+products:
+  documents:
+    einvoice_formats: [facturx]

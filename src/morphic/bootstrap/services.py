@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING
 
 from opentelemetry.trace import TracerProvider
 
+from morphic.demo.infrastructure.files import JsonFilesDatasetWriter
+from morphic.demo.public import GenerateDemoGroup
 from morphic.organisation.infrastructure.approval_policy import PackApprovalPolicy
 from morphic.organisation.infrastructure.audit import SocleAuditTrail
 from morphic.organisation.infrastructure.directory import JsonDirectoryRepository, ScimExportReader
@@ -245,3 +247,8 @@ def _secret_resolver(env: Mapping[str, str]) -> SchemeSecretResolver:
         else UnconfiguredSecretResolver("Vault non configuré (VAULT_ADDR et VAULT_TOKEN absents)")
     )
     return SchemeSecretResolver(env=EnvSecretResolver(env), vault=vault)
+
+
+def build_demo_generator() -> GenerateDemoGroup:
+    """Générateur du groupe fictif, écrit en fichiers (S9)."""
+    return GenerateDemoGroup(JsonFilesDatasetWriter())
