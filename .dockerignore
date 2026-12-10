@@ -16,3 +16,6 @@ skills-tests-workspace
 !README.md
 # État local des packs : annuaire importé (données personnelles) et journal d'audit
 **/.morphic
+
+# Interface Angular : image séparée (frontend/Dockerfile)
+frontend

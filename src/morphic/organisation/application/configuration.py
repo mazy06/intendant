@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from morphic.organisation.application.directory import DirectoryQueries, ImportDirectory
 from morphic.organisation.application.errors import (
+    AccessDeniedError,
     InvalidPackError,
     MissingSecretsError,
     OrganisationError,
@@ -40,6 +41,7 @@ from morphic.organisation.domain.secrets import (
 )
 
 SECRETS_ACTION = "pack.secrets.resolve"
+READ_ACTION = "configuration.read"
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +67,34 @@ class ResolveEffectiveConfiguration:
             return True
         directory = self.directory.load() if self.directory is not None else None
         return directory is not None and directory.contains(org_unit)
+
+
+@dataclass(frozen=True, slots=True)
+class ReadEffectiveConfiguration:
+    """Consultation par un membre de l'annuaire : ses UO et leurs descendantes seulement.
+
+    `audit` est attribué à l'utilisateur. Un refus est audité, une lecture ne l'est pas
+    (aucun secret n'est révélé). Une UO inconnue est refusée comme une UO interdite :
+    la réponse ne dit pas si elle existe.
+    """
+
+    resolve: ResolveEffectiveConfiguration
+    directory: DirectoryRepository
+    audit: AuditTrail
+
+    def readable_units(self, user_name: str) -> tuple[OrgUnitPath, ...]:
+        directory = self.directory.load()
+        return directory.readable_by(user_name) if directory is not None else ()
+
+    def execute(self, user_name: str, org_unit: OrgUnitPath) -> Resolution:
+        """Lève `AccessDeniedError` hors du périmètre de l'utilisateur."""
+        if org_unit not in self.readable_units(user_name):
+            self.audit.record(READ_ACTION, org_unit.value, outcome="refuse")
+            reason = "UO hors de votre périmètre"
+            if self.directory.load() is None:
+                reason = "annuaire non importé : aucun périmètre connu"
+            raise AccessDeniedError(reason)
+        return self.resolve.execute(org_unit)
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,6 +215,7 @@ class PackServices:
     runtime: ResolveRuntimeConfiguration
     import_directory: ImportDirectory
     directory: DirectoryQueries
+    read: ReadEffectiveConfiguration
 
 
 def _reference_errors(file: PackFile) -> Iterator[ConfigViolation]:

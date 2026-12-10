@@ -22,6 +22,7 @@ containers =
     morphic.socle.llm
     morphic.socle.orchestration
     morphic.socle.sante
+    morphic.socle.identite
 
 [importlinter:contract:entrypoints-sans-infrastructure]
 name = Les entrypoints reçoivent les adaptateurs par injection, sans importer l'infrastructure
@@ -32,12 +33,14 @@ source_modules =
     morphic.socle.llm.entrypoints
     morphic.socle.orchestration.entrypoints
     morphic.socle.sante.entrypoints
+    morphic.socle.identite.entrypoints
 forbidden_modules =
     morphic.organisation.infrastructure
     morphic.socle.audit.infrastructure
     morphic.socle.llm.infrastructure
     morphic.socle.orchestration.infrastructure
     morphic.socle.sante.infrastructure
+    morphic.socle.identite.infrastructure
     morphic.socle.observabilite
 
 [importlinter:contract:domaine-pur]
@@ -226,7 +229,30 @@ source_modules =
     morphic.socle.sante.domain
     morphic.socle.sante.application
     morphic.socle.sante.infrastructure
+    morphic.socle.identite.domain
+    morphic.socle.identite.application
+    morphic.socle.identite.infrastructure
 forbidden_modules =
     fastapi
     starlette
     uvicorn
+
+[importlinter:contract:jwt-confine-a-l-identite]
+name = Les jetons ne sont décodés que par l'infrastructure d'identité
+type = forbidden
+source_modules =
+    morphic.organisation
+    morphic.shared_kernel
+    morphic.socle.audit
+    morphic.socle.llm
+    morphic.socle.observabilite
+    morphic.socle.orchestration
+    morphic.socle.sante
+    morphic.socle.identite.domain
+    morphic.socle.identite.application
+    morphic.socle.identite.entrypoints
+    morphic.bootstrap
+forbidden_modules =
+    jwt
+; La racine de composition instancie l'adaptateur : seul l'import direct est interdit.
+allow_indirect_imports = True

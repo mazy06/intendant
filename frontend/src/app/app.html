@@ -1,0 +1,11 @@
+<mat-toolbar>
+  <span class="brand">Morphic</span>
+  <span class="spacer"></span>
+  @if (user) {
+    <span class="user">{{ user }}</span>
+    <button mat-button type="button" (click)="logout()">Se déconnecter</button>
+  }
+</mat-toolbar>
+<main>
+  <router-outlet />
+</main>

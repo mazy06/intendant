@@ -1,11 +1,12 @@
 # Démonstration locale de Morphic.
 #
-#   docker compose up                     API, Postgres + pgvector, Redis
+#   docker compose up                     interface, API, Keycloak, Postgres + pgvector, Redis
 #   docker compose --profile langfuse up  ... et Langfuse, qui reçoit les traces de l'API
 #
-# Tout est publié sur l'hôte local uniquement : l'API n'a pas encore d'authentification (S8).
-# Postgres et Redis ne sont joignables que depuis le réseau de la démonstration, sans mot
-# de passe ; les secrets de Langfuse sont générés au premier lancement (voir README).
+# Interface : http://localhost:4200. Comptes et mots de passe, générés au premier lancement :
+#   docker compose run --rm secrets cat /secrets/connexion.txt
+# Tout est publié sur l'hôte local uniquement. Postgres et Redis ne sont joignables que depuis
+# le réseau de la démonstration, sans mot de passe.
 name: morphic
 
 x-langfuse-env: &langfuse-env
@@ -32,34 +33,89 @@ x-langfuse-env: &langfuse-env
   LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
 
 x-langfuse-depends: &langfuse-depends
-  langfuse-secrets: { condition: service_completed_successfully }
+  secrets: { condition: service_completed_successfully }
   postgres: { condition: service_healthy }
   langfuse-redis: { condition: service_healthy }
   clickhouse: { condition: service_healthy }
   minio: { condition: service_healthy }
 
 services:
+  # Secrets de la démonstration, générés une fois dans un volume (un fichier par service).
+  secrets:
+    image: busybox:1.37@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+    command: ["sh", "/init/secrets.sh"]
+    volumes:
+      - demo-secrets:/secrets
+      - ./deploy/compose/secrets.sh:/init/secrets.sh:ro
+
+  web:
+    build: ./frontend
+    image: morphic-web:local
+    ports: ["127.0.0.1:4200:8080"]
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
   api:
     build: .
     image: morphic:local
-    # Les variables d'export vers Langfuse n'existent que si le profil `langfuse` a tourné.
+    # Annuaire de démonstration importé à chaque démarrage (idempotent) : il donne le
+    # périmètre de chaque utilisateur. Export des traces seulement si Langfuse tourne.
     entrypoint:
       - sh
       - -c
-      - "[ -r /run/demo/api.env ] && . /run/demo/api.env; exec morphic serve --host 0.0.0.0"
+      - >-
+        morphic directory import packs/exemple-groupe --scim packs/exemple-groupe/annuaire-demo
+        && { ! getent hosts langfuse-web >/dev/null || . /run/demo/langfuse-api.env; }
+        && exec morphic serve --host 0.0.0.0
     environment:
       MORPHIC_DATABASE_URL: postgresql://morphic@postgres:5432/morphic
       MORPHIC_REDIS_URL: redis://redis:6379
       MORPHIC_ACTOR: local:demo
+      # Émetteur vu du navigateur ; clés lues par le réseau interne.
+      MORPHIC_OIDC_ISSUER: http://localhost:8080/realms/morphic
+      MORPHIC_OIDC_JWKS_URL: http://keycloak:8080/realms/morphic/protocol/openid-connect/certs
+      MORPHIC_OIDC_AUDIENCE: morphic-api
       OTEL_SERVICE_NAME: morphic-api
     ports: ["127.0.0.1:8000:8000"]
     volumes:
       - morphic-etat:/app/packs/exemple-groupe/.morphic
-      - langfuse-secrets:/run/demo:ro
+      - demo-secrets:/run/demo:ro
     depends_on:
+      secrets: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
-      langfuse-secrets: { condition: service_completed_successfully, required: false }
+      keycloak: { condition: service_healthy }
+      langfuse-web: { condition: service_healthy, required: false }
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
+    entrypoint:
+      - /bin/bash
+      - -c
+      - ". /run/demo/keycloak.env && exec /opt/keycloak/bin/kc.sh start-dev --import-realm"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    ports: ["127.0.0.1:8080:8080"]
+    volumes:
+      - ./deploy/compose/keycloak:/opt/keycloak/data/import:ro
+      - demo-secrets:/run/demo:ro
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    healthcheck:
+      # Pas de curl dans l'image : requête HTTP par /dev/tcp sur le port de gestion.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3
+          && grep -q UP <&3
+      interval: 5s
+      timeout: 5s
+      retries: 40
     restart: unless-stopped
 
   postgres:
@@ -92,14 +148,6 @@ services:
 
   # --- Profil `langfuse` : observabilité des traitements et des appels LLM ---------------
 
-  langfuse-secrets:
-    profiles: [langfuse]
-    image: busybox:1.37@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
-    command: ["sh", "/init/secrets.sh"]
-    volumes:
-      - langfuse-secrets:/secrets
-      - ./deploy/compose/langfuse/secrets.sh:/init/secrets.sh:ro
-
   langfuse-web:
     profiles: [langfuse]
     image: docker.langfuse.com/langfuse/langfuse:4@sha256:ed03010e8828b168dea6d14bad61550053f6ed7f60cf5e8e6bed87346bb20e9e
@@ -114,7 +162,7 @@ services:
       LANGFUSE_INIT_USER_EMAIL: admin@morphic.test
       LANGFUSE_INIT_USER_NAME: Admin démo
     ports: ["127.0.0.1:3000:3000"]
-    volumes: ["langfuse-secrets:/run/demo:ro"]
+    volumes: ["demo-secrets:/run/demo:ro"]
     depends_on: *langfuse-depends
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/api/public/health"]
@@ -128,7 +176,7 @@ services:
     image: docker.langfuse.com/langfuse/langfuse-worker:4@sha256:4082c3b1e6af8b90c26cadf6315bab8d175fec28eb02b2240f86627a1eab968c
     entrypoint: ["dumb-init", "--", "sh", "-c", ". /run/demo/langfuse.env && exec ./worker/entrypoint.sh node worker/dist/index.js"]
     environment: *langfuse-env
-    volumes: ["langfuse-secrets:/run/demo:ro"]
+    volumes: ["demo-secrets:/run/demo:ro"]
     depends_on: *langfuse-depends
     restart: unless-stopped
 
@@ -143,9 +191,9 @@ services:
     volumes:
       - clickhouse-data:/var/lib/clickhouse
       - clickhouse-logs:/var/log/clickhouse-server
-      - langfuse-secrets:/run/demo:ro
+      - demo-secrets:/run/demo:ro
     depends_on:
-      langfuse-secrets: { condition: service_completed_successfully }
+      secrets: { condition: service_completed_successfully }
     healthcheck:
       test: wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1
       interval: 5s
@@ -161,9 +209,9 @@ services:
       MINIO_ROOT_USER: minio
     volumes:
       - minio-data:/data
-      - langfuse-secrets:/run/demo:ro
+      - demo-secrets:/run/demo:ro
     depends_on:
-      langfuse-secrets: { condition: service_completed_successfully }
+      secrets: { condition: service_completed_successfully }
     healthcheck:
       test: ["CMD", "mc", "ready", "local"]
       interval: 2s
@@ -175,9 +223,9 @@ services:
     profiles: [langfuse]
     image: redis:8-alpine@sha256:2bde1a2433be5f310d1be735ac9024348caee9e03de84e20f17bc324d8c04177
     entrypoint: ["sh", "-c", ". /run/demo/redis.env && exec docker-entrypoint.sh redis-server --requirepass \"$$REDIS_AUTH\" --maxmemory-policy noeviction"]
-    volumes: ["langfuse-secrets:/run/demo:ro"]
+    volumes: ["demo-secrets:/run/demo:ro"]
     depends_on:
-      langfuse-secrets: { condition: service_completed_successfully }
+      secrets: { condition: service_completed_successfully }
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 3s
@@ -188,7 +236,7 @@ services:
 volumes:
   morphic-etat:
   postgres-data:
-  langfuse-secrets:
+  demo-secrets:
   clickhouse-data:
   clickhouse-logs:
   minio-data:

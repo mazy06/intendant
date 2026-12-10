@@ -41,14 +41,14 @@ def serve(
     # Imports différés : FastAPI et uvicorn ne ralentissent pas les autres commandes.
     import uvicorn  # noqa: PLC0415
 
-    from morphic.bootstrap.api import create_app  # noqa: PLC0415
+    from morphic.bootstrap.api import InvalidApiConfigurationError, create_app  # noqa: PLC0415
     from morphic.socle.sante.infrastructure.probes import (  # noqa: PLC0415
         InvalidProbeAddressError,
     )
 
     try:
         api = create_app()
-    except InvalidProbeAddressError as error:
+    except (InvalidProbeAddressError, InvalidApiConfigurationError) as error:
         typer.echo(f"API impossible à démarrer : {error}", err=True)
         raise typer.Exit(2) from None
     uvicorn.run(api, host=host, port=port, proxy_headers=False, server_header=False)

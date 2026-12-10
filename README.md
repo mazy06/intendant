@@ -20,27 +20,29 @@ Socle commun et 4 produits métier (Documents, Données, Connaissances et demand
 | 1a Fondations | S5 Passerelle LLM : routage, coût et budget par UO | ✅ |
 | 1a Fondations | S6 Traitement en étapes avec pause humaine et reprise (LangGraph) | ✅ |
 | 1a Fondations | S7 Démonstration `docker compose` et API FastAPI (santé, OpenAPI) | ✅ |
-| 1a Fondations | S8 | À faire, voir [docs/stories/1a-fondations.md](docs/stories/1a-fondations.md) |
+| 1a Fondations | S8 Interface Angular : connexion OIDC + PKCE, configuration effective d'une UO | ✅ |
 
 ## Démarrer
 
-Avec Docker, toute la démonstration en une commande ([ADR-0009](docs/adr/0009-api-et-demonstration-compose.md)) :
+Avec Docker, toute la démonstration en une commande ([ADR-0009](docs/adr/0009-api-et-demonstration-compose.md), [ADR-0010](docs/adr/0010-oidc-keycloak-et-interface-angular.md)) :
 
 ```bash
 docker compose up
 ```
 
-L'API répond sur http://localhost:8000 : `/health` (état des dépendances), `/v1/configuration-effective?uo=exemple-deutschland/bu-equipements` (configuration effective d'une UO, secrets masqués), `/docs` (documentation interactive). Son contrat est versionné dans [`docs/api/openapi.json`](docs/api/openapi.json). Pour ajouter Langfuse, qui reçoit les traces de l'API :
+```bash
+docker compose run --rm --no-deps secrets cat /secrets/connexion.txt
+```
+
+L'interface répond sur http://localhost:4200 : connexion par Keycloak (flux OIDC avec PKCE), puis la configuration effective de vos UO, avec l'origine de chaque valeur et les valeurs verrouillées. La seconde commande affiche les comptes de démonstration (alice.martin, bruno.petit, clara.weber, invite) et leur mot de passe, généré au premier lancement. Chaque compte ne voit que ses UO, d'après l'annuaire importé : bruno.petit la France, clara.weber l'Allemagne, invite rien.
+
+L'API répond aussi sur http://localhost:8000 (`/health`, `/docs`) ; ses routes `/v1` exigent un jeton. Son contrat est versionné dans [`docs/api/openapi.json`](docs/api/openapi.json) et le client TypeScript en est généré (`make api-client`). Pour ajouter Langfuse, qui reçoit les traces de l'API (même commande pour son compte) :
 
 ```bash
 docker compose --profile langfuse up
 ```
 
-```bash
-docker compose --profile langfuse run --rm langfuse-secrets cat /secrets/connexion.txt
-```
-
-La seconde commande affiche l'adresse (http://localhost:3000) et le compte de démonstration, dont le mot de passe est généré au premier lancement. `docker compose --profile langfuse down -v` efface tout, secrets compris. L'API n'a pas encore d'authentification (S8) : elle n'est publiée que sur l'hôte local.
+`docker compose --profile langfuse down -v` efface tout, secrets compris. Tout est publié sur l'hôte local uniquement.
 
 Sans Docker, avec la CLI :
 
@@ -78,7 +80,7 @@ Les règles de développement (DoR, BDD, TDD, architecture hexagonale, contrôle
 
 ## Architecture
 
-Monolithe modulaire, hexagonal par contexte métier ([ADR-0001](docs/adr/0001-monolithe-modulaire-hexagonal.md)) ; orchestration LangGraph cantonnée à l'infrastructure ([ADR-0002](docs/adr/0002-langgraph-pour-l-orchestration.md)) ; règles de fusion de la configuration déclarées ([ADR-0003](docs/adr/0003-politique-de-fusion-declarative.md)) ; secrets passés par référence ([ADR-0004](docs/adr/0004-secrets-par-reference.md)) ; annuaire importé en instantané local ([ADR-0005](docs/adr/0005-annuaire-importe-en-instantane.md)) ; journal d'audit chaîné et traces OpenTelemetry derrière des ports ([ADR-0006](docs/adr/0006-journal-d-audit-chaine.md)) ; passerelle LLM avec réservation du coût ([ADR-0007](docs/adr/0007-passerelle-llm.md)) ; traitements en étapes avec pause humaine ([ADR-0008](docs/adr/0008-orchestration-workflowrunner.md)) ; API FastAPI et démonstration `docker compose` ([ADR-0009](docs/adr/0009-api-et-demonstration-compose.md)).
+Monolithe modulaire, hexagonal par contexte métier ([ADR-0001](docs/adr/0001-monolithe-modulaire-hexagonal.md)) ; orchestration LangGraph cantonnée à l'infrastructure ([ADR-0002](docs/adr/0002-langgraph-pour-l-orchestration.md)) ; règles de fusion de la configuration déclarées ([ADR-0003](docs/adr/0003-politique-de-fusion-declarative.md)) ; secrets passés par référence ([ADR-0004](docs/adr/0004-secrets-par-reference.md)) ; annuaire importé en instantané local ([ADR-0005](docs/adr/0005-annuaire-importe-en-instantane.md)) ; journal d'audit chaîné et traces OpenTelemetry derrière des ports ([ADR-0006](docs/adr/0006-journal-d-audit-chaine.md)) ; passerelle LLM avec réservation du coût ([ADR-0007](docs/adr/0007-passerelle-llm.md)) ; traitements en étapes avec pause humaine ([ADR-0008](docs/adr/0008-orchestration-workflowrunner.md)) ; API FastAPI et démonstration `docker compose` ([ADR-0009](docs/adr/0009-api-et-demonstration-compose.md)) ; authentification OIDC, périmètre de lecture et interface Angular ([ADR-0010](docs/adr/0010-oidc-keycloak-et-interface-angular.md)).
 
 ```
 src/morphic/

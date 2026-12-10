@@ -65,13 +65,14 @@ down:
 api-client: openapi
 	cd frontend && npm run generate:api
 
+# Interface Angular (Node : frontend/.nvmrc). Le client généré doit être à jour du contrat.
 check-front: api-client
-	git diff --exit-code -- frontend/src/app/api
-	cd frontend && npx ng lint && npx tsc --noEmit -p tsconfig.json
-	cd frontend && npx ng test --watch=false
+	git diff --exit-code -- docs/api/openapi.json frontend/src/app/api
+	cd frontend && npx ng lint
+	cd frontend && npx ng test --watch=false --coverage --coverage-reporters=lcov --coverage-reporters=text-summary
+	cd frontend && npx ng build
 	cd frontend && npm audit --audit-level=high
 
 # Ordre : du plus rapide au plus lent, arrêt au premier échec.
-# check-front rejoindra check avec le squelette Angular (story S8).
-check: lint type arch cov audit
+check: lint type arch cov audit check-front
 	@echo "Tous les contrôles bloquants sont passés."

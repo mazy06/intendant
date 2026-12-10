@@ -30,6 +30,7 @@ from morphic.organisation.public import (
     DirectorySource,
     ImportDirectory,
     PackServices,
+    ReadEffectiveConfiguration,
     ResolveEffectiveConfiguration,
     ResolveRuntimeConfiguration,
     ValidatePack,
@@ -98,6 +99,7 @@ def build_pack_services(
         runtime=ResolveRuntimeConfiguration(resolve, _secret_resolver(env), audit, tracer),
         import_directory=ImportDirectory(pack, directory, audit, tracer),
         directory=DirectoryQueries(directory, audit, tracer),
+        read=ReadEffectiveConfiguration(resolve, directory, audit),
     )
 
 

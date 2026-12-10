@@ -44,3 +44,7 @@ class InvalidPackError(OrganisationError):
 
 class AuditUnavailableError(OrganisationError):
     """Le journal d'audit refuse l'écriture : l'action sensible n'a pas lieu sans lui."""
+
+
+class AccessDeniedError(OrganisationError):
+    """L'utilisateur n'a pas le droit de consulter cette UO (hors de son périmètre)."""

@@ -77,6 +77,16 @@ class Directory:
         wanted = user_name.casefold()
         return next((m for m in self.members if m.user_name.casefold() == wanted), None)
 
+    def readable_by(self, user_name: str) -> tuple[OrgUnitPath, ...]:
+        """UO qu'un membre actif peut consulter : les siennes et leurs descendantes.
+
+        Complexité : O(U x A) pour U UO de l'annuaire et A appartenances du membre.
+        """
+        member = self.member(user_name)
+        if member is None:
+            return ()
+        return tuple(u for u in self.org_units if any(m.contains(u) for m in member.org_units))
+
 
 @dataclass(frozen=True, slots=True)
 class DirectoryBuild:
