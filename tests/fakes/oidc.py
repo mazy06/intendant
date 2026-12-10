@@ -50,6 +50,7 @@ class FakeProvider:
             "aud": AUDIENCE,
             "sub": subject,
             "email": email,
+            "email_verified": True,
             "iat": now,
             "exp": now + 300,
         }

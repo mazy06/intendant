@@ -58,6 +58,25 @@ def test_token_for_another_audience_issuer_or_incomplete_is_refused(
         _verifier(provider).verify(provider.token(**({"email": "bruno@exemple.test"} | overrides)))
 
 
+@pytest.mark.parametrize("verified", [False, "true", None])
+def test_unverified_email_is_refused(provider: FakeProvider, verified: object) -> None:
+    # Un e-mail que son titulaire peut changer ne doit pas donner le périmètre d'un autre.
+    token = provider.token("bruno@exemple.test", email_verified=verified)
+
+    with pytest.raises(AuthenticationError):
+        _verifier(provider).verify(token)
+
+
+def test_another_user_claim_does_not_need_email_verification(provider: FakeProvider) -> None:
+    token = provider.token(None, preferred_username="bruno", email_verified=None)
+
+    identity = JwtTokenVerifier(
+        ISSUER, AUDIENCE, provider.jwks_url, user_claim="preferred_username"
+    ).verify(token)
+
+    assert identity.user_name == "bruno"
+
+
 def test_token_signed_by_another_key_is_refused(provider: FakeProvider) -> None:
     forged = provider.token("bruno@exemple.test", signing_key="cle-pirate")
 
