@@ -1,0 +1,28 @@
+.unit {
+  min-width: 420px;
+}
+
+.message {
+  margin: 16px 0;
+
+  &.error {
+    border-color: var(--mat-sys-error);
+    color: var(--mat-sys-error);
+  }
+
+  &.warning {
+    border-color: var(--mat-sys-tertiary);
+  }
+}
+
+.parameters {
+  width: 100%;
+}
+
+.locked-row {
+  background: var(--mat-sys-surface-container);
+}
+
+.locked {
+  white-space: nowrap;
+}

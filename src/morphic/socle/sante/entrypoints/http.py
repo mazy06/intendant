@@ -25,13 +25,14 @@ class Sante(BaseModel):
 def build_health_router(readiness: CheckReadiness) -> APIRouter:
     router = APIRouter(prefix="/health", tags=["santé"])
 
-    @router.get("/live", summary="Le processus répond")
+    @router.get("/live", summary="Le processus répond", operation_id="vivacite")
     def live() -> Vivacite:
         return Vivacite(statut="ok")
 
     @router.get(
         "",
         summary="Prête : chaque dépendance répond",
+        operation_id="etatDesDependances",
         responses={503: {"model": Sante, "description": "Au moins une dépendance indisponible"}},
     )
     def ready(response: Response) -> Sante:

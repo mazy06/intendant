@@ -62,6 +62,17 @@ jobs:
       - name: Audit des dépendances
         run: make audit
 
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Interface Angular (client généré à jour, lint, tests, build, audit)
+        run: |
+          npm ci --prefix frontend --no-audit --no-fund
+          make check-front
+
       - name: Valider le pack de démonstration
         run: uv run morphic pack validate packs/exemple-groupe
       - name: Valider la démonstration docker compose

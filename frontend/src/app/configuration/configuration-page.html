@@ -1,0 +1,87 @@
+<h1>Configuration effective</h1>
+
+@if (units(); as list) {
+  @if (list.length === 0) {
+    <mat-card appearance="outlined" class="message">
+      <mat-card-content>
+        Aucune UO consultable : votre compte n'est rattaché à aucune UO de l'annuaire.
+      </mat-card-content>
+    </mat-card>
+  } @else {
+    <mat-form-field appearance="outline" class="unit">
+      <mat-label>Unité organisationnelle</mat-label>
+      <mat-select [value]="selected()" (selectionChange)="select($event.value)">
+        @for (unit of list; track unit) {
+          <mat-option [value]="unit">{{ unit }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
+}
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (error()) {
+  <mat-card appearance="outlined" class="message error" role="alert">
+    <mat-card-content>{{ error() }}</mat-card-content>
+  </mat-card>
+}
+
+@if (configuration(); as config) {
+  @if (config.surcharges_interdites > 0) {
+    <mat-card appearance="outlined" class="message warning" role="status">
+      <mat-card-content>
+        {{ config.surcharges_interdites }} surcharge(s) interdite(s) dans le pack : lancez
+        <code>morphic pack validate</code>.
+      </mat-card-content>
+    </mat-card>
+  }
+
+  <table mat-table [dataSource]="config.parametres" class="parameters">
+    <ng-container matColumnDef="chemin">
+      <th mat-header-cell *matHeaderCellDef>Paramètre</th>
+      <td mat-cell *matCellDef="let p">
+        <code>{{ p.chemin }}</code>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="valeur">
+      <th mat-header-cell *matHeaderCellDef>Valeur</th>
+      <td mat-cell *matCellDef="let p">
+        @if (p.secret) {
+          <mat-chip-set><mat-chip disabled>secret masqué</mat-chip></mat-chip-set>
+        } @else {
+          {{ display(p.valeur) }}
+        }
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="origine">
+      <th mat-header-cell *matHeaderCellDef>Fixée par</th>
+      <td mat-cell *matCellDef="let p">
+        <code>{{ p.origine }}</code>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="verrou">
+      <th mat-header-cell *matHeaderCellDef>Surchargeable</th>
+      <td mat-cell *matCellDef="let p">
+        @if (p.verrouille) {
+          <span
+            class="locked"
+            [matTooltip]="'Verrouillé par ' + p.verrouille_par"
+            [attr.aria-label]="'Verrouillé par ' + p.verrouille_par"
+            >🔒 non</span
+          >
+        } @else {
+          oui
+        }
+      </td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="columns"></tr>
+    <tr mat-row *matRowDef="let row; columns: columns" [class.locked-row]="row.verrouille"></tr>
+  </table>
+}

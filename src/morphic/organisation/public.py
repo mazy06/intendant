@@ -2,6 +2,7 @@
 
 from morphic.organisation.application.configuration import (
     PackServices,
+    ReadEffectiveConfiguration,
     ResolveEffectiveConfiguration,
     ResolveRuntimeConfiguration,
     ValidatePack,
@@ -12,6 +13,7 @@ from morphic.organisation.application.directory import (
     ImportReport,
 )
 from morphic.organisation.application.errors import (
+    AccessDeniedError,
     AuditUnavailableError,
     DirectoryNotImportedError,
     InvalidPackError,
@@ -33,6 +35,7 @@ from morphic.organisation.domain.org_unit import InvalidOrgUnitPathError, OrgUni
 from morphic.organisation.domain.secrets import RuntimeConfiguration, SecretValue
 
 __all__ = [
+    "AccessDeniedError",
     "AuditTrail",
     "AuditUnavailableError",
     "ConfigViolation",
@@ -51,6 +54,7 @@ __all__ = [
     "OrganisationError",
     "PackServices",
     "PackUnreadableError",
+    "ReadEffectiveConfiguration",
     "Resolution",
     "ResolveEffectiveConfiguration",
     "ResolveRuntimeConfiguration",

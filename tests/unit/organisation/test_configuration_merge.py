@@ -142,3 +142,16 @@ def test_locked_value_restated_keeps_the_origin_of_the_lock() -> None:
     )
 
     assert result.configuration.origin("security.audit") == BASE
+
+
+def test_locked_values_report_the_file_that_locks_them() -> None:
+    result = resolve_effective_configuration(
+        layer(BASE, security={"audit": True, "pii_masking": ["iban"]}, locked=["security.audit"]),
+        [layer(GROUPE, locale={"language": "fr"}, locked=["locale"])],
+        policy(),
+    )
+
+    configuration = result.configuration
+    assert configuration.locked_by("security.audit") == BASE
+    assert configuration.locked_by("locale.language") == GROUPE
+    assert configuration.locked_by("security.pii_masking") is None

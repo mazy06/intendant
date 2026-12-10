@@ -1,0 +1,118 @@
+{
+  "realm": "morphic",
+  "displayName": "Morphic (démonstration)",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "defaultSignatureAlgorithm": "RS256",
+  "clients": [
+    {
+      "clientId": "morphic-web",
+      "name": "Interface Morphic",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "redirectUris": [
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/*"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "email"
+      ],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "audience-morphic-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "morphic-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "alice.martin@exemple-industries.test",
+      "email": "alice.martin@exemple-industries.test",
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Martin",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${MORPHIC_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "bruno.petit@exemple-industries.test",
+      "email": "bruno.petit@exemple-industries.test",
+      "emailVerified": true,
+      "firstName": "Bruno",
+      "lastName": "Petit",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${MORPHIC_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "clara.weber@exemple-industries.test",
+      "email": "clara.weber@exemple-industries.test",
+      "emailVerified": true,
+      "firstName": "Clara",
+      "lastName": "Weber",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${MORPHIC_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "invite@exemple-industries.test",
+      "email": "invite@exemple-industries.test",
+      "emailVerified": true,
+      "firstName": "Invité",
+      "lastName": "Hors annuaire",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${MORPHIC_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

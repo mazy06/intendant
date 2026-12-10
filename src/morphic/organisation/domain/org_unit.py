@@ -31,6 +31,12 @@ class OrgUnitPath:
     def segments(self) -> tuple[str, ...]:
         return tuple(self.value.split("/")) if self.value else ()
 
+    def contains(self, other: OrgUnitPath) -> bool:
+        """L'UO elle-même ou une descendante ; le groupe contient toutes les UO."""
+        return (
+            not self.value or other.value == self.value or other.value.startswith(f"{self.value}/")
+        )
+
     def lineage(self) -> tuple[OrgUnitPath, ...]:
         """Ancêtres puis l'UO elle-même, de la racine vers la feuille (racine exclue)."""
         parts = self.segments

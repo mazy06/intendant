@@ -363,3 +363,53 @@ Pack de démonstration ; faux Redis local (serveur TCP) ; Postgres éphémère e
 1. La lecture de la configuration effective n'est pas auditée (comme `pack resolve`) : elle ne révèle aucun secret.
 2. Les commandes lancées dans le conteneur (`docker compose exec api morphic …`) n'exportent pas leurs traces vers Langfuse ; seul le processus de l'API le fait.
 
+
+## [S8] Squelette Angular : connexion OIDC + PKCE, client généré, écran « configuration effective d'une UO »
+
+**En tant que** responsable d'une UO
+**je veux** me connecter avec mon compte d'entreprise et voir la configuration effective de mes UO
+**afin de** savoir quelle valeur s'applique, quel fichier l'a fixée et si je peux la surcharger.
+
+**Produit / contexte :** `socle.identite` (nouveau), `organisation`, `frontend` — **Issue :** [#9](https://github.com/mazy06/morphic-ai/issues/9) — [ADR-0010](../adr/0010-oidc-keycloak-et-interface-angular.md)
+
+### Critères d'acceptation (validés à la DoR)
+- Connexion OIDC avec PKCE ; aucun jeton dans `localStorage` (Keycloak dans `docker compose up`, choix validé le 2026-12-10).
+- Le client HTTP est généré depuis le contrat OpenAPI de S7 (`make api-client`), jamais écrit à la main.
+- L'écran liste les paramètres effectifs d'une UO et leur origine, et signale les valeurs verrouillées.
+- Un utilisateur ne voit que ses UO de rattachement et leurs descendantes, d'après l'annuaire importé ; un refus est audité (choix validé le 2026-12-10).
+- `make check-front` (lint, tests, build) rejoint la CI.
+
+### Règles et exemples
+| Règle | Exemple | Résultat |
+|---|---|---|
+| Sans jeton | `GET /v1/unites-organisationnelles` | 401 |
+| Fournisseur non configuré | API sans `MORPHIC_OIDC_ISSUER` | 503, routes métier fermées |
+| Périmètre | bruno.petit (services et équipements France) | 3 UO françaises, aucune allemande |
+| Descendantes | bruno.petit lit `exemple-france/bu-services/comptabilite` | 200 |
+| Hors périmètre | bruno.petit lit `exemple-deutschland` | 403, refus audité avec `oidc:<sub>` |
+| UO inconnue | clara.weber lit `exemple-italia` | 403 (pas d'énumération) |
+| Absent de l'annuaire | compte `invite` | liste vide, message explicite |
+| Verrou | `security.audit` | verrouillé par `produit/defaults.yaml` |
+| Secret | `connectors.erp.endpoint` | « secret masqué » |
+| Stockage | après connexion | `localStorage` et `sessionStorage` vides |
+
+### Hors périmètre
+Modifier le pack depuis l'interface ; BFF ; rôles d'administration ; HTTPS de la démonstration.
+
+### Sécurité (STRIDE)
+- **Usurpation :** signature RS256/ES256 vérifiée par JWKS, émetteur, audience et expiration contrôlés ; PKCE S256, client public sans secret ; protection contre la force brute dans Keycloak.
+- **Élévation :** droits décidés par le cas d'usage d'après l'annuaire, pas par l'interface ; fermé par défaut.
+- **Divulgation :** jetons en mémoire, envoyés seulement à `/v1/` ; 403 identique pour une UO inconnue ou interdite ; secrets masqués ; mots de passe de démonstration générés, hors dépôt.
+- **Répudiation :** chaque refus audité avec l'identifiant OIDC ; pas de refus servi sans trace.
+- **Altération / injection :** CSP stricte (`script-src 'self'`), `frame-ancestors 'none'`, pas de ressource tierce.
+
+### Données de test
+Annuaire SCIM de démonstration ; faux fournisseur OIDC local (JWKS servi en HTTP, clés RSA et EC générées) ; royaume Keycloak de démonstration.
+
+### Estimation
+3 jours.
+
+### Hypothèses prises (à confirmer)
+1. L'utilisateur est identifié par son e-mail (revendication `email`), qui doit correspondre au `userName` SCIM.
+2. Les UO parentes d'une UO de rattachement (le groupe, l'entité) ne sont pas lisibles : seul le rattachement et ses descendantes le sont.
+3. Une UO inconnue répond 403 et non plus 404 (changement de S7, voulu pour ne pas révéler l'organisation).

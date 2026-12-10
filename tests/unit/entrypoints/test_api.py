@@ -3,19 +3,26 @@
 from __future__ import annotations
 
 import shutil
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
 from morphic.bootstrap.api import create_app
 from morphic.bootstrap.cli import app as cli
+from morphic.bootstrap.services import build_pack_services, build_scim_source
+from tests.fakes.oidc import FakeProvider, fake_provider, oidc_env
 
 pytestmark = pytest.mark.unit
 
 DEMO_PACK = Path(__file__).resolve().parents[3] / "packs" / "exemple-groupe"
+BRUNO = "bruno.petit@exemple-industries.test"
+CLARA = "clara.weber@exemple-industries.test"
+FR_SERVICES = "exemple-france/bu-services"
 
 
 @pytest.fixture
@@ -31,34 +38,91 @@ def _client(pack: Path, **env: str) -> TestClient:
     )
 
 
-def test_group_configuration_is_served_when_unit_is_omitted(pack: Path) -> None:
-    body = _client(pack).get("/v1/configuration-effective").json()
+@pytest.fixture
+def provider() -> Iterator[FakeProvider]:
+    with fake_provider() as running:
+        yield running
 
-    assert body["uo"] == ""
-    assert body["surcharges_interdites"] == 0
-    assert {
-        "chemin": "locale.language",
-        "valeur": "fr",
-        "origine": "pack.yaml",
-        "secret": False,
-    } in (body["parametres"])
+
+@pytest.fixture
+def imported(pack: Path) -> Path:
+    services = build_pack_services(
+        pack, {"OTEL_SDK_DISABLED": "true", "MORPHIC_ACTOR": "local:test"}
+    )
+    services.import_directory.execute(build_scim_source(pack / "annuaire-demo"))
+    return pack
+
+
+def _get(
+    pack: Path, provider: FakeProvider, url: str, user: str = BRUNO, **params: str
+) -> httpx.Response:
+    headers = {"Authorization": f"Bearer {provider.token(user)}"}
+    return _client(pack, **oidc_env(provider)).get(url, params=params, headers=headers)
+
+
+def test_without_oidc_configuration_business_routes_are_closed(imported: Path) -> None:
+    response = _client(imported).get("/v1/unites-organisationnelles")
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "authentification non configurée"}
+
+
+def test_invalid_token_is_challenged(imported: Path, provider: FakeProvider) -> None:
+    response = _client(imported, **oidc_env(provider)).get(
+        "/v1/unites-organisationnelles", headers={"Authorization": "Bearer pas-un-jeton"}
+    )
+
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+
+
+def test_unreachable_identity_provider_answers_503(imported: Path, provider: FakeProvider) -> None:
+    env = oidc_env(provider) | {"MORPHIC_OIDC_JWKS_URL": "http://127.0.0.1:9/certs"}
+    headers = {"Authorization": f"Bearer {provider.token(BRUNO)}"}
+
+    response = _client(imported, **env).get("/v1/unites-organisationnelles", headers=headers)
+
+    assert response.status_code == 503
 
 
 @pytest.mark.parametrize("uo", ["../etc", "a//b", "x" * 600])
-def test_malformed_unit_is_rejected(pack: Path, uo: str) -> None:
-    assert _client(pack).get("/v1/configuration-effective", params={"uo": uo}).status_code in (
-        400,
-        422,
-    )
+def test_malformed_unit_is_rejected(imported: Path, provider: FakeProvider, uo: str) -> None:
+    response = _get(imported, provider, "/v1/configuration-effective", uo=uo)
+
+    assert response.status_code in (400, 422)
 
 
-def test_unreadable_pack_answers_503_without_details(pack: Path) -> None:
-    (pack / "pack.yaml").write_text("schema_version: [\n", encoding="utf-8")
+def test_unreadable_pack_answers_503_without_details(
+    imported: Path, provider: FakeProvider
+) -> None:
+    (imported / "pack.yaml").write_text("schema_version: [\n", encoding="utf-8")
 
-    response = _client(pack).get("/v1/configuration-effective")
+    response = _get(imported, provider, "/v1/configuration-effective", uo=FR_SERVICES)
 
     assert response.status_code == 503
     assert response.json() == {"detail": "pack illisible"}
+
+
+def test_unreadable_directory_answers_503(imported: Path, provider: FakeProvider) -> None:
+    (imported / ".morphic" / "annuaire.json").write_text("{", encoding="utf-8")
+
+    response = _get(imported, provider, "/v1/unites-organisationnelles")
+
+    assert response.status_code == 503
+
+
+def test_refusal_is_not_served_when_audit_cannot_be_written(
+    imported: Path, provider: FakeProvider
+) -> None:
+    log = imported / ".morphic" / "audit.jsonl"
+    log.chmod(0o400)
+    try:
+        response = _get(imported, provider, "/v1/configuration-effective", uo="exemple-deutschland")
+    finally:
+        log.chmod(0o600)
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "journal d'audit indisponible"}
 
 
 def test_unreadable_pack_makes_the_api_not_ready(pack: Path) -> None:
@@ -70,18 +134,20 @@ def test_unreadable_pack_makes_the_api_not_ready(pack: Path) -> None:
     assert {"nom": "pack", "statut": "indisponible"} in response.json()["dependances"]
 
 
-def test_invalid_pack_reports_forbidden_overrides(pack: Path) -> None:
-    file = pack / "overlays" / "exemple-deutschland" / "_entite.yaml"
+def test_invalid_pack_reports_forbidden_overrides(imported: Path, provider: FakeProvider) -> None:
+    file = imported / "overlays" / "exemple-deutschland" / "_entite.yaml"
     text = file.read_text(encoding="utf-8").replace(
         "max_auto_amount: 2000", "max_auto_amount: 9000"
     )
     file.write_text(text, encoding="utf-8")
 
-    body = (
-        _client(pack)
-        .get("/v1/configuration-effective", params={"uo": "exemple-deutschland"})
-        .json()
-    )
+    body = _get(
+        imported,
+        provider,
+        "/v1/configuration-effective",
+        user=CLARA,
+        uo="exemple-deutschland/bu-equipements",
+    ).json()
 
     assert body["surcharges_interdites"] == 1
 
@@ -101,7 +167,14 @@ def test_serve_starts_uvicorn_on_the_local_host_by_default(
     assert calls[0]["port"] == 8000
 
 
-def test_serve_refuses_a_malformed_dependency_address(pack: Path) -> None:
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"MORPHIC_REDIS_URL": "http://x"},
+        {"MORPHIC_OIDC_ISSUER": "http://idp.test", "MORPHIC_OIDC_JWKS_URL": "file:///etc/x"},
+    ],
+)
+def test_serve_refuses_an_incoherent_configuration(pack: Path, env: dict[str, str]) -> None:
     result = CliRunner().invoke(
         cli,
         ["serve"],

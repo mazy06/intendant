@@ -67,10 +67,14 @@ class ConfigViolation:
 
 @dataclass(frozen=True, slots=True)
 class EffectiveConfiguration:
-    """Configuration effective d'une UO et origine de chaque valeur feuille."""
+    """Configuration effective d'une UO, origine de chaque valeur feuille et verrous.
+
+    `locks` : chemin verrouillé (valeur ou section) vers le fichier qui le verrouille.
+    """
 
     values: Mapping[str, ConfigValue]
     origins: Mapping[str, str]
+    locks: Mapping[str, str] = field(default_factory=dict)
 
     def value(self, path: str) -> ConfigValue:
         """Valeur feuille, ou sous-arbre reconstitué pour une section. `KeyError` si absent."""
@@ -84,6 +88,17 @@ class EffectiveConfiguration:
 
     def origin(self, path: str) -> str:
         return self.origins[path]
+
+    def locked_by(self, path: str) -> str | None:
+        """Fichier qui verrouille `path`, directement ou par une section parente."""
+        return next(
+            (
+                owner
+                for lock, owner in self.locks.items()
+                if path == lock or path.startswith(f"{lock}.")
+            ),
+            None,
+        )
 
     def as_tree(self) -> dict[str, ConfigValue]:
         return _unflatten(self.values)
@@ -270,10 +285,7 @@ class _Merger:
 
     def _lock_owner(self, path: str) -> str | None:
         """Fichier qui verrouille `path`, directement ou via une section parente."""
-        for lock, owner in self._locks.items():
-            if path == lock or path.startswith(f"{lock}."):
-                return owner
-        return None
+        return EffectiveConfiguration({}, {}, self._locks).locked_by(path)
 
     def _conflicting_sections(self, sections: set[str], source: str) -> set[str]:
         conflicts = {path for path in sections if path in self._values}
@@ -284,5 +296,7 @@ class _Merger:
         return conflicts
 
     def result(self) -> Resolution:
-        configuration = EffectiveConfiguration(dict(self._values), dict(self._origins))
+        configuration = EffectiveConfiguration(
+            dict(self._values), dict(self._origins), dict(self._locks)
+        )
         return Resolution(configuration, tuple(self._violations))

@@ -15,6 +15,10 @@ from fastapi.testclient import TestClient
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from morphic.bootstrap.api import create_app
+from morphic.bootstrap.services import AUDIT_LOG, build_pack_services, build_scim_source
+from morphic.socle.audit.infrastructure.jsonl_log import JsonlAuditLog
+from morphic.socle.audit.public import AuditEvent
+from tests.fakes.oidc import FakeProvider, fake_provider, oidc_env
 from tests.fakes.tcp import line_server
 
 pytestmark = pytest.mark.bdd
@@ -23,18 +27,21 @@ ROOT = Path(__file__).resolve().parents[3]
 DEMO_PACK = ROOT / "packs" / "exemple-groupe"
 UNREACHABLE_REDIS = "redis://127.0.0.1:9"
 
-scenarios("api.feature")
+scenarios("api.feature", "acces_configuration.feature")
 
 
 class Monde:
     def __init__(self, stack: ExitStack) -> None:
         self.stack = stack
-        self.env: dict[str, str] = {"OTEL_SDK_DISABLED": "true"}
+        self.provider: FakeProvider = stack.enter_context(fake_provider())
+        self.env: dict[str, str] = {"OTEL_SDK_DISABLED": "true", **oidc_env(self.provider)}
         self.response: httpx.Response | None = None
+        self.headers: dict[str, str] = {}
+        self.subject = "5d1c0a5e-0000-4000-8000-00000000b0b0"
 
     def get(self, url: str, **params: str) -> None:
         client = self.stack.enter_context(TestClient(create_app(self.env)))
-        self.response = client.get(url, params=params)
+        self.response = client.get(url, params=params, headers=self.headers)
 
     @property
     def body(self) -> Any:
@@ -51,11 +58,26 @@ def monde() -> Iterator[Monde]:
         yield Monde(stack)
 
 
-@given("l'API servant le pack du groupe Exemple Industries")
+@given("l'API servant le pack du groupe Exemple Industries, son annuaire importé")
 def api(monde: Monde, tmp_path: Path) -> None:
     pack = tmp_path / "exemple-groupe"
     shutil.copytree(DEMO_PACK, pack, ignore=shutil.ignore_patterns(".morphic"))
+    services = build_pack_services(
+        pack, {"OTEL_SDK_DISABLED": "true", "MORPHIC_ACTOR": "local:test"}
+    )
+    services.import_directory.execute(build_scim_source(pack / "annuaire-demo"))
     monde.env["MORPHIC_PACK_DIR"] = str(pack)
+
+
+@given(parsers.parse('l\'utilisateur "{email}" connecté'))
+def connecte(monde: Monde, email: str) -> None:
+    token = monde.provider.token(email, subject=monde.subject)
+    monde.headers = {"Authorization": f"Bearer {token}"}
+
+
+@when("on demande la liste des UO consultables")
+def liste_uo(monde: Monde) -> None:
+    monde.get("/v1/unites-organisationnelles")
 
 
 @given("un Redis joignable")
@@ -109,12 +131,8 @@ def parametre(monde: Monde, chemin: str, valeur: int, origine: str) -> None:
 
 @then(parsers.parse('le paramètre "{chemin}" est un secret masqué'))
 def secret(monde: Monde, chemin: str) -> None:
-    assert monde.parameter(chemin) | {"origine": ""} == {
-        "chemin": chemin,
-        "valeur": "***",
-        "origine": "",
-        "secret": True,
-    }
+    found = monde.parameter(chemin)
+    assert (found["valeur"], found["secret"]) == ("***", True)
 
 
 @then(parsers.parse('la réponse ne contient pas "{texte}"'))
@@ -134,3 +152,39 @@ def routes(monde: Monde, prefix: str) -> None:
     business = [p for p in monde.body["paths"] if not p.startswith("/health")]
     assert business
     assert all(p.startswith(prefix) for p in business)
+
+
+@then(parsers.parse('les UO consultables sont "{unites}"'))
+def unites(monde: Monde, unites: str) -> None:
+    expected = [u.strip() for u in unites.split(",") if u.strip()]
+    assert monde.body == {"unites": expected}
+
+
+@then("aucune UO n'est consultable")
+def aucune(monde: Monde) -> None:
+    assert monde.body == {"unites": []}
+
+
+@then(
+    parsers.parse(
+        'le journal d\'audit contient le refus "{action}" pour "{uo}", attribué au sujet '
+        "de l'utilisateur"
+    )
+)
+def refus_audite(monde: Monde, action: str, uo: str) -> None:
+    pack = Path(monde.env["MORPHIC_PACK_DIR"])
+    events = [r for r in JsonlAuditLog(pack / AUDIT_LOG).records() if isinstance(r, AuditEvent)]
+    refused = [(e.actor, e.org_unit, e.outcome) for e in events if e.action == action]
+    assert refused == [(f"oidc:{monde.subject}", uo, "refuse")]
+
+
+@then(parsers.parse('le paramètre "{chemin}" est verrouillé par "{fichier}"'))
+def verrouille(monde: Monde, chemin: str, fichier: str) -> None:
+    found = monde.parameter(chemin)
+    assert (found["verrouille"], found["verrouille_par"]) == (True, fichier)
+
+
+@then(parsers.parse('le paramètre "{chemin}" n\'est pas verrouillé'))
+def non_verrouille(monde: Monde, chemin: str) -> None:
+    found = monde.parameter(chemin)
+    assert (found["verrouille"], found["verrouille_par"]) == (False, None)

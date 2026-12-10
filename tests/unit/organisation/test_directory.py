@@ -147,3 +147,31 @@ def test_duplicate_user_names_are_rejected_case_insensitively() -> None:
 
     with pytest.raises(DirectoryImportError, match="identifiant de connexion en double"):
         build_directory(_export(users, []), ())
+
+
+def test_member_reads_its_units_and_their_descendants_only() -> None:
+    export = _export(
+        [_user("u1"), _user("u2"), _user("u3", active=False)],
+        [_group("g1", "SERVICES", "u1"), _group("g2", "EQUIP", "u2"), _group("g3", "COMPTA", "u3")],
+    )
+    directory = build_directory(export, MAPPINGS).directory
+
+    assert directory.readable_by("U1@exemple.test") == (FR_SERVICES, FR_COMPTA)
+    assert directory.readable_by("u2@exemple.test") == (FR_EQUIP,)
+    assert directory.readable_by("u3@exemple.test") == ()
+    assert directory.readable_by("inconnu@exemple.test") == ()
+
+
+@pytest.mark.parametrize(
+    ("unit", "other", "expected"),
+    [
+        ("", "fr/services", True),
+        ("fr", "fr/services/compta", True),
+        ("fr/services", "fr/services", True),
+        ("fr/services", "fr", False),
+        ("fr/serv", "fr/services", False),
+        ("fr/services", "fr/equipements", False),
+    ],
+)
+def test_unit_contains_itself_and_its_descendants(unit: str, other: str, *, expected: bool) -> None:
+    assert OrgUnitPath(unit).contains(OrgUnitPath(other)) is expected
