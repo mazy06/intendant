@@ -11,3 +11,8 @@ updates:
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }
+    ignore:
+      # La version de Python suit pyproject.toml (requires-python, cible ruff et mypy) :
+      # elle change par une décision, pas par une PR automatique.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
