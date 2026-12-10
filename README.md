@@ -18,7 +18,8 @@ Socle commun et 4 produits métier (Documents, Données, Connaissances et demand
 | 1a Fondations | S3 Import de l'annuaire (SCIM 2.0) | ✅ |
 | 1a Fondations | S4 Journal d'audit chaîné et traces OpenTelemetry | ✅ |
 | 1a Fondations | S5 Passerelle LLM : routage, coût et budget par UO | ✅ |
-| 1a Fondations | S6 à S8 | À faire, voir [docs/stories/1a-fondations.md](docs/stories/1a-fondations.md) |
+| 1a Fondations | S6 Traitement en étapes avec pause humaine et reprise (LangGraph) | ✅ |
+| 1a Fondations | S7 et S8 | À faire, voir [docs/stories/1a-fondations.md](docs/stories/1a-fondations.md) |
 
 ## Démarrer
 
@@ -32,6 +33,9 @@ echo "Facture 118" | MORPHIC_LLM_SIMULATION=1 uv run morphic llm complete packs/
   --uo exemple-deutschland/bu-equipements --produit documents --tache extraction \
   --instructions "Extrais le montant." --sensible
 uv run morphic llm spend packs/exemple-groupe
+uv run morphic workflow start packs/exemple-groupe approbation_depense \
+  --uo exemple-deutschland/bu-equipements --entree reference=R-42 --entree montant=3000
+uv run morphic workflow decide packs/exemple-groupe <identifiant> --uo exemple-deutschland --decision approuve
 ```
 
 `resolve` affiche chaque paramètre effectif et le fichier qui l'a fixé ; avec `--secrets`, il résout les références de secrets (`env://`, `vault://`) et les affiche masquées. `validate` refuse (code de sortie 1) un pack qui ne respecte pas son JSON Schema, contient une référence de secret mal formée, ou dont une BU assouplit une règle de sécurité du groupe ou modifie une valeur verrouillée. `directory import` lit un export d'annuaire SCIM 2.0 : les UO et les utilisateurs suivent alors la structure réelle du client, et une surcharge qui vise une UO absente de l'annuaire rend le pack invalide.
@@ -39,6 +43,8 @@ uv run morphic llm spend packs/exemple-groupe
 Les actions sensibles (import de l'annuaire, consultation d'un membre, résolution des secrets) sont inscrites dans un journal d'audit chaîné par hash, `<pack>/.morphic/audit.jsonl`, hors Git. `audit verify` détecte toute modification, suppression ou insertion ; notez la tête qu'il affiche hors du journal et repassez-la avec `--ancre` pour détecter aussi une troncature ([ADR-0006](docs/adr/0006-journal-d-audit-chaine.md)). L'acteur vient de `MORPHIC_ACTOR` (par exemple `oidc:<sujet>`), sinon du compte système (`local:<compte>`). Les traitements sont tracés en OpenTelemetry avec `morphic.uo` et `morphic.product` : définissez `OTEL_EXPORTER_OTLP_ENDPOINT` (par exemple `http://localhost:4318`) pour les exporter en OTLP.
 
 Tout appel à un modèle passe par la passerelle `morphic llm` ([ADR-0007](docs/adr/0007-passerelle-llm.md)) : le modèle vient de la configuration de l'UO, une tâche `--sensible` part vers le modèle imposé par `llm.sensitive_tasks` (ou est refusée), et le coût est réservé avant l'envoi sur le budget mensuel de l'UO et de ses ancêtres (code de sortie 1 en cas de refus). Les dépenses sont dans `<pack>/.morphic/couts-AAAA-MM.jsonl`, hors Git. Sans `MORPHIC_LLM_SIMULATION=1`, les modèles Anthropic utilisent `ANTHROPIC_API_KEY` (ou un profil `ant auth login`), et le modèle allemand `MORPHIC_LLM_LOCAL_DE_URL`.
+
+Les traitements en étapes sont des graphes LangGraph ([ADR-0008](docs/adr/0008-orchestration-workflowrunner.md)) : `workflow start` lance un traitement jusqu'à sa fin ou sa pause pour validation humaine, `workflow decide` le reprend, même après un redémarrage, si la décision vient de l'UO du traitement ou d'un de ses ancêtres. L'état est persisté dans Postgres si `MORPHIC_DATABASE_URL` est défini (base en UTF8), sinon dans `<pack>/.morphic/traitements.sqlite`. Chaque étape est tracée et auditée avec l'UO.
 
 ## Qualité
 
@@ -50,12 +56,12 @@ Les règles de développement (DoR, BDD, TDD, architecture hexagonale, contrôle
 
 ## Architecture
 
-Monolithe modulaire, hexagonal par contexte métier ([ADR-0001](docs/adr/0001-monolithe-modulaire-hexagonal.md)) ; orchestration LangGraph cantonnée à l'infrastructure ([ADR-0002](docs/adr/0002-langgraph-pour-l-orchestration.md)) ; règles de fusion de la configuration déclarées ([ADR-0003](docs/adr/0003-politique-de-fusion-declarative.md)) ; secrets passés par référence ([ADR-0004](docs/adr/0004-secrets-par-reference.md)) ; annuaire importé en instantané local ([ADR-0005](docs/adr/0005-annuaire-importe-en-instantane.md)) ; journal d'audit chaîné et traces OpenTelemetry derrière des ports ([ADR-0006](docs/adr/0006-journal-d-audit-chaine.md)).
+Monolithe modulaire, hexagonal par contexte métier ([ADR-0001](docs/adr/0001-monolithe-modulaire-hexagonal.md)) ; orchestration LangGraph cantonnée à l'infrastructure ([ADR-0002](docs/adr/0002-langgraph-pour-l-orchestration.md)) ; règles de fusion de la configuration déclarées ([ADR-0003](docs/adr/0003-politique-de-fusion-declarative.md)) ; secrets passés par référence ([ADR-0004](docs/adr/0004-secrets-par-reference.md)) ; annuaire importé en instantané local ([ADR-0005](docs/adr/0005-annuaire-importe-en-instantane.md)) ; journal d'audit chaîné et traces OpenTelemetry derrière des ports ([ADR-0006](docs/adr/0006-journal-d-audit-chaine.md)) ; passerelle LLM avec réservation du coût ([ADR-0007](docs/adr/0007-passerelle-llm.md)) ; traitements en étapes avec pause humaine ([ADR-0008](docs/adr/0008-orchestration-workflowrunner.md)).
 
 ```
 src/morphic/
 ├── shared_kernel/   bootstrap/
-├── socle/           # audit (journal chaîné), llm (passerelle), observabilite (OpenTelemetry)
+├── socle/           # audit, llm (passerelle), orchestration (LangGraph), observabilite
 └── organisation/    # UO, configuration hiérarchique (domain, application, infrastructure, entrypoints)
 packs/exemple-groupe/  # pack de démonstration : 3 BU, 2 pays
 tests/                 # unit, contract, bdd (Gherkin en français), architecture

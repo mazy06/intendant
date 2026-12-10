@@ -270,3 +270,50 @@ Pack de démonstration ; fournisseur simulé ; serveur HTTP local qui imite les 
 4. Une tâche sensible est déclarée par le produit appelant (`--sensible`) ; la passerelle ne classe pas les données elle-même.
 5. L'acteur imputé est celui de l'audit (`MORPHIC_ACTOR` ou `local:<compte>`).
 
+## [S6] Traitement en étapes avec pause humaine et reprise (LangGraph)
+
+**En tant que** concepteur d'un agent métier
+**je veux** décrire un traitement en étapes qui peut s'interrompre pour une validation humaine et reprendre
+**afin que** les agents restent pilotables et reprennent après une panne.
+
+**Produit / contexte :** socle / `socle.orchestration` — **Issue :** [#7](https://github.com/mazy06/morphic-ai/issues/7) — [ADR-0008](../adr/0008-orchestration-workflowrunner.md)
+
+### Critères d'acceptation
+- Port `WorkflowRunner` dans la couche application ; LangGraph n'est importé que dans `socle/orchestration/infrastructure` (contrat d'architecture).
+- Le traitement d'exemple « approbation d'une dépense » s'arrête sur `interrupt()` au-dessus du plafond de l'UO, persiste son état et reprend avec la décision humaine.
+- Un redémarrage entre la pause et la reprise ne perd rien : vérifié entre deux processus, sur SQLite et sur Postgres (CI).
+- Chaque étape est tracée et auditée avec l'UO ; le lancement et la décision sont attribués à leur acteur.
+
+### Règles et exemples
+| Règle | Exemple | Résultat |
+|---|---|---|
+| Plafond de l'UO | 3 000 € en France (plafond 5 000 €) | terminé, `approuve_auto` |
+| Plafond plus strict | 3 000 € en Allemagne (plafond 2 000 €) | en attente à `validation_humaine` |
+| Décision | DAF Allemagne approuve | terminé, `approuve`, étape `enregistrement` |
+| Rejet | DAF Allemagne rejette | terminé, `rejete`, sans `enregistrement` |
+| Isolation | l'entité France décide pour la BU allemande | refusé, audité, traitement toujours en attente |
+| Ancêtre | l'entité Allemagne décide pour sa BU | accepté |
+| Traitement terminé | nouvelle décision | refusée |
+| UO inconnue | `exemple-italia` | refusé, traitement en échec |
+
+### Hors périmètre
+Workflows métier réels (produits A à D), file de tâches humaines avec délai et escalade, relance d'un traitement en échec, interface de décision.
+
+### Sécurité (STRIDE)
+- **Élévation de privilèges :** seule l'UO du traitement ou un de ses ancêtres décide ; un refus est audité.
+- **Répudiation :** lancement, décision et chaque étape audités avec l'acteur et l'UO ; la décision est écrite avant la reprise.
+- **Divulgation :** adresse de la base jamais affichée ; base SQLite 0600 hors Git ; pas de texte libre dans les décisions.
+- **Altération :** base SQLite par lien symbolique refusée ; base Postgres non UTF8 refusée.
+
+### Données de test
+Pack de démonstration (plafonds 5 000 € groupe, 2 000 € Allemagne) ; Postgres éphémère en CI.
+
+### Estimation
+2,5 jours.
+
+### Hypothèses prises (à confirmer)
+1. Une UO ancêtre (entité, groupe) peut décider pour ses BU ; une UO sœur ou descendante, non.
+2. Sans plafond configuré, toute dépense passe par un humain.
+3. La décision humaine est binaire (approuver, rejeter), sans commentaire libre, pour garder les données personnelles hors du journal.
+4. SQLite reste accepté pour la démonstration locale tant que `docker compose` (S7) n'est pas livré.
+
