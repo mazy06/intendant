@@ -1,0 +1,111 @@
+; Contrats d'architecture (équivalent ArchUnit), issus du skill controles-qualite.
+; Ajouter chaque nouveau contexte métier (documents, donnees, connaissances, gouvernance) à sa création.
+; Vérifier la syntaxe avec la version d'import-linter installée : `lint-imports --help`.
+
+[importlinter]
+root_package = plateforme
+include_external_packages = True
+
+; Si une couche n'existe pas encore dans un contexte, la déclarer optionnelle
+; selon la syntaxe de la version installée (par exemple `(entrypoints)`).
+[importlinter:contract:couches-hexagonales]
+name = Couches hexagonales de chaque contexte métier
+type = layers
+layers =
+    entrypoints
+    infrastructure
+    application
+    domain
+containers =
+    plateforme.organisation
+
+[importlinter:contract:entrypoints-sans-infrastructure]
+name = Les entrypoints reçoivent les adaptateurs par injection, sans importer l'infrastructure
+type = forbidden
+source_modules =
+    plateforme.organisation.entrypoints
+forbidden_modules =
+    plateforme.organisation.infrastructure
+
+[importlinter:contract:domaine-pur]
+name = Le domaine ne dépend d'aucun framework ni du socle technique
+type = forbidden
+source_modules =
+    plateforme.organisation.domain
+    plateforme.shared_kernel
+forbidden_modules =
+    plateforme.socle
+    plateforme.bootstrap
+    fastapi
+    starlette
+    sqlalchemy
+    pydantic
+    httpx
+    requests
+    redis
+    anthropic
+    openai
+    typer
+    langgraph
+    langchain_core
+    langchain
+
+[importlinter:contract:application-sans-framework-infra]
+name = La couche application ne dépend pas des frameworks d'infrastructure
+type = forbidden
+source_modules =
+    plateforme.organisation.application
+forbidden_modules =
+    plateforme.socle
+    plateforme.bootstrap
+    fastapi
+    starlette
+    sqlalchemy
+    httpx
+    requests
+    redis
+    anthropic
+    openai
+    langgraph
+    langchain_core
+    langchain
+
+[importlinter:contract:shared-kernel-isole]
+name = Le noyau partagé n'importe rien du reste de la plateforme
+type = forbidden
+source_modules =
+    plateforme.shared_kernel
+forbidden_modules =
+    plateforme.organisation
+    plateforme.socle
+    plateforme.bootstrap
+
+[importlinter:contract:bootstrap-en-dernier]
+name = Personne n'importe la racine de composition
+type = forbidden
+source_modules =
+    plateforme.organisation
+    plateforme.socle
+forbidden_modules =
+    plateforme.bootstrap
+
+[importlinter:contract:entrypoints-sans-langgraph]
+name = Les entrypoints pilotent les graphes via le port WorkflowRunner, sans importer LangGraph
+type = forbidden
+source_modules =
+    plateforme.organisation.entrypoints
+forbidden_modules =
+    langgraph
+    langchain_core
+
+[importlinter:contract:modeles-par-la-passerelle]
+name = Les appels aux modèles passent par la passerelle LLM, jamais par les classes de modèles de LangChain
+type = forbidden
+source_modules =
+    plateforme
+forbidden_modules =
+    langchain_openai
+    langchain_anthropic
+    langchain_mistralai
+    langchain_aws
+    langchain_community

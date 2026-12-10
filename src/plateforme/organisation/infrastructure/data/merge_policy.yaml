@@ -1,0 +1,9 @@
+# Politique de fusion du produit (ADR-0003) : chemin de paramètre → stratégie.
+# Stratégies : plus_bas_l_emporte (défaut), liste_ajout, plafond, plancher,
+#              ensemble_croissant, budget.
+# Tout nouveau paramètre de sécurité doit être déclaré ici avec un test.
+strategies:
+  security.pii_masking: ensemble_croissant
+  products.documents.max_auto_amount: plafond
+  products.documents.auto_validate_threshold: plancher
+  budgets.llm_monthly_eur: budget

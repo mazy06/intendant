@@ -1,0 +1,12 @@
+# Exemple Deutschland GmbH (entité, DE, ERPNext)
+locale: { language: de, timezone: Europe/Berlin }
+llm:
+  sensitive_tasks: local/modele-heberge-en-allemagne
+connectors:
+  erp: { type: erpnext, endpoint: "${ERPNEXT_DE_URL}" }
+budgets:
+  llm_monthly_eur: 400
+products:
+  documents:
+    einvoice_formats: [xrechnung, zugferd]
+    max_auto_amount: 2000   # plus restrictif que le groupe : autorisé

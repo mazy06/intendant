@@ -1,0 +1,15 @@
+# Pack de démonstration du groupe fictif Exemple Industries (niveau groupe).
+# Voir cadrage/11-organisation-multi-bu.md, section 3.3.
+directory: directory.yaml
+defaults:
+  locale: { language: fr, currency: EUR, timezone: Europe/Paris }
+  llm: { default: claude-sonnet-5-5 }
+  security:
+    pii_masking: [iban, email, telephone]
+    audit: true
+  budgets:
+    llm_monthly_eur: 1000
+  products:
+    documents:
+      auto_validate_threshold: 0.95
+      max_auto_amount: 5000

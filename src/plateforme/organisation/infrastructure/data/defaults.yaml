@@ -1,0 +1,16 @@
+# Valeurs par défaut du produit : couche de base, surchargeable librement par le groupe
+# (c'est le client qui décide), sauf les chemins verrouillés ci-dessous.
+# Les défauts sont prudents : aucune validation automatique tant que le client n'a rien décidé.
+locale: { language: fr, currency: EUR, timezone: Europe/Paris }
+llm: { default: claude-sonnet-5-5 }
+security:
+  audit: true
+  pii_masking: [iban]
+budgets:
+  llm_monthly_eur: 0
+products:
+  documents:
+    auto_validate_threshold: 1.0
+    max_auto_amount: 0
+locked:
+  - security.audit   # l'audit ne se désactive pas (cadrage 02, objectif O4)

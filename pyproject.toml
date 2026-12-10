@@ -1,0 +1,114 @@
+[project]
+name = "plateforme"
+version = "0.1.0"
+description = "Plateforme d'agents IA déclinable en entreprise : socle commun et 4 produits, multi-BU"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = [
+  "pyyaml>=6",
+  "typer>=0.12",
+]
+
+[project.scripts]
+plateforme = "plateforme.bootstrap.cli:app"
+
+[dependency-groups]
+dev = [
+  "ruff", "mypy", "types-PyYAML",
+  "pytest", "pytest-cov", "pytest-bdd", "hypothesis",
+  "import-linter", "grimp", "pip-audit", "pre-commit",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/plateforme"]
+
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+  "E", "W", "F",   # pycodestyle, pyflakes
+  "I",             # tri des imports
+  "N",             # nommage
+  "UP",            # syntaxe Python moderne
+  "B",             # bugs fréquents
+  "C4",            # compréhensions
+  "C90",           # complexité cyclomatique
+  "SIM",           # simplifications
+  "RET",           # retours
+  "ARG",           # arguments inutilisés
+  "PL",            # pylint (taille des fonctions, nombre d'arguments, valeurs magiques)
+  "FBT",           # arguments booléens (boolean trap)
+  "S",             # sécurité (bandit)
+  "PERF",          # pièges de performance
+  "PT",            # bonnes pratiques pytest
+  "TRY",           # gestion des exceptions
+  "ERA",           # code commenté
+  "DTZ",           # datetime sans fuseau
+  "T20",           # print
+  "RUF",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 5
+max-branches = 10
+max-returns = 4
+max-statements = 30
+
+[tool.ruff.lint.per-file-ignores]
+# TRY003 : les erreurs portent volontairement un message métier contextualisé (fichier,
+# paramètre, valeur héritée) ; le cadrage exige « un message précis » quand un pack est refusé.
+"src/**" = ["TRY003"]
+"tests/**" = ["S101", "PLR2004", "ARG001", "FBT001", "FBT003"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config -m 'not integration and not slow'"
+markers = [
+  "unit: tests du domaine et de l'application, sans IO",
+  "contract: suites de contrat des ports",
+  "integration: adaptateurs réels en conteneurs",
+  "bdd: scénarios Gherkin",
+  "security: injection, isolation entre UO, SQL destructeur",
+  "architecture: règles de dépendance",
+  "slow: benchmarks et tests longs",
+  # Étiquettes Gherkin (pytest-bdd les transforme en marqueurs)
+  "noyau: fonctionnalité du noyau",
+  "multi-bu: comportement propre aux groupes multi-BU",
+  "securite: scénario de sécurité",
+  "produit-a: produit A Documents",
+  "regression: non-régression d'un bug",
+]
+bdd_features_base_dir = "tests/bdd/features"
+
+[tool.coverage.run]
+branch = true
+source = ["src/plateforme"]
+omit = ["src/plateforme/bootstrap/*"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true
+exclude_also = [
+  "if TYPE_CHECKING:",
+  "raise NotImplementedError",
+  "^\\s*\\.\\.\\.$",
+]
