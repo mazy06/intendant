@@ -5,6 +5,7 @@ description = "Enterprise AI that takes the shape of your organization: shared c
 requires-python = ">=3.12"
 license = "Apache-2.0"
 dependencies = [
+  "jsonschema>=4.26.0",
   "pyyaml>=6",
   "typer>=0.12",
 ]
@@ -14,9 +15,18 @@ morphic = "morphic.bootstrap.cli:app"
 
 [dependency-groups]
 dev = [
-  "ruff", "mypy", "types-PyYAML",
-  "pytest", "pytest-cov", "pytest-bdd", "hypothesis",
-  "import-linter", "grimp", "pip-audit", "pre-commit",
+  "ruff",
+  "mypy",
+  "types-PyYAML",
+  "pytest",
+  "pytest-cov",
+  "pytest-bdd",
+  "hypothesis",
+  "import-linter",
+  "grimp",
+  "pip-audit",
+  "pre-commit",
+  "types-jsonschema>=4.26.0.20261006",
 ]
 
 [build-system]
@@ -71,7 +81,7 @@ max-statements = 30
 "src/**" = ["TRY003"]
 # Scripts de CI : leur sortie standard est le message lu dans l'onglet Checks de la PR.
 "scripts/**" = ["T201"]
-"tests/**" = ["S101", "PLR2004", "ARG001", "FBT001", "FBT003"]
+"tests/**" = ["TRY003", "S101", "PLR2004", "ARG001", "FBT001", "FBT003"]
 
 [tool.mypy]
 python_version = "3.12"

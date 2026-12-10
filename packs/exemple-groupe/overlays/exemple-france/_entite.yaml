@@ -1,6 +1,6 @@
 # Exemple France SAS (entité, FR, Odoo)
 connectors:
-  erp: { type: odoo, endpoint: "${ODOO_FR_URL}" }
+  erp: { type: odoo, endpoint: env://ODOO_FR_URL }
 products:
   documents:
     einvoice_formats: [facturx]

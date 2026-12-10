@@ -69,3 +69,70 @@ def test_missing_pack_exits_with_2(tmp_path: Path) -> None:
 
     assert result.exit_code == 2
     assert "pack.yaml" in result.output
+
+
+# Story S2 : schéma et secrets
+
+
+def test_validate_reports_schema_errors_with_file_and_path(tmp_path: Path) -> None:
+    pack = tmp_path / "pack"
+    shutil.copytree(DEMO_PACK, pack)
+    overlay = pack / "overlays" / "exemple-france" / "bu-services.yaml"
+    overlay.write_text("products:\n  documents:\n    max_auto_amout: 100\n", encoding="utf-8")
+
+    result = runner.invoke(app, ["pack", "validate", str(pack)])
+
+    assert result.exit_code == 1
+    source = "overlays/exemple-france/bu-services.yaml"
+    assert f"{source} : products.documents.max_auto_amout paramètre inconnu" in result.output
+
+
+def test_resolve_shows_secret_references_as_written() -> None:
+    result = runner.invoke(
+        app, ["pack", "resolve", str(DEMO_PACK), "--ou", "exemple-france/bu-services"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "connectors.erp.endpoint = 'env://ODOO_FR_URL'" in result.output
+
+
+def test_resolve_with_secrets_masks_every_resolved_value(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ODOO_FR_URL", "https://odoo.exemple.fr")
+
+    result = runner.invoke(
+        app, ["pack", "resolve", str(DEMO_PACK), "--ou", "exemple-france/bu-services", "--secrets"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "connectors.erp.endpoint = ***" in result.output
+    assert "odoo.exemple.fr" not in result.output
+
+
+def test_resolve_with_missing_secret_exits_with_2_naming_the_reference(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("ODOO_FR_URL", raising=False)
+
+    result = runner.invoke(
+        app, ["pack", "resolve", str(DEMO_PACK), "--ou", "exemple-france/bu-services", "--secrets"]
+    )
+
+    assert result.exit_code == 2
+    assert "env://ODOO_FR_URL" in result.output
+
+
+def test_resolve_with_secrets_on_an_invalid_pack_exits_with_1(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ODOO_FR_URL", "u")
+    pack = tmp_path / "pack"
+    shutil.copytree(DEMO_PACK, pack)
+    overlay = pack / "overlays" / "exemple-france" / "bu-services.yaml"
+    overlay.write_text("budgets:\n  llm_monthly_eur: 5000\n", encoding="utf-8")
+
+    result = runner.invoke(
+        app, ["pack", "resolve", str(pack), "--ou", "exemple-france/bu-services", "--secrets"]
+    )
+
+    assert result.exit_code == 1
+    assert "pack validate" in result.output

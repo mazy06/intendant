@@ -1,5 +1,6 @@
 # Pack de démonstration du groupe fictif Exemple Industries (niveau groupe).
 # Voir cadrage/11-organisation-multi-bu.md, section 3.3.
+schema_version: 1
 directory: directory.yaml
 defaults:
   locale: { language: fr, currency: EUR, timezone: Europe/Paris }

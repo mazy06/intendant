@@ -77,3 +77,50 @@ Pack `packs/exemple-groupe/` reprenant l'exemple du cadrage ([11](../../cadrage/
 2. Les chemins verrouillés et les stratégies sont déclarés par chemin complet (`security.pii_masking`).
 3. Syntaxe du remplacement de liste : `{$replace: [...]}`.
 4. Une UO sans fichier de surcharge hérite simplement de son parent.
+
+---
+
+## [S2] Validation du pack par JSON Schema ; références de secrets
+
+**En tant qu'** intégrateur qui prépare le pack d'un client
+**je veux** une erreur précise dès qu'un paramètre est mal typé ou inconnu, ou qu'un secret est mal référencé ou introuvable
+**afin de** ne jamais déployer un pack incohérent ni écrire un secret en clair.
+
+**Produit / contexte :** socle / `organisation` — **Issue :** [#3](https://github.com/mazy06/morphic-ai/issues/3)
+
+### Critères d'acceptation
+- `pack.yaml` déclare `schema_version` ; chaque fichier du pack est validé contre le JSON Schema de cette version. Une erreur nomme le fichier, le chemin du paramètre et la règle violée ; le pack est invalide (code 1).
+- Une version de schéma absente ou inconnue rend le pack invalide, avec les versions supportées.
+- Un paramètre inconnu est refusé (pas de faute de frappe silencieuse).
+- Une valeur `env://NOM` ou `vault://chemin#clé` est une référence de secret ; une référence mal formée rend le pack invalide.
+- À l'exécution, les références sont résolues par un port `SecretResolver` (variables d'environnement, Vault KV v2). Un secret introuvable rend la configuration inutilisable : le message cite la référence, jamais une valeur.
+- `morphic pack resolve` affiche les références telles quelles ; avec `--secrets`, il vérifie qu'elles se résolvent et affiche `***`.
+- Le schéma documente chaque paramètre : description, valeur par défaut du produit et règle de fusion ; un test garantit sa cohérence avec `defaults.yaml` et `merge_policy.yaml`.
+
+### Règles et exemples
+| Règle | Exemple | Résultat |
+|---|---|---|
+| Type | `max_auto_amount: "beaucoup"` | invalide : nombre attendu |
+| Bornes | `auto_validate_threshold: 1.5` | invalide : au plus 1 |
+| Paramètre inconnu | `products.documents.max_auto_amout` | invalide : paramètre inconnu |
+| Version | `schema_version: 2` | invalide : versions supportées [1] |
+| Référence valide | `endpoint: env://ODOO_FR_URL` | accepté |
+| Référence mal formée | `env://odoo url`, `vault://secret/odoo` (sans clé) | invalide |
+| Secret introuvable | `env://ABSENT` avec `--secrets` | code 2, message citant `env://ABSENT` |
+| Masquage | `env://ODOO_FR_URL` défini | `***` |
+
+### Hors périmètre
+Rotation des secrets ; autres coffres (AWS Secrets Manager : extension) ; résolution des secrets dans les connecteurs (ils consommeront la configuration d'exécution).
+
+### Sécurité (STRIDE)
+- **Divulgation :** valeur d'un secret dans un log, une erreur ou la CLI. Contrôle : type `SecretValue` dont la représentation est `***` ; messages construits sur la référence ; corps des réponses Vault jamais recopiés.
+- **Altération :** paramètre inconnu ou mal typé qui désactiverait un contrôle sans bruit. Contrôle : `additionalProperties: false` partout.
+- **Usurpation :** jeton Vault lu depuis l'environnement (`VAULT_TOKEN`), jamais depuis le pack.
+
+### Estimation
+2 jours.
+
+### Hypothèses prises (à confirmer)
+1. Les références sont reconnues à leur préfixe `env://` ou `vault://` sur n'importe quel paramètre texte.
+2. Format Vault : `vault://<montage>/<chemin>#<clé>` (moteur KV version 2).
+3. `pack validate` ne contacte pas les coffres (la CI n'a pas les secrets) ; la résolution se vérifie avec `pack resolve --secrets`.
