@@ -8,13 +8,14 @@ from pathlib import Path
 import pytest
 
 from morphic.demo.infrastructure.files import MANIFEST, JsonFilesDatasetWriter
+from morphic.demo.infrastructure.rendering import PdfDocumentRenderer
 from morphic.demo.public import GenerateDemoGroup, OutputNotOwnedError, UnknownProfileError
 
 pytestmark = pytest.mark.unit
 
 
 def _generator() -> GenerateDemoGroup:
-    return GenerateDemoGroup(JsonFilesDatasetWriter())
+    return GenerateDemoGroup(JsonFilesDatasetWriter(), PdfDocumentRenderer())
 
 
 def test_report_gives_the_volumes(tmp_path: Path) -> None:
@@ -31,6 +32,37 @@ def test_a_previous_generation_can_be_regenerated(tmp_path: Path) -> None:
 
     manifest = json.loads((tmp_path / MANIFEST).read_text(encoding="utf-8"))
     assert manifest["graine"] == 2
+
+
+def test_regenerating_with_another_seed_leaves_no_stale_document(tmp_path: Path) -> None:
+    _generator().execute("petite-pme", 1, tmp_path)
+    (tmp_path / "documents" / "notes-a-garder.txt").write_text("x", encoding="utf-8")
+    _generator().execute("petite-pme", 2, tmp_path)
+
+    manifest = json.loads((tmp_path / MANIFEST).read_text(encoding="utf-8"))
+    on_disk = {str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*") if p.is_file()}
+    assert on_disk == {*manifest["fichiers"], MANIFEST, "documents/notes-a-garder.txt"}
+
+
+def test_a_tampered_manifest_cannot_remove_files_outside_the_folder(tmp_path: Path) -> None:
+    outside = tmp_path / "a-proteger.txt"
+    outside.write_text("x", encoding="utf-8")
+    out = tmp_path / "sortie"
+    _generator().execute("petite-pme", 1, out)
+    manifest = json.loads((out / MANIFEST).read_text(encoding="utf-8"))
+    manifest["fichiers"].append("../a-proteger.txt")
+    (out / MANIFEST).write_text(json.dumps(manifest), encoding="utf-8")
+
+    _generator().execute("petite-pme", 1, out)
+
+    assert outside.is_file()
+
+
+def test_report_counts_the_purchase_documents(tmp_path: Path) -> None:
+    report = _generator().execute("petite-pme", 1, tmp_path)
+
+    lines = (tmp_path / "verite-terrain" / "documents.jsonl").read_text(encoding="utf-8")
+    assert report.documents == len(lines.splitlines()) >= 40
 
 
 def test_an_empty_existing_folder_is_accepted(tmp_path: Path) -> None:

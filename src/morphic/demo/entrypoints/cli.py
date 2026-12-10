@@ -33,7 +33,8 @@ def build_demo_cli(generator_factory: Callable[[], GenerateDemoGroup]) -> typer.
             str, typer.Option(help=f"Profil : {', '.join(sorted(PROFILES))}")
         ] = "eti-standard",
     ) -> None:
-        """Génère annuaire SCIM, référentiels et vérité terrain, de façon reproductible."""
+        """Génère annuaire SCIM, référentiels, documents d'achat et vérité terrain,
+        de façon reproductible."""
         try:
             report = generator_factory().execute(profile, seed, out)
         except (UnknownProfileError, OutputNotOwnedError) as error:
@@ -42,7 +43,8 @@ def build_demo_cli(generator_factory: Callable[[], GenerateDemoGroup]) -> typer.
         typer.echo(
             f"Groupe fictif « {report.profile} » (graine {report.seed}) écrit dans {out} : "
             f"{report.users} salariés, {report.suppliers} fournisseurs, "
-            f"{report.customers} clients, {report.products} produits"
+            f"{report.customers} clients, {report.products} produits, "
+            f"{report.documents} documents d'achat"
         )
 
     return cli

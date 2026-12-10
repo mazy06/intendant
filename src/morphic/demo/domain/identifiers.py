@@ -75,3 +75,10 @@ def user_name_part(name: str) -> str:
     plain = unicodedata.normalize("NFKD", name.translate(_GERMAN))
     ascii_only = plain.encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z0-9]+", "-", ascii_only).strip("-")
+
+
+def fictitious_phone(country: str, index: int) -> str:
+    """Numéro des plages réservées à la fiction (ARCEP 01 99 00, BNetzA 030 23125)."""
+    if country == "FR":
+        return f"+33 1 99 00 {index // 100 % 100:02d} {index % 100:02d}"
+    return f"+49 30 23125{index % 1000:03d}"

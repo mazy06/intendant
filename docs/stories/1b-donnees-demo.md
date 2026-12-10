@@ -54,3 +54,50 @@ Le générateur lui-même ; packs `exemple-groupe` et `exemple-pme`.
 1. Pas de bibliothèque Faker : ses sorties changent d'une version à l'autre, ce qui casserait la reproductibilité ; vocabulaires intégrés au générateur.
 2. Le générateur produit des **données**, pas la configuration : chaque profil a son pack écrit à la main dans `packs/`.
 3. Les salariés du siège n'appartiennent à aucun groupe d'UO : l'import les compte « sans groupe associé », comme emma.klein.
+
+## [S10] Factures, avoirs et commandes FR / DE, PDF et formats électroniques, vérité terrain
+
+**En tant que** évaluateur du produit A
+**je veux** disposer de factures, avoirs et bons de commande générés avec la valeur exacte et la position de chaque champ
+**afin de** mesurer la précision de l'extraction sans annotation manuelle.
+
+**Produit / contexte :** `demo` — **Issue :** [#24](https://github.com/mazy06/morphic-ai/issues/24)
+
+### Critères d'acceptation (validés à la DoR, 2026-12-10)
+- `morphic demo generate` produit aussi les achats : commande, réception, facture et, pour environ un achat sur dix, un avoir ; le lien commande ↔ réception ↔ facture ↔ avoir est écrit dans la vérité terrain.
+- Profil `eti-standard` : environ 600 documents (choix validé), dont environ 60 % pour l'entité française et 40 % pour l'entité allemande.
+- PDF en français pour la France, en allemand pour l'Allemagne, avec trois mises en page par langue ; un fournisseur garde toujours la même mise en page.
+- Factures électroniques : Factur-X (PDF avec XML CII embarqué) et CII seul pour la France, UBL et XRechnung pour l'Allemagne, au profil EN 16931. Validation XSD à chaque génération et validation complète par le validateur officiel KoSIT (schéma, Schematron EN 16931 et XRechnung) en CI (choix validé).
+- Vérité terrain JSONL : pour chaque document, son type et, pour chaque champ, la valeur normalisée, le texte affiché, la page et la boîte (en points, origine en haut à gauche).
+- Le jeu d'évaluation du produit A (`evaluation/produit-a.jsonl`) est écrit avec les données : chaque facture et avoir, ses fichiers et ses valeurs attendues.
+- Même graine : fichiers identiques octet pour octet, PDF et Factur-X compris.
+
+### Règles et exemples
+| Règle | Exemple | Résultat |
+|---|---|---|
+| Montants | ligne 3 × 12,50 € | montant HT 37.50, TVA calculée par taux sur le total HT, arrondie au centime |
+| TVA | France / Allemagne | 20 % / 19 % (taux normal, catégorie `S`) |
+| Réception partielle | 10 reçus sur 12 commandés | la facture porte 10 |
+| Avoir | retour d'une partie d'une ligne | montants positifs, type 381, référence de la facture |
+| Affichage | 1234,5 en français / allemand | « 1 234,50 » / « 1.234,50 » ; date « 04/03/2026 » / « 04.03.2026 » |
+| Valeur attendue | même montant | `1234.50` ; date `2026-03-04` |
+| Plusieurs pages | facture de 30 lignes | les lignes et totaux de la page 2 sont positionnés sur la page 2 |
+| Numéros | fournisseurs différents | séries propres à chaque fournisseur ; fichiers préfixés par l'identifiant du fournisseur |
+
+### Hors périmètre
+Contrats, scans dégradés et défauts volontaires (S11), injection dans les ERP (S12), conformité PDF/A-3 complète du Factur-X (polices non embarquées, voir la dette), devises autres que l'euro, plusieurs taux de TVA par facture.
+
+### Sécurité (STRIDE)
+- **Divulgation :** fournisseurs, IBAN et numéros de téléphone fictifs (plages réservées à la fiction), domaines en `.test`.
+- **Altération :** même règle que S9 : aucun dossier étranger au générateur n'est écrasé.
+
+### Données de test
+Profils `eti-standard` et `petite-pme` ; validateur KoSIT 1.6.3 et configuration XRechnung 3.0.2 (2026-08-31), empreintes SHA-256 figées.
+
+### Estimation
+3 jours.
+
+### Hypothèses prises (à confirmer)
+1. Les PDF reproduisent la structure des documents ERP (en-tête, parties, lignes, totaux) sans imiter l'apparence d'un éditeur : trois mises en page génériques par langue.
+2. La réception n'a pas de PDF : c'est une donnée de transaction (bon de réception interne), présente dans `transactions/achats.jsonl`.
+3. Les documents électroniques autres que Factur-X accompagnent le PDF de la même facture (même valeurs) : la vérité terrain des positions porte sur le PDF.

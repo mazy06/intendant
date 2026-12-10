@@ -24,10 +24,14 @@ class UnitSpec:
 
 @dataclass(frozen=True)
 class EntitySpec:
+    """Entité juridique : `purchases` achats (commande, réception, facture) par an."""
+
     path: str
     country: str
+    legal_name: str
     suppliers: int
     customers: int
+    purchases: int
 
 
 @dataclass(frozen=True)
@@ -51,6 +55,13 @@ class Profile:
     group_units: tuple[tuple[str, str], ...]
     """Groupe de l'annuaire → UO : vérité terrain, identique au `directory.yaml` du pack."""
     personas: tuple[Persona, ...] = ()
+
+    def org_units_of(self, entity: EntitySpec) -> tuple[str, ...]:
+        """UO de l'annuaire rattachées à l'entité, triées : elles passent les commandes."""
+        paths = {path for _, path in self.group_units}
+        return tuple(
+            sorted(p for p in paths if p == entity.path or p.startswith(f"{entity.path}/"))
+        )
 
     @property
     def group_names(self) -> tuple[str, ...]:
@@ -121,8 +132,22 @@ PROFILES: dict[str, Profile] = {
             UnitSpec(None, (), 100, "fr"),
         ),
         entities=(
-            EntitySpec("exemple-france", "FR", suppliers=120, customers=90),
-            EntitySpec("exemple-deutschland", "DE", suppliers=80, customers=60),
+            EntitySpec(
+                "exemple-france",
+                "FR",
+                legal_name="Exemple France SAS",
+                suppliers=120,
+                customers=90,
+                purchases=170,
+            ),
+            EntitySpec(
+                "exemple-deutschland",
+                "DE",
+                legal_name="Exemple Deutschland GmbH",
+                suppliers=80,
+                customers=60,
+                purchases=115,
+            ),
         ),
         products=80,
         group_units=(
@@ -138,7 +163,16 @@ PROFILES: dict[str, Profile] = {
         employees=40,
         inactive_permille=30,
         units=(UnitSpec("exemple-pme", ("GRP-PME",), 900, "fr"), UnitSpec(None, (), 100, "fr")),
-        entities=(EntitySpec("exemple-pme", "FR", suppliers=25, customers=20),),
+        entities=(
+            EntitySpec(
+                "exemple-pme",
+                "FR",
+                legal_name="Exemple PME SARL",
+                suppliers=25,
+                customers=20,
+                purchases=20,
+            ),
+        ),
         products=30,
         group_units=(("GRP-PME", "exemple-pme"),),
     ),

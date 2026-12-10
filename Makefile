@@ -1,5 +1,5 @@
 # Makefile — commandes qualité de la plateforme.
-.PHONY: install fmt lint type arch test test-all cov reports sonar audit bench check check-front api-client openapi up up-langfuse down
+.PHONY: install fmt lint type arch test test-all cov reports sonar audit bench einvoices check check-front api-client openapi up up-langfuse down
 
 install:
 	uv sync --all-extras
@@ -34,6 +34,12 @@ audit:
 
 bench:
 	uv run pytest -m slow tests/performance --benchmark-only
+
+# Factures électroniques du groupe fictif validées par KoSIT (EN 16931, XRechnung) ; docker requis.
+einvoices:
+	rm -rf .cache/demo-kosit
+	uv run morphic demo generate --profile eti-standard --seed 42 --out .cache/demo-kosit
+	scripts/valider-factures-electroniques.sh .cache/demo-kosit
 
 reports:
 	mkdir -p reports

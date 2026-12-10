@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from morphic.demo.domain.documents import Purchase
 
 
 @dataclass(frozen=True)
@@ -78,3 +82,6 @@ class DemoDataset:
     accounts: tuple[Account, ...]
     exchange_rates: tuple[ExchangeRate, ...]
     expected_rights: tuple[tuple[str, tuple[str, ...]], ...]
+    buyers: tuple[Party, ...] = ()
+    """Entités du groupe, acheteuses dans les documents."""
+    purchases: tuple[Purchase, ...] = ()
