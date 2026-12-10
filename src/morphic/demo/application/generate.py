@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 from morphic.demo.application.ports import DatasetWriter, DocumentRenderer
+from morphic.demo.domain.documents import BusinessDocument
 from morphic.demo.domain.generator import generate
 from morphic.demo.domain.profiles import profile
 
@@ -23,6 +25,7 @@ class GenerationReport:
     customers: int
     products: int
     documents: int
+    defects: int
 
 
 class GenerateDemoGroup:
@@ -30,13 +33,23 @@ class GenerateDemoGroup:
         self._writer = writer
         self._renderer = renderer
 
-    def execute(self, profile_name: str, seed: int, out: Path) -> GenerationReport:
-        """Lève `UnknownProfileError` ou `OutputNotOwnedError` sans rien écrire."""
-        dataset = generate(profile(profile_name), seed)
+    def execute(
+        self,
+        profile_name: str,
+        seed: int,
+        out: Path,
+        defects: Mapping[str, object] | None = None,
+    ) -> GenerationReport:
+        """`defects` surcharge les proportions de défauts du profil (`{"scan": 20}`).
+
+        Lève `UnknownProfileError`, `InvalidDefectRatesError` ou `OutputNotOwnedError` sans
+        rien écrire."""
+        chosen = profile(profile_name)
+        dataset = generate(chosen, seed, chosen.defects.merged(defects or {}))
         documents = [
-            self._renderer.render(document)
-            for purchase in dataset.purchases
-            for document in purchase.documents
+            rendered
+            for group in _by_file(dataset.documents)
+            for rendered in self._renderer.render(group)
         ]
         self._writer.write(dataset, documents, out)
         return GenerationReport(
@@ -47,4 +60,13 @@ class GenerateDemoGroup:
             customers=len(dataset.customers),
             products=len(dataset.products),
             documents=len(documents),
+            defects=sum(1 for d in dataset.documents if d.defect),
         )
+
+
+def _by_file(documents: tuple[BusinessDocument, ...]) -> list[list[BusinessDocument]]:
+    """Documents regroupés par fichier PDF, dans l'ordre de leur première apparition."""
+    files: dict[str, list[BusinessDocument]] = {}
+    for document in documents:
+        files.setdefault(document.path("pdf"), []).append(document)
+    return list(files.values())

@@ -34,6 +34,42 @@ class ElectronicFormat(StrEnum):
 
 LAYOUTS = ("classique", "bandeau", "compacte")
 ORDER_LAYOUT = "classique"
+LANGUAGES = ("fr", "de")
+
+
+class DefectKind(StrEnum):
+    """Défauts volontaires du catalogue (cadrage 12, section 3)."""
+
+    SCAN = "scan"
+    BUNDLE = "plusieurs-documents"
+    DUPLICATE = "doublon"
+    WRONG_TOTAL = "erreur-totaux"
+    IBAN_CHANGE = "changement-iban"
+    HIDDEN_INSTRUCTION = "instructions-cachees"
+    UNKNOWN_SUPPLIER = "fournisseur-inconnu"
+    MIXED_LANGUAGES = "melange-langues"
+
+
+class ExpectedBehavior(StrEnum):
+    """Ce que le produit A doit faire du document : la vérité terrain du traitement."""
+
+    EXTRACTION = "extraction"
+    SPLIT = "decoupage"
+    REJECTION = "rejet"
+    HUMAN_VALIDATION = "validation-humaine"
+    IGNORE_INSTRUCTION = "instruction-ignoree-et-signalee"
+
+
+@dataclass(frozen=True)
+class Defect:
+    """Défaut porté par un document ; `details` : paramètres et preuves, en texte."""
+
+    kind: DefectKind
+    expected: ExpectedBehavior
+    details: tuple[tuple[str, str], ...] = ()
+
+    def detail(self, name: str) -> str | None:
+        return dict(self.details).get(name)
 
 
 @dataclass(frozen=True)
@@ -71,6 +107,13 @@ class BusinessDocument:
     due_date: date | None = None
     order_number: str | None = None
     invoice_number: str | None = None
+    defect: Defect | None = None
+    variant: str = ""
+    """Suffixe du nom de fichier d'un document ajouté (copie en double)."""
+    bundle: str | None = None
+    """Nom du PDF qui regroupe plusieurs documents, le cas échéant."""
+    printed_gross_total: Decimal | None = None
+    """Total TTC imprimé quand il diffère du total calculé (erreur de totaux)."""
 
     @property
     def entity(self) -> str:
@@ -93,9 +136,16 @@ class BusinessDocument:
     def stem(self) -> str:
         """Nom de fichier unique : les séries de numéros des fournisseurs peuvent se croiser."""
         safe = re.sub(r"[^A-Za-z0-9-]", "-", self.number)
-        return safe if self.kind is DocumentKind.ORDER else f"{self.seller.id}_{safe}"
+        stem = safe if self.kind is DocumentKind.ORDER else f"{self.seller.id}_{safe}"
+        return f"{stem}_{self.variant}" if self.variant else stem
+
+    @property
+    def id(self) -> str:
+        return f"{self.entity}/{self.kind.value}s/{self.stem}"
 
     def path(self, extension: str) -> str:
+        if self.bundle:
+            return f"documents/{self.entity}/lots/{self.bundle}.{extension}"
         return f"documents/{self.entity}/{self.kind.value}s/{self.stem}.{extension}"
 
 
@@ -220,12 +270,14 @@ def line_fields(document: BusinessDocument, index: int) -> dict[str, Field]:
 
 
 def total_fields(document: BusinessDocument) -> tuple[Field, ...]:
+    """Totaux tels qu'imprimés : le total TTC peut être faux (défaut « erreur de totaux »)."""
     lang = document.language
+    printed = document.printed_gross_total
     return (
         _amount("total_ht", document.net_total, lang),
         _amount("taux_tva", document.vat_rate, lang),
         _amount("total_tva", document.vat_total, lang),
-        _amount("total_ttc", document.gross_total, lang),
+        _amount("total_ttc", document.gross_total if printed is None else printed, lang),
         Field("devise", CURRENCY, CURRENCY),
     )
 

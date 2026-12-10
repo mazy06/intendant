@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from morphic.demo.domain.documents import Purchase
+    from morphic.demo.domain.defect_rates import DefectRates
+    from morphic.demo.domain.documents import BusinessDocument, Purchase
 
 
 @dataclass(frozen=True)
@@ -85,3 +86,7 @@ class DemoDataset:
     buyers: tuple[Party, ...] = ()
     """Entités du groupe, acheteuses dans les documents."""
     purchases: tuple[Purchase, ...] = ()
+    """Transactions telles qu'elles se sont passées : la vérité du rapprochement."""
+    documents: tuple[BusinessDocument, ...] = ()
+    """Documents tels que reçus, défauts compris, puis documents ajoutés."""
+    defect_rates: DefectRates | None = None

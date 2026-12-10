@@ -11,9 +11,11 @@ from morphic.demo.domain.model import DemoDataset
 
 
 class DocumentRenderer(Protocol):
-    def render(self, document: BusinessDocument) -> RenderedDocument:
-        """PDF du document avec la position de chaque champ attendu, et son format
-        électronique : Factur-X embarqué dans le PDF, ou XML (CII, UBL, XRechnung) à côté."""
+    def render(self, documents: Sequence[BusinessDocument]) -> tuple[RenderedDocument, ...]:
+        """Un PDF qui réunit `documents` (un seul, sauf défaut « plusieurs documents »), avec
+        la position de chaque champ attendu (page comptée depuis le début du fichier), et le
+        format électronique : Factur-X embarqué dans le PDF, ou XML (CII, UBL, XRechnung) à
+        côté. Les défauts du document sont rendus : scan, instructions cachées, duplicata."""
         ...
 
 
