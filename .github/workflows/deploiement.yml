@@ -22,7 +22,10 @@ permissions:
   contents: read
 
 env:
-  IMAGE: ghcr.io/${{ github.repository }}
+  # Paquet ghcr.io/<propriétaire>/morphic-ai/morphic : créé par ce dépôt, donc inscriptible par
+  # son GITHUB_TOKEN. Le paquet ghcr.io/<propriétaire>/morphic-ai appartient à l'ancien dépôt
+  # archivé et refuse l'écriture (permission_denied).
+  IMAGE: ghcr.io/${{ github.repository }}/morphic
 
 jobs:
   qualite:
@@ -85,7 +88,7 @@ jobs:
     uses: ./.github/workflows/deployer.yml
     with:
       environment: staging
-      image: ghcr.io/${{ github.repository }}@${{ needs.image.outputs.digest }}
+      image: ghcr.io/${{ github.repository }}/morphic@${{ needs.image.outputs.digest }}
     secrets: inherit
 
   production:
@@ -97,5 +100,5 @@ jobs:
     uses: ./.github/workflows/deployer.yml
     with:
       environment: production
-      image: ghcr.io/${{ github.repository }}@${{ needs.image.outputs.digest }}
+      image: ghcr.io/${{ github.repository }}/morphic@${{ needs.image.outputs.digest }}
     secrets: inherit
