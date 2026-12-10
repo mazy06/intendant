@@ -9,15 +9,19 @@ from morphic.organisation.application.directory import DirectoryQueries, ImportD
 from morphic.organisation.application.errors import (
     InvalidPackError,
     MissingSecretsError,
+    OrganisationError,
     SecretNotFoundError,
     UnknownOrgUnitError,
 )
 from morphic.organisation.application.ports import (
+    NO_TRACING,
+    AuditTrail,
     DirectoryRepository,
     MergePolicyProvider,
     PackSchema,
     PackSource,
     SecretResolver,
+    Tracer,
 )
 from morphic.organisation.domain.configuration import (
     ConfigValue,
@@ -35,6 +39,8 @@ from morphic.organisation.domain.secrets import (
     parse_secret_reference,
 )
 
+SECRETS_ACTION = "pack.secrets.resolve"
+
 
 @dataclass(frozen=True, slots=True)
 class ResolveEffectiveConfiguration:
@@ -43,14 +49,16 @@ class ResolveEffectiveConfiguration:
     pack: PackSource
     policies: MergePolicyProvider
     directory: DirectoryRepository | None = None
+    tracer: Tracer = NO_TRACING
 
     def execute(self, org_unit: OrgUnitPath) -> Resolution:
         """Lève `UnknownOrgUnitError` si l'UO n'est ni dans le pack ni dans l'annuaire."""
-        if org_unit.value and not self._exists(org_unit):
-            raise UnknownOrgUnitError(org_unit.value)
-        return resolve_effective_configuration(
-            self.pack.base_layer(), self.pack.layers_for(org_unit), self.policies.load()
-        )
+        with self.tracer.span("pack.resolve", org_unit.value):
+            if org_unit.value and not self._exists(org_unit):
+                raise UnknownOrgUnitError(org_unit.value)
+            return resolve_effective_configuration(
+                self.pack.base_layer(), self.pack.layers_for(org_unit), self.policies.load()
+            )
 
     def _exists(self, org_unit: OrgUnitPath) -> bool:
         if org_unit in set(self.pack.org_units()):
@@ -65,6 +73,7 @@ class ValidatePack:
     policies: MergePolicyProvider
     schema: PackSchema
     directory: DirectoryRepository | None = None
+    tracer: Tracer = NO_TRACING
 
     def execute(self) -> tuple[ConfigViolation, ...]:
         """Toutes les erreurs du pack, sans doublon, triées par fichier puis par paramètre.
@@ -78,6 +87,10 @@ class ValidatePack:
         Ne contacte aucun coffre : la CI valide un pack sans en connaître les secrets.
         Complexité : O(F + U x P) pour F paramètres écrits, U UO et P profondeur de l'arbre.
         """
+        with self.tracer.span("pack.validate", ""):
+            return self._validate()
+
+    def _validate(self) -> tuple[ConfigViolation, ...]:
         files = self.pack.files()
         found = (
             set(self.schema.check(files))
@@ -117,11 +130,31 @@ class ResolveRuntimeConfiguration:
 
     resolve: ResolveEffectiveConfiguration
     secrets: SecretResolver
+    audit: AuditTrail
+    tracer: Tracer = NO_TRACING
 
     def execute(self, org_unit: OrgUnitPath) -> RuntimeConfiguration:
         """Lève `InvalidPackError` si le pack est invalide pour cette UO,
         `MissingSecretsError` (toutes les références manquantes) si un secret est introuvable.
+
+        Résolution des secrets auditée, acceptée ou refusée ; l'événement compte les secrets,
+        il ne cite ni référence ni valeur. Sans audit écrit, aucun secret n'est rendu.
         """
+        with self.tracer.span(SECRETS_ACTION, org_unit.value):
+            try:
+                runtime = self._resolve(org_unit)
+            except OrganisationError:
+                self.audit.record(SECRETS_ACTION, org_unit.value, outcome="refuse")
+                raise
+            self.audit.record(
+                SECRETS_ACTION,
+                org_unit.value,
+                outcome="accepte",
+                details={"secrets": len(runtime.secret_paths())},
+            )
+            return runtime
+
+    def _resolve(self, org_unit: OrgUnitPath) -> RuntimeConfiguration:
         resolution = self.resolve.execute(org_unit)
         if resolution.violations:
             count = len(resolution.violations)

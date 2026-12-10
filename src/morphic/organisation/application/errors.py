@@ -40,3 +40,7 @@ class UnknownMemberError(OrganisationError):
 
 class InvalidPackError(OrganisationError):
     """Le pack est invalide : aucune configuration d'exécution n'en est tirée."""
+
+
+class AuditUnavailableError(OrganisationError):
+    """Le journal d'audit refuse l'écriture : l'action sensible n'a pas lieu sans lui."""

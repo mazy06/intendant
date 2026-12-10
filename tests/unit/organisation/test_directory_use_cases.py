@@ -24,6 +24,7 @@ from morphic.organisation.domain.directory import (
     build_directory,
 )
 from morphic.organisation.domain.org_unit import OrgUnitPath
+from tests.fakes.audit import RecordingAuditTrail
 from tests.fakes.pack import (
     FixedMergePolicyProvider,
     FixedPackSchema,
@@ -66,7 +67,9 @@ def _imported() -> InMemoryDirectoryRepository:
 def test_import_saves_the_directory_and_reports_counts() -> None:
     repository = InMemoryDirectoryRepository()
 
-    report = ImportDirectory(_pack(), repository).execute(InMemoryDirectorySource(EXPORT))
+    report = ImportDirectory(_pack(), repository, RecordingAuditTrail()).execute(
+        InMemoryDirectorySource(EXPORT)
+    )
 
     assert (report.org_units, report.users, report.inactive, report.unattached) == (3, 1, 1, 0)
     assert report.changed
@@ -76,7 +79,9 @@ def test_import_saves_the_directory_and_reports_counts() -> None:
 def test_reimporting_the_same_export_writes_nothing() -> None:
     repository = _imported()
 
-    report = ImportDirectory(_pack(), repository).execute(InMemoryDirectorySource(EXPORT))
+    report = ImportDirectory(_pack(), repository, RecordingAuditTrail()).execute(
+        InMemoryDirectorySource(EXPORT)
+    )
 
     assert not report.changed
     assert repository.saves == 0
@@ -88,7 +93,9 @@ def test_inconsistent_export_keeps_the_previous_directory() -> None:
     broken = DirectoryExport(EXPORT.users, EXPORT.groups[:1])
 
     with pytest.raises(DirectoryImportError, match="COMPTA"):
-        ImportDirectory(_pack(), repository).execute(InMemoryDirectorySource(broken))
+        ImportDirectory(_pack(), repository, RecordingAuditTrail()).execute(
+            InMemoryDirectorySource(broken)
+        )
 
     assert repository.load() == previous
     assert repository.saves == 0
@@ -98,7 +105,7 @@ def test_inconsistent_export_keeps_the_previous_directory() -> None:
 
 
 def test_member_lookup_gives_units_and_home() -> None:
-    member = DirectoryQueries(_imported()).member("alice@exemple.test")
+    member = DirectoryQueries(_imported(), RecordingAuditTrail()).member("alice@exemple.test")
 
     assert member.org_units == (SERVICES, COMPTA)
     assert member.home == COMPTA
@@ -106,13 +113,13 @@ def test_member_lookup_gives_units_and_home() -> None:
 
 def test_unknown_member_is_an_error_without_echoing_the_name() -> None:
     with pytest.raises(UnknownMemberError) as raised:
-        DirectoryQueries(_imported()).member("bob@exemple.test")
+        DirectoryQueries(_imported(), RecordingAuditTrail()).member("bob@exemple.test")
 
     assert "bob" not in str(raised.value)
 
 
 def test_queries_before_any_import_explain_what_to_do() -> None:
-    queries = DirectoryQueries(InMemoryDirectoryRepository())
+    queries = DirectoryQueries(InMemoryDirectoryRepository(), RecordingAuditTrail())
 
     assert not queries.imported()
     with pytest.raises(DirectoryNotImportedError, match="morphic directory import"):
