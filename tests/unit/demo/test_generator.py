@@ -58,8 +58,10 @@ def test_german_bu_staff_have_german_names(dataset: DemoDataset) -> None:
 
 
 def test_same_seed_same_data_other_seed_other_data() -> None:
-    assert generate(ETI, seed=42) == generate(ETI, seed=42)
-    assert generate(ETI, seed=42).users != generate(ETI, seed=43).users
+    first, again, other = (generate(ETI, seed=seed) for seed in (42, 42, 43))
+
+    assert first == again
+    assert first.users != other.users
 
 
 def test_suppliers_have_valid_fictitious_identifiers(dataset: DemoDataset) -> None:
