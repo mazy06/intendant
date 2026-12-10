@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Literal, TypeGuard, cast
 
+from morphic.organisation.domain.org_unit import OrgUnitPath
+
 ConfigValue = object
 """Valeur de configuration lue d'un pack (scalaire, liste ou dictionnaire imbriqué)."""
 
@@ -43,6 +45,7 @@ class PackFile:
     source: str
     kind: PackFileKind
     content: Mapping[str, ConfigValue]
+    org_unit: OrgUnitPath | None = None  # l'UO d'une surcharge ; None pour pack.yaml
 
 
 @dataclass(frozen=True, slots=True)

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import yaml
 
-from morphic.organisation.application.errors import PackUnreadableError, UnknownOrgUnitError
+from morphic.organisation.application.errors import PackUnreadableError
 from morphic.organisation.domain.configuration import (
     ConfigValue,
     Layer,
@@ -15,6 +15,7 @@ from morphic.organisation.domain.configuration import (
     MergeStrategy,
     PackFile,
 )
+from morphic.organisation.domain.directory import GroupMapping
 from morphic.organisation.domain.org_unit import InvalidOrgUnitPathError, OrgUnitPath
 
 BASE_SOURCE = "produit/defaults.yaml"
@@ -22,6 +23,7 @@ GROUP_FILE = "pack.yaml"
 GROUP_SECTION = "defaults"
 OVERLAYS_DIR = "overlays"
 ENTITY_FILE = "_entite.yaml"
+DIRECTORY_KEY = "directory"
 
 
 def _read_mapping(path: Path, label: str) -> Mapping[str, ConfigValue]:
@@ -57,8 +59,6 @@ class YamlPackSource:
 
     def layers_for(self, org_unit: OrgUnitPath) -> Sequence[Layer]:
         layers = [self._group_layer()]
-        if org_unit.value and org_unit not in set(self.org_units()):
-            raise UnknownOrgUnitError(org_unit.value)
         for unit in org_unit.lineage():
             relative = self._overlay_file(unit)
             if relative is not None:
@@ -77,15 +77,28 @@ class YamlPackSource:
     def files(self) -> Sequence[PackFile]:
         pack = PackFile(GROUP_FILE, "pack", _read_mapping(self._pack_dir / GROUP_FILE, GROUP_FILE))
         sources = sorted(
-            relative
+            (relative, unit)
             for unit in self.org_units()
             if (relative := self._overlay_file(unit)) is not None
         )
         overlays = [
-            PackFile(source, "overlay", _read_mapping(self._pack_dir / source, source))
-            for source in sources
+            PackFile(source, "overlay", _read_mapping(self._pack_dir / source, source), unit)
+            for source, unit in sources
         ]
         return [pack, *overlays]
+
+    def directory_mappings(self) -> Sequence[GroupMapping]:
+        name = _read_mapping(self._pack_dir / GROUP_FILE, GROUP_FILE).get(DIRECTORY_KEY)
+        if name is None:
+            return []
+        if not isinstance(name, str) or Path(name).name != name or not name.endswith(".yaml"):
+            raise PackUnreadableError(
+                f"{GROUP_FILE} : « {DIRECTORY_KEY} » doit nommer un fichier .yaml du pack"
+            )
+        entries = _read_mapping(self._pack_dir / name, name).get("mappings", [])
+        if not isinstance(entries, list):
+            raise PackUnreadableError(f"{name} : « mappings » doit être une liste")
+        return [_group_mapping(name, index, entry) for index, entry in enumerate(entries, 1)]
 
     def _group_layer(self) -> Layer:
         document = _read_mapping(self._pack_dir / GROUP_FILE, GROUP_FILE)
@@ -122,6 +135,20 @@ class YamlPackSource:
             raise PackUnreadableError(
                 f"{OVERLAYS_DIR}/{relative.as_posix()} : nom d'UO invalide"
             ) from error
+
+
+def _group_mapping(label: str, index: int, entry: object) -> GroupMapping:
+    """Une entrée `{group: <nom affiché>, org_unit: <chemin d'UO>}` du mapping d'annuaire."""
+    if isinstance(entry, Mapping):
+        group, unit = entry.get("group"), entry.get("org_unit")
+        if isinstance(group, str) and group and isinstance(unit, str) and unit:
+            try:
+                return GroupMapping(group, OrgUnitPath(unit))
+            except InvalidOrgUnitPathError as error:
+                raise PackUnreadableError(
+                    f"{label} : entrée {index}, chemin d'UO invalide"
+                ) from error
+    raise PackUnreadableError(f"{label} : entrée {index}, attendu {{group: ..., org_unit: ...}}")
 
 
 class YamlMergePolicyProvider:

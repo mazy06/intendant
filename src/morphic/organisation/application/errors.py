@@ -30,5 +30,13 @@ class MissingSecretsError(OrganisationError):
         super().__init__(f"secrets introuvables : {', '.join(references)}")
 
 
+class DirectoryNotImportedError(OrganisationError):
+    """Aucun annuaire n'a encore été importé pour ce pack."""
+
+
+class UnknownMemberError(OrganisationError):
+    """Aucun membre actif de l'annuaire n'a cet identifiant de connexion."""
+
+
 class InvalidPackError(OrganisationError):
     """Le pack est invalide : aucune configuration d'exécution n'en est tirée."""

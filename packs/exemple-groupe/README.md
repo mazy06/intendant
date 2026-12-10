@@ -8,6 +8,20 @@ uv run morphic pack resolve packs/exemple-groupe --ou exemple-deutschland/bu-equ
 ODOO_FR_URL=https://odoo.exemple.fr uv run morphic pack resolve packs/exemple-groupe --ou exemple-france/bu-services --secrets
 ```
 
+## Annuaire
+
+`directory.yaml` associe chaque groupe de l'annuaire (son `displayName` SCIM) à une UO. `annuaire-demo/` est un export SCIM 2.0 **fictif** (domaine `exemple-industries.test`) : 5 utilisateurs, dont un inactif et un sans groupe associé.
+
+```bash
+uv run morphic directory import packs/exemple-groupe --scim packs/exemple-groupe/annuaire-demo
+uv run morphic directory user packs/exemple-groupe alice.martin@exemple-industries.test
+uv run morphic pack resolve packs/exemple-groupe --ou exemple-france/bu-services/comptabilite
+```
+
+L'instantané est écrit dans `.morphic/annuaire.json` (droits 0600, jamais versionné). Une fois importé, `pack validate` refuse une surcharge qui vise une UO absente de l'annuaire ; `exemple-france/bu-services/comptabilite`, connue seulement de l'annuaire, hérite de `bu-services` ([ADR-0005](../../docs/adr/0005-annuaire-importe-en-instantane.md)).
+
+## Schéma et secrets
+
 `pack.yaml` déclare `schema_version: 1` : chaque fichier est validé contre `src/morphic/organisation/infrastructure/data/schemas/pack-v1.schema.json`, qui documente chaque paramètre. Les adresses d'ERP sont des références de secrets (`env://ODOO_FR_URL`, `env://ERPNEXT_DE_URL`) : le pack ne contient aucun secret ([ADR-0004](../../docs/adr/0004-secrets-par-reference.md)). Pour Vault : `vault://<montage>/<chemin>#<clé>`, avec `VAULT_ADDR` et `VAULT_TOKEN` dans l'environnement.
 
 Écart volontaire avec l'exemple du cadrage : `security.pii_masking` n'est pas verrouillé mais protégé par la stratégie `ensemble_croissant`, pour qu'une BU puisse ajouter un masquage sans jamais en retirer. Seul `security.audit` est verrouillé, par les valeurs par défaut du produit.

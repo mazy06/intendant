@@ -15,7 +15,8 @@ Socle commun et 4 produits métier (Documents, Données, Connaissances et demand
 | 1a Fondations | S0 Dépôt, outillage qualité, ADR | ✅ |
 | 1a Fondations | S1 Configuration effective d'une UO | ✅ |
 | 1a Fondations | S2 Schéma du pack et références de secrets | ✅ |
-| 1a Fondations | S3 à S8 | À faire, voir [docs/stories/1a-fondations.md](docs/stories/1a-fondations.md) |
+| 1a Fondations | S3 Import de l'annuaire (SCIM 2.0) | ✅ |
+| 1a Fondations | S4 à S8 | À faire, voir [docs/stories/1a-fondations.md](docs/stories/1a-fondations.md) |
 
 ## Démarrer
 
@@ -23,9 +24,10 @@ Socle commun et 4 produits métier (Documents, Données, Connaissances et demand
 uv sync
 uv run morphic pack validate packs/exemple-groupe
 uv run morphic pack resolve packs/exemple-groupe --ou exemple-deutschland/bu-equipements
+uv run morphic directory import packs/exemple-groupe --scim packs/exemple-groupe/annuaire-demo
 ```
 
-`resolve` affiche chaque paramètre effectif et le fichier qui l'a fixé ; avec `--secrets`, il résout les références de secrets (`env://`, `vault://`) et les affiche masquées. `validate` refuse (code de sortie 1) un pack qui ne respecte pas son JSON Schema, contient une référence de secret mal formée, ou dont une BU assouplit une règle de sécurité du groupe ou modifie une valeur verrouillée.
+`resolve` affiche chaque paramètre effectif et le fichier qui l'a fixé ; avec `--secrets`, il résout les références de secrets (`env://`, `vault://`) et les affiche masquées. `validate` refuse (code de sortie 1) un pack qui ne respecte pas son JSON Schema, contient une référence de secret mal formée, ou dont une BU assouplit une règle de sécurité du groupe ou modifie une valeur verrouillée. `directory import` lit un export d'annuaire SCIM 2.0 : les UO et les utilisateurs suivent alors la structure réelle du client, et une surcharge qui vise une UO absente de l'annuaire rend le pack invalide.
 
 ## Qualité
 
@@ -37,7 +39,7 @@ Les règles de développement (DoR, BDD, TDD, architecture hexagonale, contrôle
 
 ## Architecture
 
-Monolithe modulaire, hexagonal par contexte métier ([ADR-0001](docs/adr/0001-monolithe-modulaire-hexagonal.md)) ; orchestration LangGraph cantonnée à l'infrastructure ([ADR-0002](docs/adr/0002-langgraph-pour-l-orchestration.md)) ; règles de fusion de la configuration déclarées ([ADR-0003](docs/adr/0003-politique-de-fusion-declarative.md)) ; secrets passés par référence ([ADR-0004](docs/adr/0004-secrets-par-reference.md)).
+Monolithe modulaire, hexagonal par contexte métier ([ADR-0001](docs/adr/0001-monolithe-modulaire-hexagonal.md)) ; orchestration LangGraph cantonnée à l'infrastructure ([ADR-0002](docs/adr/0002-langgraph-pour-l-orchestration.md)) ; règles de fusion de la configuration déclarées ([ADR-0003](docs/adr/0003-politique-de-fusion-declarative.md)) ; secrets passés par référence ([ADR-0004](docs/adr/0004-secrets-par-reference.md)) ; annuaire importé en instantané local ([ADR-0005](docs/adr/0005-annuaire-importe-en-instantane.md)).
 
 ```
 src/morphic/
