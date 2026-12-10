@@ -14,3 +14,5 @@ skills-packages
 skills-tests-workspace
 *.md
 !README.md
+# État local des packs : annuaire importé (données personnelles) et journal d'audit
+**/.morphic

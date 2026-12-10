@@ -96,11 +96,21 @@ def test_resolve_shows_secret_references_as_written() -> None:
     assert "connectors.erp.endpoint = 'env://ODOO_FR_URL'" in result.output
 
 
-def test_resolve_with_secrets_masks_every_resolved_value(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.fixture
+def demo_copy(tmp_path: Path) -> Path:
+    """Copie du pack : résoudre des secrets écrit au journal d'audit du pack (S4)."""
+    pack = tmp_path / "pack"
+    shutil.copytree(DEMO_PACK, pack, ignore=shutil.ignore_patterns(".morphic"))
+    return pack
+
+
+def test_resolve_with_secrets_masks_every_resolved_value(
+    monkeypatch: pytest.MonkeyPatch, demo_copy: Path
+) -> None:
     monkeypatch.setenv("ODOO_FR_URL", "https://odoo.exemple.fr")
 
     result = runner.invoke(
-        app, ["pack", "resolve", str(DEMO_PACK), "--ou", "exemple-france/bu-services", "--secrets"]
+        app, ["pack", "resolve", str(demo_copy), "--ou", "exemple-france/bu-services", "--secrets"]
     )
 
     assert result.exit_code == 0, result.output
@@ -109,12 +119,12 @@ def test_resolve_with_secrets_masks_every_resolved_value(monkeypatch: pytest.Mon
 
 
 def test_resolve_with_missing_secret_exits_with_2_naming_the_reference(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, demo_copy: Path
 ) -> None:
     monkeypatch.delenv("ODOO_FR_URL", raising=False)
 
     result = runner.invoke(
-        app, ["pack", "resolve", str(DEMO_PACK), "--ou", "exemple-france/bu-services", "--secrets"]
+        app, ["pack", "resolve", str(demo_copy), "--ou", "exemple-france/bu-services", "--secrets"]
     )
 
     assert result.exit_code == 2
