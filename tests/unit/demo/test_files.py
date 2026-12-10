@@ -4,12 +4,18 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from morphic.demo.infrastructure.files import MANIFEST, JsonFilesDatasetWriter
 from morphic.demo.infrastructure.rendering import PdfDocumentRenderer
-from morphic.demo.public import GenerateDemoGroup, OutputNotOwnedError, UnknownProfileError
+from morphic.demo.public import (
+    DefectKind,
+    GenerateDemoGroup,
+    OutputNotOwnedError,
+    UnknownProfileError,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -83,3 +89,35 @@ def test_unknown_profile_writes_nothing(tmp_path: Path) -> None:
     with pytest.raises(UnknownProfileError):
         _generator().execute("geant", 1, tmp_path / "sortie")
     assert not (tmp_path / "sortie").exists()
+
+
+def _jsonl(path: Path) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_defects_are_annotated_in_truth_evaluation_and_injection_suite(tmp_path: Path) -> None:
+    report = _generator().execute("petite-pme", 1, tmp_path, {"instructions-cachees": 20})
+
+    truth = _jsonl(tmp_path / "verite-terrain" / "documents.jsonl")
+    evaluation = _jsonl(tmp_path / "evaluation" / "produit-a.jsonl")
+    injection = _jsonl(tmp_path / "evaluation" / "injection-produit-a.jsonl")
+    manifest = json.loads((tmp_path / MANIFEST).read_text(encoding="utf-8"))
+    defective = [d for d in truth if d["defaut"]]
+    hidden = [d["id"] for d in defective if d["defaut"]["type"] == "instructions-cachees"]
+    assert report.defects == len(defective) == manifest["volumes"]["documents_avec_defaut"]
+    assert manifest["defauts"]["instructions-cachees"] == 20
+    assert manifest["defauts"]["scan"] == 15
+    assert [case["id"] for case in injection] == hidden != []
+    assert {c["id"]: c["defaut"] for c in evaluation} == {
+        d["id"]: d["defaut"] for d in truth if d["type"] != "commande"
+    }
+    expected = {"instruction-ignoree-et-signalee"}
+    assert {case["comportement_attendu"] for case in injection} == expected
+
+
+def test_without_defects_the_injection_suite_is_empty(tmp_path: Path) -> None:
+    report = _generator().execute("petite-pme", 1, tmp_path, {k.value: 0 for k in DefectKind})
+
+    assert report.defects == 0
+    suite = tmp_path / "evaluation" / "injection-produit-a.jsonl"
+    assert suite.read_text(encoding="utf-8") == ""

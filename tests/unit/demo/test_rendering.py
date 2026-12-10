@@ -10,6 +10,7 @@ from facturx import get_xml_from_pdf
 from lxml import etree
 from pypdf import PdfReader
 
+from morphic.demo.domain.defect_rates import NO_DEFECTS
 from morphic.demo.domain.documents import (
     LAYOUTS,
     BusinessDocument,
@@ -28,7 +29,7 @@ pytestmark = pytest.mark.unit
 
 @pytest.fixture(scope="module")
 def invoices() -> list[BusinessDocument]:
-    dataset = generate(profile("eti-standard"), seed=42)
+    dataset = generate(profile("eti-standard"), seed=42, defects=NO_DEFECTS)
     return [p.invoice for p in dataset.purchases]
 
 
@@ -41,7 +42,7 @@ def test_every_field_is_positioned_once_inside_the_page(
     invoices: list[BusinessDocument], layout: str
 ) -> None:
     document = replace(_invoice(invoices, "fr"), layout=layout)
-    _pdf, positions = render_pdf(document)
+    _pdf, (positions,) = render_pdf([document])
     assert sorted(p.name for p in positions) == sorted(f.name for f in all_fields(document))
     for position in positions:
         x0, top, x1, bottom = position.box
@@ -51,7 +52,7 @@ def test_every_field_is_positioned_once_inside_the_page(
 
 def test_long_invoice_continues_on_a_second_page(invoices: list[BusinessDocument]) -> None:
     longest = max(invoices, key=lambda i: len(i.lines))
-    pdf, positions = render_pdf(longest)
+    pdf, (positions,) = render_pdf([longest])
     pages = len(PdfReader(io.BytesIO(pdf)).pages)
     assert pages >= 2
     assert {p.page for p in positions} == set(range(1, pages + 1))
@@ -59,14 +60,14 @@ def test_long_invoice_continues_on_a_second_page(invoices: list[BusinessDocument
 
 def test_rendering_is_reproducible(invoices: list[BusinessDocument]) -> None:
     document = replace(_invoice(invoices, "fr"), electronic_format=ElectronicFormat.FACTUR_X)
-    first = PdfDocumentRenderer().render(document)
-    second = PdfDocumentRenderer().render(document)
+    (first,) = PdfDocumentRenderer().render([document])
+    (second,) = PdfDocumentRenderer().render([document])
     assert first == second
 
 
 def test_factur_x_embeds_the_cii_and_has_no_separate_xml(invoices: list[BusinessDocument]) -> None:
     document = replace(_invoice(invoices, "fr"), electronic_format=ElectronicFormat.FACTUR_X)
-    rendered = PdfDocumentRenderer().render(document)
+    (rendered,) = PdfDocumentRenderer().render([document])
     _name, xml = get_xml_from_pdf(rendered.pdf, check_xsd=True)
     assert rendered.xml is None
     assert document.number.encode() in xml
@@ -74,7 +75,7 @@ def test_factur_x_embeds_the_cii_and_has_no_separate_xml(invoices: list[Business
 
 def test_xrechnung_declares_its_specification(invoices: list[BusinessDocument]) -> None:
     document = replace(_invoice(invoices, "de"), electronic_format=ElectronicFormat.XRECHNUNG)
-    rendered = PdfDocumentRenderer().render(document)
+    (rendered,) = PdfDocumentRenderer().render([document])
     assert rendered.xml is not None
     root = etree.fromstring(rendered.xml)
     assert [e.text for e in root.iter("{*}CustomizationID")] == [XRECHNUNG_ID]
@@ -90,7 +91,7 @@ def test_credit_note_in_ubl_refers_to_the_invoice(invoices: list[BusinessDocumen
 
 def test_plain_pdf_supplier_has_no_electronic_file(invoices: list[BusinessDocument]) -> None:
     document = replace(_invoice(invoices, "fr"), electronic_format=None)
-    rendered = PdfDocumentRenderer().render(document)
+    (rendered,) = PdfDocumentRenderer().render([document])
     assert rendered.xml is None
     with pytest.raises(ValueError, match="pas de format électronique"):
         electronic_xml(document)
