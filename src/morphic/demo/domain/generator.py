@@ -12,14 +12,9 @@ from collections.abc import Callable
 from decimal import Decimal
 
 from morphic.demo.domain import vocabulary as vocab
-from morphic.demo.domain.identifiers import (
-    de_iban,
-    de_vat_number,
-    fr_iban,
-    fr_vat_number,
-    siren,
-    user_name_part,
-)
+from morphic.demo.domain.defect_rates import DefectRates
+from morphic.demo.domain.defects import apply_defects
+from morphic.demo.domain.identifiers import user_name_part
 from morphic.demo.domain.model import (
     Account,
     DemoDataset,
@@ -29,13 +24,14 @@ from morphic.demo.domain.model import (
     Party,
     Product,
 )
+from morphic.demo.domain.parties import LANGUAGE, new_party, unique_company_name
 from morphic.demo.domain.profiles import ALL_STAFF, DOMAIN, EntitySpec, Profile, UnitSpec
 from morphic.demo.domain.purchases import generate_purchases
 
-_LANGUAGE = {"FR": "fr", "DE": "de"}
 
+def generate(profile: Profile, seed: int, defects: DefectRates | None = None) -> DemoDataset:
+    """`defects` : proportions des défauts, celles du profil par défaut."""
 
-def generate(profile: Profile, seed: int) -> DemoDataset:
     def stream(name: str) -> random.Random:
         # Données de démonstration reproductibles, aucun usage de sécurité.
         return random.Random(f"{profile.name}:{seed}:{name}")  # noqa: S311
@@ -44,6 +40,14 @@ def generate(profile: Profile, seed: int) -> DemoDataset:
     suppliers = _parties(profile.entities, stream("fournisseurs"), "F", lambda e: e.suppliers)
     products = _products(profile.products, stream("produits"))
     buyers = _buyers(profile.entities, stream("entites"))
+    purchases = generate_purchases(profile, buyers, suppliers, products, stream("achats"))
+    rates = profile.defects if defects is None else defects
+    documents = apply_defects(
+        [document for purchase in purchases for document in purchase.documents],
+        rates,
+        (supplier.name for supplier in suppliers),
+        stream("defauts"),
+    )
     return DemoDataset(
         profile=profile.name,
         seed=seed,
@@ -56,7 +60,9 @@ def generate(profile: Profile, seed: int) -> DemoDataset:
         exchange_rates=_rates(stream("taux")),
         expected_rights=_expected_rights(profile, users),
         buyers=buyers,
-        purchases=generate_purchases(profile, buyers, suppliers, products, stream("achats")),
+        purchases=purchases,
+        documents=documents,
+        defect_rates=rates,
     )
 
 
@@ -125,26 +131,18 @@ def _parties(
 ) -> tuple[Party, ...]:
     names: set[str] = set()
     parties: list[Party] = []
+    mailbox = "factures" if prefix == "F" else "achats"
     for entity in entities:
-        language = _LANGUAGE[entity.country]
         for index in range(1, count(entity) + 1):
-            name = _unique_company_name(language, rng, names)
-            postal_code, city = rng.choice(vocab.CITIES[language])
-            mailbox = "factures" if prefix == "F" else "achats"
-            siren_number = siren(rng) if entity.country == "FR" else None
+            name = unique_company_name(LANGUAGE[entity.country], rng, names)
             parties.append(
-                Party(
-                    id=f"{prefix}-{entity.country}-{index:04d}",
+                new_party(
+                    party_id=f"{prefix}-{entity.country}-{index:04d}",
                     name=name,
                     country=entity.country,
                     entity=entity.path,
-                    street=f"{rng.randint(1, 180)} {rng.choice(vocab.STREETS[language])}",
-                    postal_code=postal_code,
-                    city=city,
                     email=f"{mailbox}@{user_name_part(name)}.test",
-                    vat_number=fr_vat_number(siren_number) if siren_number else de_vat_number(rng),
-                    siren=siren_number,
-                    iban=fr_iban(rng) if entity.country == "FR" else de_iban(rng),
+                    rng=rng,
                 )
             )
     return tuple(parties)
@@ -152,38 +150,17 @@ def _parties(
 
 def _buyers(entities: tuple[EntitySpec, ...], rng: random.Random) -> tuple[Party, ...]:
     """Entités juridiques du groupe, avec leurs identifiants fictifs."""
-    buyers = []
-    for index, entity in enumerate(entities, start=1):
-        language = _LANGUAGE[entity.country]
-        postal_code, city = rng.choice(vocab.CITIES[language])
-        siren_number = siren(rng) if entity.country == "FR" else None
-        buyers.append(
-            Party(
-                id=f"E-{entity.country}-{index:02d}",
-                name=entity.legal_name,
-                country=entity.country,
-                entity=entity.path,
-                street=f"{rng.randint(1, 180)} {rng.choice(vocab.STREETS[language])}",
-                postal_code=postal_code,
-                city=city,
-                email=f"factures@{entity.path}.{DOMAIN}",
-                vat_number=fr_vat_number(siren_number) if siren_number else de_vat_number(rng),
-                siren=siren_number,
-                iban=fr_iban(rng) if entity.country == "FR" else de_iban(rng),
-            )
+    return tuple(
+        new_party(
+            party_id=f"E-{entity.country}-{index:02d}",
+            name=entity.legal_name,
+            country=entity.country,
+            entity=entity.path,
+            email=f"factures@{entity.path}.{DOMAIN}",
+            rng=rng,
         )
-    return tuple(buyers)
-
-
-def _unique_company_name(language: str, rng: random.Random, taken: set[str]) -> str:
-    while True:
-        family = rng.choice(vocab.LAST_NAMES[language])
-        word = rng.choice(vocab.COMPANY_WORDS[language])
-        form = rng.choice(vocab.LEGAL_FORMS[language])
-        name = f"{word} {family} {form}" if language == "fr" else f"{family} {word} {form}"
-        if name not in taken:
-            taken.add(name)
-            return name
+        for index, entity in enumerate(entities, start=1)
+    )
 
 
 def _products(count: int, rng: random.Random) -> tuple[Product, ...]:

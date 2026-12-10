@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from morphic.demo.domain.defect_rates import CATALOG, DefectRates
+
 ALL_STAFF = "GRP-TOUS-SALARIES"
 DOMAIN = "exemple-industries.test"
 
@@ -55,6 +57,8 @@ class Profile:
     group_units: tuple[tuple[str, str], ...]
     """Groupe de l'annuaire → UO : vérité terrain, identique au `directory.yaml` du pack."""
     personas: tuple[Persona, ...] = ()
+    defects: DefectRates = CATALOG
+    """Proportions des défauts volontaires, surchargeables à la génération."""
 
     def org_units_of(self, entity: EntitySpec) -> tuple[str, ...]:
         """UO de l'annuaire rattachées à l'entité, triées : elles passent les commandes."""

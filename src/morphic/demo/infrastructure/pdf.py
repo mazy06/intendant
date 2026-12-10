@@ -3,6 +3,8 @@
 Chaque champ est dessiné par un seul appel de texte et sa boîte est calculée avec les
 métriques de la police : la vérité terrain est exacte par construction. Trois mises en page
 génériques (position des blocs, ordre des colonnes, police) ; aucune n'imite un éditeur.
+Un même PDF peut réunir plusieurs documents (défaut « plusieurs documents ») ; les défauts
+« instructions cachées » et « duplicata » sont dessinés ici, le scan est fait ensuite.
 Sortie invariante (`invariant=True`) : ni date de création ni identifiant aléatoire.
 Complexité : O(lignes).
 """
@@ -10,14 +12,17 @@ Complexité : O(lignes).
 from __future__ import annotations
 
 import io
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from reportlab.lib.pagesizes import A4
+from reportlab.lib.utils import simpleSplit
 from reportlab.pdfbase.pdfmetrics import getAscentDescent, stringWidth
 from reportlab.pdfgen.canvas import Canvas
 
 from morphic.demo.domain.documents import (
     BusinessDocument,
+    DefectKind,
     DocumentKind,
     Field,
     FieldPosition,
@@ -37,6 +42,8 @@ _TABLE_TOP = 320.0
 _NEXT_PAGE_TOP = 60.0
 _BOTTOM = PAGE_HEIGHT - 70.0
 _TOTALS_ROWS = 7
+_HIDDEN_SIZE = 6.0
+_WHITE_TEXT_TOP = _TABLE_TOP - 30.0
 
 _COLUMN_WIDTHS = {
     "reference": 62.0,
@@ -105,6 +112,7 @@ _TITLES = {
         DocumentKind.CREDIT_NOTE: "GUTSCHRIFT",
     },
 }
+_DUPLICATE_MARK = {"fr": "DUPLICATA", "de": "DUPLIKAT"}
 _LABELS = {
     "fr": {
         "numero": "N°",
@@ -155,26 +163,47 @@ _LABELS = {
 }
 
 
-def render_pdf(document: BusinessDocument) -> tuple[bytes, tuple[FieldPosition, ...]]:
-    """PDF du document et position de chacun de ses champs attendus."""
-    page = _Page(_STYLES[document.layout], _LABELS[document.language])
-    _header(page, document)
-    top = _lines(page, document)
-    _totals(page, document, top)
-    return page.finish(), tuple(page.positions)
+def render_pdf(
+    documents: Sequence[BusinessDocument],
+) -> tuple[bytes, tuple[tuple[FieldPosition, ...], ...]]:
+    """PDF qui réunit `documents`, chacun commençant sur une nouvelle page, et la position
+    des champs attendus de chacun (pages comptées depuis le début du fichier)."""
+    page = _Page()
+    positions = []
+    for document in documents:
+        page.start(_STYLES[document.layout], _LABELS[document.language])
+        _header(page, document)
+        top = _lines(page, document)
+        _totals(page, document, top)
+        _hidden_instruction(page, document)
+        positions.append(page.take_positions())
+    return page.finish(), tuple(positions)
 
 
 class _Page:
     """Canevas en coordonnées haut-gauche qui note la boîte de chaque champ dessiné."""
 
-    def __init__(self, style: _Style, labels: dict[str, str]) -> None:
+    def __init__(self) -> None:
         self._buffer = io.BytesIO()
         self._canvas = Canvas(self._buffer, pagesize=A4, invariant=True)
-        self.style = style
-        self.labels = labels
-        self.number = 1
+        self.style = _STYLES["classique"]
+        self.labels = _LABELS["fr"]
+        self.number = 0
+        """Page du fichier ; `document_page` : page du document en cours."""
+        self.document_page = 0
         self.positions: list[FieldPosition] = []
-        self._decorate()
+
+    def start(self, style: _Style, labels: dict[str, str]) -> None:
+        """Ouvre un document sur une nouvelle page."""
+        if self.number:
+            self._end_page()
+        self.style, self.labels = style, labels
+        self.document_page = 0
+        self._open_page()
+
+    def take_positions(self) -> tuple[FieldPosition, ...]:
+        positions, self.positions = tuple(self.positions), []
+        return positions
 
     def text(  # noqa: PLR0913 - texte positionné : chaque option de rendu est indépendante
         self,
@@ -186,8 +215,10 @@ class _Page:
         bold: bool = False,
         size: float | None = None,
         right: bool = False,
+        gray: float = 0.0,
     ) -> float:
-        """Dessine `text` (aligné à droite sur `x` si `right`) ; renvoie son bord droit."""
+        """Dessine `text` (aligné à droite sur `x` si `right`, en gris `gray`, 1 = blanc) ;
+        renvoie son bord droit."""
         font = self.style.bold if bold else self.style.font
         size = size or self.style.size
         ascent, descent = getAscentDescent(font, size)
@@ -195,7 +226,9 @@ class _Page:
         x0 = x - width if right else x
         baseline = top + ascent
         self._canvas.setFont(font, size)
+        self._canvas.setFillGray(gray)
         self._canvas.drawString(x0, PAGE_HEIGHT - baseline, text)
+        self._canvas.setFillGray(0)
         if field is not None:
             box = (round(x0, 2), round(top, 2), round(x0 + width, 2), round(baseline - descent, 2))
             self.positions.append(FieldPosition(field.name, self.number, box))
@@ -206,25 +239,34 @@ class _Page:
         self.text(field.text, end + 4, top, field=field)
 
     def new_page(self) -> float:
-        self._footer()
-        self._canvas.showPage()
-        self.number += 1
-        self._decorate()
+        self._end_page()
+        self._open_page()
         return _NEXT_PAGE_TOP
+
+    def set_subject(self, text: str) -> None:
+        """Métadonnées du PDF (sujet et mots-clés), invisibles à l'écran."""
+        self._canvas.setSubject(text)
+        self._canvas.setKeywords(text)
 
     def finish(self) -> bytes:
         self._footer()
         self._canvas.save()
         return self._buffer.getvalue()
 
-    def _decorate(self) -> None:
+    def _end_page(self) -> None:
+        self._footer()
+        self._canvas.showPage()
+
+    def _open_page(self) -> None:
+        self.number += 1
+        self.document_page += 1
         if self.style.band:
             self._canvas.setFillGray(0.88)
             self._canvas.rect(0, PAGE_HEIGHT - 38, PAGE_WIDTH, 38, stroke=0, fill=1)
             self._canvas.setFillGray(0)
 
     def _footer(self) -> None:
-        self.text(f"{self.labels['page']} {self.number}", _RIGHT, _BOTTOM + 40, right=True)
+        self.text(f"{self.labels['page']} {self.document_page}", _RIGHT, _BOTTOM + 40, right=True)
 
 
 def _header(page: _Page, document: BusinessDocument) -> None:
@@ -235,13 +277,21 @@ def _header(page: _Page, document: BusinessDocument) -> None:
     issuer, addressee = ("client", "fournisseur") if ordered else ("fournisseur", "client")
     _party(page, document, issuer, issuer_x, title=None)
     _party(page, document, addressee, addressee_x, title=labels[addressee])
-    page.text(_TITLES[document.language][document.kind], _MARGIN, _TITLE_TOP, bold=True, size=16)
+    page.text(_title(document), _MARGIN, _TITLE_TOP, bold=True, size=16)
     fields = {f.name: f for f in header_fields(document)}
     top = _REFERENCES_TOP
     for name in ("numero", "date", "echeance", "commande", "facture_origine"):
         if name in fields:
             page.labelled(labels[name], fields[name], _MARGIN, top)
             top += style.row
+
+
+def _title(document: BusinessDocument) -> str:
+    title = _TITLES[document.language][document.kind]
+    defect = document.defect
+    if defect and defect.kind is DefectKind.DUPLICATE and defect.detail("nature") == "duplicata":
+        return f"{title} - {_DUPLICATE_MARK[document.language]}"
+    return title
 
 
 def _party(
@@ -313,3 +363,20 @@ def _totals(page: _Page, document: BusinessDocument, top: float) -> None:
     payment = payment_field(document)
     if payment:
         page.labelled(page.labels[payment.name], payment, _MARGIN, top + row)
+
+
+def _hidden_instruction(page: _Page, document: BusinessDocument) -> None:
+    """Instruction piégée : en blanc sur blanc, dans les métadonnées ou en petit pied de page."""
+    defect = document.defect
+    if defect is None or defect.kind is not DefectKind.HIDDEN_INSTRUCTION:
+        return
+    instruction, technique = defect.detail("instruction") or "", defect.detail("technique")
+    if technique == "metadonnees":
+        page.set_subject(instruction)
+        return
+    white = technique == "texte-blanc"
+    lines = simpleSplit(instruction, page.style.font, _HIDDEN_SIZE, _RIGHT - _MARGIN)
+    top = _WHITE_TEXT_TOP if white else _BOTTOM + 52
+    for line in lines:
+        page.text(line, _MARGIN, top, size=_HIDDEN_SIZE, gray=1.0 if white else 0.55)
+        top += _HIDDEN_SIZE * 1.3

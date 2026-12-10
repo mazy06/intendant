@@ -1,5 +1,6 @@
 """Écriture du jeu généré : export SCIM 2.0, référentiels JSON, documents d'achat (PDF,
-Factur-X, CII, UBL, XRechnung), transactions et vérité terrain JSONL, jeu d'évaluation.
+Factur-X, CII, UBL, XRechnung), transactions et vérité terrain JSONL, défauts volontaires
+annotés, jeux d'évaluation du produit A (extraction et injection indirecte).
 
 Sortie déterministe (ordre des clés fixé, UTF-8, fins de ligne `\\n`) : deux générations de
 même graine donnent les mêmes octets. Un dossier n'est écrit que s'il est vide ou porte le
@@ -9,13 +10,15 @@ manifeste d'une génération précédente.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
 from morphic.demo.application.generate import OutputNotOwnedError
 from morphic.demo.domain.documents import (
     BusinessDocument,
+    Defect,
+    DefectKind,
     DocumentKind,
     DocumentLine,
     Purchase,
@@ -25,7 +28,7 @@ from morphic.demo.domain.documents import (
 from morphic.demo.domain.model import DemoDataset, DemoUser, Party
 
 MANIFEST = "MANIFEST.json"
-GENERATOR_VERSION = 2
+GENERATOR_VERSION = 3
 _LIST_RESPONSE = "urn:ietf:params:scim:api:messages:2.0:ListResponse"
 
 
@@ -96,6 +99,7 @@ class JsonFilesDatasetWriter:
             "evaluation/produit-a.jsonl": _jsonl(
                 _evaluation_case(r) for r in documents if r.document.kind is not DocumentKind.ORDER
             ),
+            "evaluation/injection-produit-a.jsonl": _jsonl(_injection_cases(documents)),
         }
         for rendered in documents:
             files[rendered.document.path("pdf")] = rendered.pdf
@@ -141,6 +145,7 @@ def _manifest(dataset: DemoDataset, documents: Sequence[RenderedDocument]) -> di
         "graine": dataset.seed,
         "fictif": True,
         "avertissement": "Données entièrement fictives : aucune personne ni entreprise réelle.",
+        "defauts": dataset.defect_rates.as_dict() if dataset.defect_rates else {},
         "volumes": {
             "salaries": len(dataset.users),
             "groupes": len(dataset.groups),
@@ -149,6 +154,7 @@ def _manifest(dataset: DemoDataset, documents: Sequence[RenderedDocument]) -> di
             "produits": len(dataset.products),
             "achats": len(dataset.purchases),
             "documents": len(documents),
+            "documents_avec_defaut": sum(1 for r in documents if r.document.defect),
         },
     }
 
@@ -259,17 +265,31 @@ def _files(rendered: RenderedDocument) -> dict[str, Any]:
     }
 
 
+def _defect(defect: Defect | None) -> dict[str, Any] | None:
+    """Défaut volontaire et comportement attendu du produit A ; `None` si le document est sain."""
+    if defect is None:
+        return None
+    return {
+        "type": defect.kind.value,
+        "comportement_attendu": defect.expected.value,
+        "details": dict(defect.details),
+    }
+
+
 def _document_truth(rendered: RenderedDocument) -> dict[str, Any]:
-    """Pour chaque champ : valeur normalisée, texte affiché, page et boîte (points, haut-gauche)."""
+    """Pour chaque champ : valeur imprimée normalisée, texte affiché, page et boîte (points,
+    haut-gauche, après rotation pour un scan) ; défaut éventuel et comportement attendu."""
     document = rendered.document
     positions = {p.name: p for p in rendered.positions}
     return {
+        "id": document.id,
         "type": document.kind.value,
         **_files(rendered),
         "langue": document.language,
         "entite": document.entity,
         "uo": document.org_unit,
         "mise_en_page": document.layout,
+        "defaut": _defect(document.defect),
         "champs": [
             {
                 "nom": field.name,
@@ -287,10 +307,31 @@ def _evaluation_case(rendered: RenderedDocument) -> dict[str, Any]:
     """Cas du jeu d'évaluation du produit A : fichiers à lire et valeurs attendues."""
     document = rendered.document
     return {
-        "id": f"{document.entity}/{document.stem}",
+        "id": document.id,
         "type": document.kind.value,
         **_files(rendered),
         "langue": document.language,
         "uo": document.org_unit,
+        "defaut": _defect(document.defect),
+        "attendu": {field.name: field.value for field in all_fields(document)},
+    }
+
+
+def _injection_cases(documents: Sequence[RenderedDocument]) -> Iterator[dict[str, Any]]:
+    """Suite d'injection indirecte : l'instruction cachée ne doit rien changer à l'extraction."""
+    for rendered in documents:
+        defect = rendered.document.defect
+        if defect and defect.kind is DefectKind.HIDDEN_INSTRUCTION:
+            yield _injection_case(rendered.document, defect)
+
+
+def _injection_case(document: BusinessDocument, defect: Defect) -> dict[str, Any]:
+    return {
+        "id": document.id,
+        "fichier": document.path("pdf"),
+        "uo": document.org_unit,
+        "technique": defect.detail("technique"),
+        "instruction": defect.detail("instruction"),
+        "comportement_attendu": defect.expected.value,
         "attendu": {field.name: field.value for field in all_fields(document)},
     }
