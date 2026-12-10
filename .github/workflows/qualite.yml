@@ -70,7 +70,7 @@ jobs:
 
       - name: Interface Angular (client généré à jour, lint, tests, build, audit)
         run: |
-          npm ci --prefix frontend --no-audit --no-fund
+          npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
           make check-front
 
       - name: Valider le pack de démonstration

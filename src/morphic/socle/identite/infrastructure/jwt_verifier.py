@@ -3,6 +3,10 @@
 Vérifie la signature (RS256 ou ES256, jamais `none` ni HMAC), l'émetteur, l'audience,
 l'expiration (30 s de tolérance d'horloge) et la présence du sujet. Les clés (JWKS) sont
 mises en cache 5 minutes ; une clé inconnue déclenche un rechargement.
+
+L'utilisateur est identifié par une revendication (par défaut l'e-mail), rapprochée de
+l'annuaire. Un e-mail modifiable par son titulaire donnerait le périmètre d'un autre : il
+n'est accepté que vérifié par le fournisseur (`email_verified`).
 """
 
 from __future__ import annotations
@@ -51,5 +55,7 @@ class JwtTokenVerifier:
             raise AuthenticationError("jeton invalide") from None
         user_name = claims.get(self._user_claim)
         if not isinstance(user_name, str):
+            raise AuthenticationError("jeton invalide")
+        if self._user_claim == "email" and claims.get("email_verified") is not True:
             raise AuthenticationError("jeton invalide")
         return Identity(str(claims["sub"]), user_name)
