@@ -59,8 +59,9 @@ def test_long_invoice_continues_on_a_second_page(invoices: list[BusinessDocument
 
 def test_rendering_is_reproducible(invoices: list[BusinessDocument]) -> None:
     document = replace(_invoice(invoices, "fr"), electronic_format=ElectronicFormat.FACTUR_X)
-    renderer = PdfDocumentRenderer()
-    assert renderer.render(document) == renderer.render(document)
+    first = PdfDocumentRenderer().render(document)
+    second = PdfDocumentRenderer().render(document)
+    assert first == second
 
 
 def test_factur_x_embeds_the_cii_and_has_no_separate_xml(invoices: list[BusinessDocument]) -> None:

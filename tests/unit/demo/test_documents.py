@@ -16,7 +16,7 @@ from morphic.demo.domain.documents import (
     format_date,
     format_iban,
     header_fields,
-    payment_fields,
+    payment_field,
 )
 from morphic.demo.domain.model import Party
 
@@ -102,7 +102,7 @@ def test_order_has_neither_due_date_nor_bank_details() -> None:
     order = _document(DocumentKind.ORDER, due_date=None, order_number=None)
     names = {f.name for f in all_fields(order)}
     assert {"echeance", "commande", "fournisseur_iban"}.isdisjoint(names)
-    assert payment_fields(order) == ()
+    assert payment_field(order) is None
 
 
 def test_credit_note_refers_to_its_invoice_and_german_seller_has_no_siren() -> None:
