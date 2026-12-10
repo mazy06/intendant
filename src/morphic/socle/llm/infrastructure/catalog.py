@@ -9,9 +9,11 @@ from pathlib import Path
 
 import yaml
 
-from morphic.socle.llm.domain.gateway import ModelSpec, UnknownModelError
+from morphic.socle.llm.domain.gateway import ModelSpec, UnknownModelError, price_ceiling
 
 PROVIDERS = frozenset({"anthropic", "openai_compatible"})
+# Fournisseurs dont le serveur peut faire répondre un autre de leurs modèles (repli).
+SERVER_FALLBACK = frozenset({"anthropic"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +52,17 @@ class YamlModelCatalog:
             return self._models[model_id]
         except KeyError:
             raise UnknownModelError(f"modèle absent du catalogue : {model_id}") from None
+
+    def ceiling_for(self, model: ModelSpec) -> ModelSpec:
+        """Repli côté serveur : tout modèle du même fournisseur au catalogue peut répondre.
+
+        Un modèle hors catalogue qui répondrait est facturé à ce même plafond ; à tenir à jour
+        quand le fournisseur publie un modèle plus cher.
+        """
+        if model.provider not in SERVER_FALLBACK:
+            return model
+        peers = tuple(m for m in self._models.values() if m.provider == model.provider)
+        return price_ceiling(model, peers)
 
     @property
     def endpoints(self) -> Mapping[str, Endpoint]:

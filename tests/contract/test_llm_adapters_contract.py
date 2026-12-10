@@ -84,6 +84,16 @@ def test_product_catalog_converts_public_prices_to_euros() -> None:
     )
 
 
+def test_ceiling_covers_every_model_the_provider_can_fall_back_to() -> None:
+    catalog = YamlModelCatalog(PRODUCT_CATALOG)
+
+    ceiling = catalog.ceiling_for(catalog.get("claude-sonnet-5-5"))
+    assert ceiling.input_eur_per_mtok == catalog.get("claude-opus-5-5").input_eur_per_mtok
+    assert ceiling.output_eur_per_mtok == catalog.get("claude-opus-5-5").output_eur_per_mtok
+    local = catalog.get("local/modele-heberge-en-allemagne")
+    assert catalog.ceiling_for(local) == local
+
+
 def test_unknown_model_is_reported() -> None:
     with pytest.raises(UnknownModelError, match="gpt-x"):
         YamlModelCatalog(PRODUCT_CATALOG).get("gpt-x")

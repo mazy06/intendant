@@ -15,6 +15,7 @@ from morphic.socle.llm.domain.gateway import (
     UnitLlmPolicy,
     UnknownModelError,
     check_budgets,
+    price_ceiling,
 )
 from morphic.socle.llm.domain.prompt import Prompt, ProviderAnswer
 
@@ -56,6 +57,11 @@ class FixedCatalog:
             return self._models[model_id]
         except KeyError:
             raise UnknownModelError(f"modèle absent du catalogue : {model_id}") from None
+
+    def ceiling_for(self, model: ModelSpec) -> ModelSpec:
+        """Le repli peut répondre avec n'importe quel modèle du même fournisseur."""
+        peers = tuple(m for m in self._models.values() if m.provider == model.provider)
+        return price_ceiling(model, peers)
 
 
 @dataclass

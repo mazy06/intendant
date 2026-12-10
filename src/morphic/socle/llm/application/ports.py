@@ -33,6 +33,11 @@ class ModelCatalog(Protocol):
         """Lève `UnknownModelError` si le modèle n'est pas au catalogue."""
         ...
 
+    def ceiling_for(self, model: ModelSpec) -> ModelSpec:
+        """Prix les plus hauts auxquels un appel à `model` peut être facturé, repli du
+        fournisseur compris : c'est le prix de la réservation."""
+        ...
+
 
 class CostLedger(Protocol):
     """Registre des coûts par UO, produit et acteur, mois par mois.

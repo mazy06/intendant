@@ -8,8 +8,8 @@ d'une UO comptent dans le budget de chacun de ses ancêtres.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, replace
 from decimal import ROUND_HALF_UP, Decimal
 
 MICRO_EURO = Decimal("0.000001")
@@ -90,6 +90,25 @@ def route(policy: UnitLlmPolicy, *, sensitive: bool) -> str:
 
 def estimate_tokens(text: str) -> int:
     return math.ceil(len(text) / _CHARS_PER_TOKEN)
+
+
+def token_upper_bound(text: str) -> int:
+    """Borne haute du nombre de jetons d'un texte : un jeton fait au moins un octet UTF-8.
+
+    Sert à la réservation, qui ne doit jamais sous-estimer : l'estimation à 4 caractères par
+    jeton peut être deux à quatre fois trop basse (chiffres, code, langues non latines).
+    """
+    return len(text.encode("utf-8"))
+
+
+def price_ceiling(model: ModelSpec, fallbacks: Iterable[ModelSpec]) -> ModelSpec:
+    """`model` aux prix les plus hauts (entrée, sortie) parmi lui et les modèles de repli."""
+    candidates = (model, *fallbacks)
+    return replace(
+        model,
+        input_eur_per_mtok=max(m.input_eur_per_mtok for m in candidates),
+        output_eur_per_mtok=max(m.output_eur_per_mtok for m in candidates),
+    )
 
 
 def subtree_spent(spent_by_unit: Mapping[str, Decimal], org_unit: str) -> Decimal:

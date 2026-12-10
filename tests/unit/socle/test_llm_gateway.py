@@ -33,6 +33,9 @@ NOW = datetime(2026, 12, 10, 9, 0, tzinfo=UTC)
 SONNET = ModelSpec(
     "claude-sonnet-5-5", "anthropic", "claude-sonnet-5-5", "anthropic", Decimal(2), Decimal(10)
 )
+OPUS = ModelSpec(
+    "claude-opus-5-5", "anthropic", "claude-opus-5-5", "anthropic", Decimal(4), Decimal(20)
+)
 LOCAL = ModelSpec("local/de", "openai_compatible", "llama", "local", Decimal(0), Decimal(0))
 LINEAGE = (("", Decimal(1000)), ("fr", Decimal(400)), ("fr/services", Decimal(200)))
 POLICIES = {
@@ -57,7 +60,7 @@ class World:
         self.tracer = RecordingLlmTracer()
         self.gateway = LlmGateway(
             policies=FixedPolicySource(POLICIES),
-            catalog=FixedCatalog(SONNET, LOCAL),
+            catalog=FixedCatalog(SONNET, OPUS, LOCAL),
             provider=self.provider,
             ledger=self.ledger,
             audit=AuditRecorder(self.log, _Clock(), "local:conformite", "socle"),
@@ -209,7 +212,60 @@ def test_cost_follows_the_model_that_actually_answered() -> None:
     assert world.gateway.complete(_request()).cost_eur == Decimal(0)
 
 
-def test_unknown_fallback_model_is_priced_as_the_requested_one() -> None:
+def test_unknown_fallback_model_is_priced_at_the_provider_ceiling() -> None:
+    """Un modèle hors catalogue a répondu : on facture au plus cher du fournisseur."""
     world = World(_FallbackProvider("modele-hors-catalogue"))
 
-    assert world.gateway.complete(_request()).cost_eur == Decimal("0.007000")
+    assert world.gateway.complete(_request()).cost_eur == Decimal("0.014000")
+
+
+def test_reservation_covers_the_most_expensive_fallback_of_the_provider() -> None:
+    """Sonnet tiendrait dans le reste du budget, mais le repli peut répondre avec Opus."""
+    world = World()
+    sonnet_worst = SONNET.cost(len(_prompt_bytes()), 1000)
+    world.ledger.reserve(
+        POLICIES["fr/services"], "documents", "local:x", Decimal(200) - sonnet_worst, NOW
+    )
+
+    with pytest.raises(BudgetExceededError):
+        world.gateway.complete(_request())
+
+    assert world.provider.calls == []
+
+
+def test_reservation_bounds_input_tokens_by_the_utf8_size_of_the_prompt() -> None:
+    """Un jeton fait au moins un octet : la borne ne dépend pas de la langue du texte."""
+    world = World()
+    opus_worst = OPUS.cost(len(_prompt_bytes()), 1000)
+    world.ledger.reserve(
+        POLICIES["fr/services"], "documents", "local:x", Decimal(200) - opus_worst, NOW
+    )
+
+    world.gateway.complete(_request())
+
+    assert world.provider.calls != []
+
+
+def test_cost_above_the_reservation_is_charged_and_audited() -> None:
+    """Le fournisseur compte plus de jetons que la borne : coût réel imputé, écart audité."""
+    world = World(ScriptedProvider(input_tokens=10_000_000, output_tokens=500))
+
+    completion = world.gateway.complete(_request())
+
+    assert completion.cost_eur == Decimal("20.005000")
+    assert world.ledger.spent("2026-12") == {"fr/services": Decimal("20.005000")}
+    event = world.log.events[-1]
+    assert event.outcome == "accepte_hors_reservation"
+    assert dict(event.details)["depassement_micro_eur"] > 0
+
+
+def test_overspending_blocks_the_next_calls() -> None:
+    world = World(ScriptedProvider(input_tokens=100_000_000, output_tokens=0))
+    world.gateway.complete(_request())  # 200 € réels pour une réservation de quelques centimes
+
+    with pytest.raises(BudgetExceededError):
+        world.gateway.complete(_request())
+
+
+def _prompt_bytes() -> bytes:
+    return ("Extrais le montant." + SECRET_TEXT).encode()
