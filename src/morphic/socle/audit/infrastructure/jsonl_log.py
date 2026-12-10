@@ -10,6 +10,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import stat
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -24,6 +25,8 @@ from morphic.socle.audit.domain.journal import (
 )
 
 _CHUNK = 4096
+# O_NOFOLLOW : un lien symbolique planté à la place du journal ferait écrire ailleurs.
+_APPEND_FLAGS = os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW
 
 
 class JsonlAuditLog:
@@ -39,10 +42,11 @@ class JsonlAuditLog:
         """
         try:
             self._prepare_folder()
-            descriptor = os.open(self._path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600)
+            descriptor = os.open(self._path, _APPEND_FLAGS, 0o600)
         except OSError as error:
             raise AuditLogError(f"{self._path.name} : journal d'audit non inscriptible") from error
         with os.fdopen(descriptor, "r+b") as stream:
+            _check_own_regular_file(stream.fileno(), self._path.name)
             fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
             last = _last_line(stream)
             previous = None if last is None else self._parse_tail(last)
@@ -73,9 +77,20 @@ class JsonlAuditLog:
     def _prepare_folder(self) -> None:
         folder = self._path.parent
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if folder.is_symlink():
+            raise AuditLogError(f"{folder.name} : lien symbolique refusé pour le journal d'audit")
         ignore = folder / ".gitignore"
         if not ignore.exists():
             ignore.write_text("*\n", encoding="utf-8")
+
+
+def _check_own_regular_file(descriptor: int, name: str) -> None:
+    """Le journal est un fichier ordinaire du compte courant, lisible par lui seul."""
+    status = os.fstat(descriptor)
+    if not stat.S_ISREG(status.st_mode) or status.st_uid != os.getuid():
+        raise AuditLogError(f"{name} : le journal d'audit doit être un fichier ordinaire du compte")
+    if stat.S_IMODE(status.st_mode) & 0o077:
+        os.fchmod(descriptor, 0o600)
 
 
 class SystemClock:

@@ -172,3 +172,37 @@ def test_unwritable_location_raises_audit_log_error(tmp_path: Path) -> None:
 def test_system_clock_is_utc() -> None:
     assert SystemClock().now().utcoffset() is not None
     assert SystemClock().now().tzinfo == UTC
+
+
+def test_symlinked_log_is_refused_and_its_target_untouched(path: Path, tmp_path: Path) -> None:
+    target = tmp_path / "ailleurs.txt"
+    target.write_text("contenu\n", encoding="utf-8")
+    path.parent.mkdir(parents=True)
+    path.symlink_to(target)
+
+    with pytest.raises(AuditLogError, match="non inscriptible"):
+        JsonlAuditLog(path).append(ENTRY, AT)
+
+    assert target.read_text(encoding="utf-8") == "contenu\n"
+
+
+def test_symlinked_folder_is_refused(path: Path, tmp_path: Path) -> None:
+    elsewhere = tmp_path / "ailleurs"
+    elsewhere.mkdir()
+    path.parent.parent.mkdir(parents=True)
+    path.parent.symlink_to(elsewhere)
+
+    with pytest.raises(AuditLogError, match="lien symbolique"):
+        JsonlAuditLog(path).append(ENTRY, AT)
+
+    assert list(elsewhere.iterdir()) == []
+
+
+def test_too_open_existing_log_is_restricted(path: Path) -> None:
+    log = JsonlAuditLog(path)
+    log.append(ENTRY, AT)
+    path.chmod(0o644)
+
+    log.append(ENTRY, AT)
+
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
