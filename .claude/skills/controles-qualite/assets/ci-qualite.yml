@@ -1,0 +1,49 @@
+# .github/workflows/qualite.yml — contrôles bloquants sur chaque pull request.
+# Épingler les versions des actions à l'installation.
+name: Qualité
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  qualite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # historique complet : nécessaire à SonarQube pour le « nouveau code »
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer uv et les dépendances
+        run: |
+          pip install uv
+          uv sync --all-extras
+
+      - name: Formatage et lint
+        run: make lint
+
+      - name: Typage strict
+        run: make type
+
+      - name: Architecture
+        run: make arch
+
+      - name: Tests et rapports
+        run: make reports
+
+      - name: Tests d'intégration (conteneurs)
+        run: uv run pytest -m integration
+
+      - name: Audit des dépendances
+        run: make audit
+
+      - name: Analyse SonarQube et quality gate
+        env:
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: make sonar SONAR_HOST_URL="$SONAR_HOST_URL" SONAR_TOKEN="$SONAR_TOKEN"

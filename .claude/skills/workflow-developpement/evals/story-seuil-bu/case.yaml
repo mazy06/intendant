@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: story-seuil-bu
+expected_outcome: |
+  Une user story conforme à la Definition of Ready : format en tant que / je veux / afin de, critères d'acceptation en exemples ou Gherkin, règle de fusion multi-BU explicite, droits d'administration délégués, sécurité et audit, hors périmètre, données de test, estimation.

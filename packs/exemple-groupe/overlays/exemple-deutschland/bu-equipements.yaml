@@ -1,0 +1,3 @@
+# BU Industrieausrüstung (Allemagne)
+security:
+  pii_masking: [steuer_id]   # durcit le groupe : ajoute un masquage

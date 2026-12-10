@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: doublons-factures
+expected_outcome: |
+  Code Python dans une architecture hexagonale (domaine sans framework), tests écrits avant le code, scénarios Gherkin en français, détection en O(n) par empreinte, cloisonnement par UO, montants en Decimal, rapport final avec la Definition of Done.
