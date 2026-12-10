@@ -13,9 +13,26 @@ permissions:
 jobs:
   qualite:
     runs-on: ubuntu-latest
+    # Base éphémère pour les tests de contrat Postgres (checkpointer des traitements, S6).
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0
+        env:
+          POSTGRES_USER: morphic
+          POSTGRES_PASSWORD: morphic-ci
+          POSTGRES_DB: morphic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U morphic"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      # Identifiants jetables d'une base de CI sans donnée, détruite à la fin du job.
+      MORPHIC_TEST_DATABASE_URL: postgresql://morphic:morphic-ci@localhost:5432/morphic
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:

@@ -1,0 +1,245 @@
+"""Exécuteur LangGraph et persistance des traitements : SQLite toujours, Postgres si
+`MORPHIC_TEST_DATABASE_URL` est défini (service Postgres de la CI)."""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+import stat
+import uuid
+from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
+from decimal import Decimal
+from pathlib import Path
+
+import psycopg
+import pytest
+
+from morphic.socle.audit.public import AuditEvent, AuditRecorder
+from morphic.socle.orchestration.application.errors import PolicyUnavailableError
+from morphic.socle.orchestration.application.use_cases import StepJournal
+from morphic.socle.orchestration.domain.run import (
+    Decision,
+    DecisionRefusedError,
+    InvalidRunRequestError,
+    RunRequest,
+    RunStatus,
+    UnknownRunError,
+)
+from morphic.socle.orchestration.infrastructure.approbation_graph import (
+    WORKFLOW,
+    approbation_definition,
+)
+from morphic.socle.orchestration.infrastructure.checkpointers import (
+    CheckpointStore,
+    CheckpointStoreError,
+    postgres_store,
+    sqlite_store,
+)
+from morphic.socle.orchestration.infrastructure.runner import LangGraphRunner, UuidRunIds
+from tests.fakes.audit import InMemoryAuditLog
+from tests.fakes.llm import RecordingLlmTracer
+
+pytestmark = pytest.mark.contract
+
+DATABASE_URL = os.environ.get("MORPHIC_TEST_DATABASE_URL")
+CEILINGS = {"fr": Decimal(5000), "de": Decimal(2000), "de/equipements": Decimal(2000)}
+
+
+class _Policies:
+    def ceiling_for(self, org_unit: str) -> Decimal:
+        try:
+            return CEILINGS[org_unit]
+        except KeyError:
+            raise PolicyUnavailableError(f"UO inconnue : {org_unit}") from None
+
+
+class _Clock:
+    def now(self) -> datetime:
+        return datetime(2026, 12, 10, tzinfo=UTC)
+
+
+class Harness:
+    """Un « processus » : sa propre connexion à la base et son propre exécuteur."""
+
+    def __init__(self, open_store: Callable[[], CheckpointStore], log: InMemoryAuditLog) -> None:
+        self._open = open_store
+        self.log = log
+        self.tracer = RecordingLlmTracer()
+        self.store = open_store()
+        journal = StepJournal(AuditRecorder(log, _Clock(), "local:a", "socle"), self.tracer)
+        self.runner = LangGraphRunner(
+            {WORKFLOW: approbation_definition(_Policies())}, journal, self.store.saver
+        )
+
+    def restart(self) -> Harness:
+        self.store.close()
+        return Harness(self._open, self.log)
+
+    def steps(self, run_id: str) -> list[tuple[str, str]]:
+        return [
+            (e.resource.split("/", 1)[1], e.outcome)
+            for e in self.log.events
+            if isinstance(e, AuditEvent) and e.resource.startswith(f"{run_id}/")
+        ]
+
+
+@pytest.fixture(params=["sqlite", "postgres"])
+def harness(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Harness]:
+    if request.param == "postgres":
+        if not DATABASE_URL:
+            pytest.skip("MORPHIC_TEST_DATABASE_URL absent : Postgres testé en CI")
+        url = DATABASE_URL
+
+        def open_store() -> CheckpointStore:
+            return postgres_store(url)
+    else:
+
+        def open_store() -> CheckpointStore:
+            return sqlite_store(tmp_path / ".morphic" / "traitements.sqlite")
+
+    world = Harness(open_store, InMemoryAuditLog())
+    yield world
+    world.store.close()
+
+
+def _start(h: Harness, org_unit: str, amount: str) -> str:
+    run_id = UuidRunIds().new(WORKFLOW)
+    h.runner.start(run_id, RunRequest(WORKFLOW, org_unit, {"reference": "R-42", "montant": amount}))
+    return run_id
+
+
+def test_amount_under_the_ceiling_finishes_without_pause(harness: Harness) -> None:
+    run_id = _start(harness, "fr", "3000")
+
+    state = harness.runner.state(run_id)
+    assert (state.status, state.outcome, state.step) == (RunStatus.TERMINE, "approuve_auto", None)
+    assert harness.steps(run_id) == [("controle_plafond", "termine"), ("enregistrement", "termine")]
+
+
+def test_amount_over_the_ceiling_pauses_on_the_human_step(harness: Harness) -> None:
+    run_id = _start(harness, "de/equipements", "3000")
+
+    state = harness.runner.state(run_id)
+    assert (state.status, state.step, state.org_unit) == (
+        RunStatus.EN_ATTENTE,
+        "validation_humaine",
+        "de/equipements",
+    )
+    assert harness.steps(run_id) == [("controle_plafond", "termine")]
+
+
+def test_pause_survives_a_restart_and_resumes_with_the_decision(harness: Harness) -> None:
+    run_id = _start(harness, "de/equipements", "3000")
+
+    restarted = harness.restart()
+    state = restarted.runner.resume(run_id, Decision.APPROUVE)
+
+    assert (state.status, state.outcome) == (RunStatus.TERMINE, "approuve")
+    assert restarted.steps(run_id) == [
+        ("controle_plafond", "termine"),
+        ("validation_humaine", "approuve"),
+        ("enregistrement", "termine"),
+    ]
+    harness.store = restarted.store
+
+
+def test_rejection_ends_without_recording(harness: Harness) -> None:
+    run_id = _start(harness, "de", "3000")
+
+    state = harness.runner.resume(run_id, Decision.REJETE)
+
+    assert (state.status, state.outcome) == (RunStatus.TERMINE, "rejete")
+    assert ("enregistrement", "termine") not in harness.steps(run_id)
+
+
+def test_finished_run_cannot_be_resumed(harness: Harness) -> None:
+    run_id = _start(harness, "fr", "10")
+
+    with pytest.raises(DecisionRefusedError):
+        harness.runner.resume(run_id, Decision.APPROUVE)
+
+
+def test_unknown_run_is_reported(harness: Harness) -> None:
+    with pytest.raises(UnknownRunError):
+        harness.runner.state(f"{WORKFLOW}-{uuid.uuid4().hex}")
+
+
+def test_invalid_inputs_and_unknown_workflow_start_nothing(harness: Harness) -> None:
+    run_id = UuidRunIds().new(WORKFLOW)
+    with pytest.raises(InvalidRunRequestError, match="montant"):
+        harness.runner.start(run_id, RunRequest(WORKFLOW, "fr", {"reference": "R-1"}))
+    with pytest.raises(InvalidRunRequestError, match="inconnu"):
+        harness.runner.start(run_id, RunRequest("autre", "fr", {}))
+
+    with pytest.raises(UnknownRunError):
+        harness.runner.state(run_id)
+
+
+def test_failing_step_leaves_the_run_in_failure(harness: Harness) -> None:
+    run_id = UuidRunIds().new(WORKFLOW)
+
+    with pytest.raises(PolicyUnavailableError):
+        harness.runner.start(
+            run_id, RunRequest(WORKFLOW, "it", {"reference": "R-1", "montant": "1"})
+        )
+
+    state = harness.runner.state(run_id)
+    assert (state.status, state.step) == (RunStatus.ECHEC, "controle_plafond")
+    with pytest.raises(DecisionRefusedError):
+        harness.runner.resume(run_id, Decision.APPROUVE)
+
+
+def test_each_step_is_traced_with_the_unit(harness: Harness) -> None:
+    run_id = _start(harness, "de", "3000")
+    harness.runner.resume(run_id, Decision.APPROUVE)
+
+    assert [(s[0], s[1], s[3]["morphic.step"]) for s in harness.tracer.spans] == [
+        ("workflow.step", "de", "controle_plafond"),
+        ("workflow.step", "de", "validation_humaine"),
+        ("workflow.step", "de", "enregistrement"),
+    ]
+
+
+def test_sqlite_store_is_private_and_excluded_from_git(tmp_path: Path) -> None:
+    path = tmp_path / ".morphic" / "traitements.sqlite"
+    sqlite_store(path).close()
+
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert (path.parent / ".gitignore").read_text(encoding="utf-8") == "*\n"
+
+
+def test_sqlite_store_refuses_a_symlink(tmp_path: Path) -> None:
+    folder = tmp_path / ".morphic"
+    folder.mkdir()
+    target = tmp_path / "ailleurs.sqlite"
+    sqlite3.connect(target).close()
+    (folder / "traitements.sqlite").symlink_to(target)
+
+    with pytest.raises(CheckpointStoreError, match="inutilisable"):
+        sqlite_store(folder / "traitements.sqlite")
+
+
+def test_unreachable_postgres_does_not_leak_the_url() -> None:
+    url = "postgresql://morphic:mot-de-passe-secret@127.0.0.1:9/morphic"
+
+    with pytest.raises(CheckpointStoreError) as error:
+        postgres_store(url)
+
+    assert "mot-de-passe" not in str(error.value)
+    assert error.value.__cause__ is None
+
+
+@pytest.mark.skipif(not DATABASE_URL, reason="MORPHIC_TEST_DATABASE_URL absent")
+def test_postgres_database_not_in_utf8_is_refused() -> None:
+    """En SQL_ASCII, le checkpointer perd les reprises sans erreur : la base est refusée."""
+    assert DATABASE_URL is not None
+    admin = psycopg.Connection.connect(DATABASE_URL, autocommit=True)
+    with admin:
+        exists = admin.execute("SELECT 1 FROM pg_database WHERE datname = 'morphic_ascii'")
+        if exists.fetchone() is None:
+            admin.execute("CREATE DATABASE morphic_ascii ENCODING 'SQL_ASCII' TEMPLATE template0")
+    url = DATABASE_URL.rsplit("/", 1)[0] + "/morphic_ascii"
+
+    with pytest.raises(CheckpointStoreError, match="UTF8"):
+        postgres_store(url)

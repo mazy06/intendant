@@ -9,9 +9,11 @@ import os
 import re
 from collections.abc import Mapping
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from opentelemetry.trace import TracerProvider
 
+from morphic.organisation.infrastructure.approval_policy import PackApprovalPolicy
 from morphic.organisation.infrastructure.audit import SocleAuditTrail
 from morphic.organisation.infrastructure.directory import JsonDirectoryRepository, ScimExportReader
 from morphic.organisation.infrastructure.json_schema import JsonSchemaPackChecker
@@ -36,14 +38,18 @@ from morphic.socle.audit.infrastructure.jsonl_log import JsonlAuditLog, SystemCl
 from morphic.socle.audit.public import AuditRecorder, VerifyAuditLog
 from morphic.socle.llm.infrastructure.catalog import YamlModelCatalog
 from morphic.socle.llm.infrastructure.ledger import JsonlCostLedger
-from morphic.socle.llm.infrastructure.providers import (
-    AnthropicProvider,
-    OpenAICompatibleProvider,
-    ProviderRouter,
-    SimulatedProvider,
-)
 from morphic.socle.llm.public import LlmGateway, LlmProvider, MonthlySpending
 from morphic.socle.observabilite.tracing import OtelTracer, configure_tracing
+from morphic.socle.orchestration.public import (
+    GetRun,
+    ResumeWorkflow,
+    StartWorkflow,
+    StepJournal,
+    WorkflowServices,
+)
+
+if TYPE_CHECKING:
+    from morphic.socle.orchestration.infrastructure.checkpointers import CheckpointStore
 
 _PRODUCT_DATA = Path(__file__).resolve().parents[1] / "organisation" / "infrastructure" / "data"
 _MODEL_CATALOG = (
@@ -58,6 +64,8 @@ _MODEL_CATALOG = (
 DIRECTORY_SNAPSHOT = Path(".morphic") / "annuaire.json"
 AUDIT_LOG = Path(".morphic") / "audit.jsonl"
 COST_LEDGER = Path(".morphic")  # un fichier `couts-AAAA-MM.jsonl` par mois
+# Base des traitements de démonstration, quand `MORPHIC_DATABASE_URL` (Postgres) est absent.
+WORKFLOW_STORE = Path(".morphic") / "traitements.sqlite"
 # Le contexte organisation porte les fonctions du socle : configuration et annuaire.
 ORGANISATION_PRODUCT = "socle"
 _LOCAL_ACCOUNT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
@@ -101,6 +109,14 @@ def build_llm_gateway(
 ) -> LlmGateway:
     """`provider` : fournisseur imposé (tests) ; sinon `MORPHIC_LLM_SIMULATION=1` pour une
     démonstration sans clé, ou les vrais fournisseurs du catalogue."""
+    # Imports différés : le SDK Anthropic coûte ~1,5 s au démarrage de chaque commande.
+    from morphic.socle.llm.infrastructure.providers import (  # noqa: PLC0415
+        AnthropicProvider,
+        OpenAICompatibleProvider,
+        ProviderRouter,
+        SimulatedProvider,
+    )
+
     env = os.environ if environ is None else environ
     otel = tracer_provider if tracer_provider is not None else _tracer_provider(env)
     actor = audit_actor(env)
@@ -129,6 +145,54 @@ def build_llm_gateway(
         clock=SystemClock(),
         actor=actor,
     )
+
+
+def build_workflow_services(
+    pack_dir: Path,
+    environ: Mapping[str, str] | None = None,
+    tracer_provider: TracerProvider | None = None,
+) -> WorkflowServices:
+    """Postgres si `MORPHIC_DATABASE_URL` est défini, sinon SQLite dans le pack (démonstration)."""
+    # Imports différés : LangGraph coûte ~1 s au démarrage de chaque commande.
+    from morphic.socle.orchestration.infrastructure.approbation_graph import (  # noqa: PLC0415
+        WORKFLOW,
+        approbation_definition,
+    )
+    from morphic.socle.orchestration.infrastructure.runner import (  # noqa: PLC0415
+        LangGraphRunner,
+        UuidRunIds,
+    )
+
+    env = os.environ if environ is None else environ
+    otel = tracer_provider if tracer_provider is not None else _tracer_provider(env)
+    tracer = OtelTracer(otel, product=ORGANISATION_PRODUCT)
+    audit = AuditRecorder(
+        JsonlAuditLog(pack_dir / AUDIT_LOG), SystemClock(), audit_actor(env), ORGANISATION_PRODUCT
+    )
+    resolve = build_pack_services(pack_dir, env, otel).resolve
+    store = _workflow_store(pack_dir, env)
+    runner = LangGraphRunner(
+        {WORKFLOW: approbation_definition(PackApprovalPolicy(resolve))},
+        StepJournal(audit, tracer),
+        store.saver,
+    )
+    return WorkflowServices(
+        start=StartWorkflow(runner, UuidRunIds(), audit, tracer),
+        resume=ResumeWorkflow(runner, audit, tracer),
+        runs=GetRun(runner),
+        close=store.close,
+    )
+
+
+def _workflow_store(pack_dir: Path, env: Mapping[str, str]) -> CheckpointStore:
+    from morphic.socle.orchestration.infrastructure.checkpointers import (  # noqa: PLC0415
+        postgres_store,
+        sqlite_store,
+    )
+
+    if url := env.get("MORPHIC_DATABASE_URL", "").strip():
+        return postgres_store(url)
+    return sqlite_store(pack_dir / WORKFLOW_STORE)
 
 
 def build_llm_spending(pack_dir: Path) -> MonthlySpending:
