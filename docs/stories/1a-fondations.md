@@ -245,7 +245,8 @@ Pack et export SCIM de démonstration de S3 ; secret fictif passé par l'environ
 | Budget de l'entité | la BU allemande a dépensé 399,99 € | l'entité (400 €) est refusée |
 | Budget d'une sœur | `bu-services` à 199,99 € | `bu-equipements` passe |
 | Coût | 1 000 jetons en entrée, 500 en sortie, Sonnet | 0,006020 € (prix publics à 0,86 €/$) |
-| Repli du fournisseur | Opus répond à la place de Sonnet | coût au prix d'Opus |
+| Repli du fournisseur | Opus répond à la place de Sonnet | réservation au prix d'Opus dès l'envoi, coût au prix d'Opus |
+| Dépassement de la réservation | le fournisseur compte plus de jetons que la borne | coût réel imputé, audit `accepte_hors_reservation`, appels suivants refusés |
 
 ### Hors périmètre
 Cache sémantique, évaluation des modèles, masquage des PII avant envoi, sortie structurée validée (`structured()`), plongements (`embed()`), streaming, tableau de bord des dépenses.
@@ -265,7 +266,7 @@ Pack de démonstration ; fournisseur simulé ; serveur HTTP local qui imite les 
 ### Hypothèses prises (à confirmer)
 1. Prix : prix publics des fournisseurs convertis au taux fixe `usd_to_eur: 0.86` du catalogue ; un modèle hébergé par le client coûte 0 € à la passerelle.
 2. Une UO sans `budgets.llm_monthly_eur` hérite du budget de son parent ; sans aucun budget (valeur produit 0 €), seuls les modèles gratuits passent.
-3. Le coût estimé avant l'envoi compte la sortie au maximum demandé (`--max-jetons`, 4 000 par défaut en CLI).
+3. La réservation avant l'envoi est un pire cas : prix du repli le plus cher du fournisseur, entrée bornée par la taille du prompt en octets, sortie au maximum demandé (`--max-jetons`, 4 000 par défaut en CLI).
 4. Une tâche sensible est déclarée par le produit appelant (`--sensible`) ; la passerelle ne classe pas les données elle-même.
 5. L'acteur imputé est celui de l'audit (`MORPHIC_ACTOR` ou `local:<compte>`).
 

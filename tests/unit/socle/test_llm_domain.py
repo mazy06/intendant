@@ -15,8 +15,10 @@ from morphic.socle.llm.domain.gateway import (
     UnitLlmPolicy,
     check_budgets,
     estimate_tokens,
+    price_ceiling,
     route,
     subtree_spent,
+    token_upper_bound,
 )
 
 pytestmark = pytest.mark.unit
@@ -138,3 +140,22 @@ def test_budget_check_agrees_with_the_arithmetic(spent: Decimal, amount: Decimal
         assert not within
     else:
         assert within
+
+
+@pytest.mark.parametrize(("text", "bound"), [("", 0), ("abcd", 4), ("é", 2), ("日本", 6)])
+def test_token_upper_bound_is_the_utf8_size(text: str, bound: int) -> None:
+    assert token_upper_bound(text) == bound
+
+
+def test_price_ceiling_takes_the_highest_price_of_each_kind() -> None:
+    cheap_out = ModelSpec("a", "anthropic", "a", "x", Decimal(5), Decimal(1))
+    cheap_in = ModelSpec("b", "anthropic", "b", "x", Decimal(1), Decimal(9))
+
+    ceiling = price_ceiling(SONNET, (cheap_out, cheap_in))
+
+    assert (ceiling.input_eur_per_mtok, ceiling.output_eur_per_mtok) == (Decimal(5), Decimal(10))
+    assert ceiling.id == "claude-sonnet-5-5"
+
+
+def test_price_ceiling_of_a_lone_model_is_the_model() -> None:
+    assert price_ceiling(SONNET, ()) == SONNET

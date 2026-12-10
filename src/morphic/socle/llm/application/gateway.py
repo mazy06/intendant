@@ -23,8 +23,8 @@ from morphic.socle.llm.domain.gateway import (
     ModelSpec,
     RoutingRefusedError,
     UnknownModelError,
-    estimate_tokens,
     route,
+    token_upper_bound,
 )
 from morphic.socle.llm.domain.prompt import Prompt
 
@@ -86,11 +86,14 @@ class LlmGateway:
             except RoutingRefusedError:
                 self._audit(request, "refuse_routage")
                 raise
-            estimated_in = estimate_tokens(request.prompt.instructions + request.prompt.data)
-            estimate = model.cost(estimated_in, request.max_output_tokens)
+            ceiling = self.catalog.ceiling_for(model)
+            # Pire cas : prix du repli le plus cher, entrée bornée par sa taille en octets,
+            # sortie au maximum demandé.
+            prompt_text = request.prompt.instructions + request.prompt.data
+            reserved = ceiling.cost(token_upper_bound(prompt_text), request.max_output_tokens)
             try:
                 reservation = self.ledger.reserve(
-                    policy, request.product, self.actor, estimate, self.clock.now()
+                    policy, request.product, self.actor, reserved, self.clock.now()
                 )
             except BudgetExceededError:
                 self._audit(request, "refuse_budget", model=model.id)
@@ -101,32 +104,34 @@ class LlmGateway:
                 self.ledger.settle(reservation, Decimal(0))
                 self._audit(request, "echec_fournisseur", model=model.id)
                 raise
-            cost = self._pricing(model, answer.served_model).cost(
+            cost = self._pricing(model, ceiling, answer.served_model).cost(
                 answer.input_tokens, answer.output_tokens
             )
+            # Toujours le coût réel, même au-delà de la réservation : le registre reste juste
+            # et les appels suivants sont refusés tant que le budget est dépassé.
             self.ledger.settle(reservation, cost)
-            self._audit(
-                request,
-                "accepte",
-                model=model.id,
-                details={
-                    "jetons_entree": answer.input_tokens,
-                    "jetons_sortie": answer.output_tokens,
-                    "cout_micro_eur": int(cost / MICRO_EURO),
-                },
-            )
+            overrun = max(cost - reserved, Decimal(0))
+            details = {
+                "jetons_entree": answer.input_tokens,
+                "jetons_sortie": answer.output_tokens,
+                "cout_micro_eur": int(cost / MICRO_EURO),
+            }
+            if overrun:
+                details["depassement_micro_eur"] = int(overrun / MICRO_EURO)
+            outcome = "accepte_hors_reservation" if overrun else "accepte"
+            self._audit(request, outcome, model=model.id, details=details)
             return Completion(
                 answer.text, model.id, answer.input_tokens, answer.output_tokens, cost
             )
 
-    def _pricing(self, requested: ModelSpec, served: str | None) -> ModelSpec:
-        """Prix du modèle qui a répondu s'il est au catalogue, sinon du modèle demandé."""
+    def _pricing(self, requested: ModelSpec, ceiling: ModelSpec, served: str | None) -> ModelSpec:
+        """Prix du modèle qui a répondu ; s'il est hors catalogue, le prix plafond."""
         if served is None or served == requested.provider_model:
             return requested
         try:
             return self.catalog.get(served)
         except UnknownModelError:
-            return requested
+            return ceiling
 
     def _audit(
         self,
