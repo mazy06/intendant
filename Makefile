@@ -1,5 +1,5 @@
 # Makefile — commandes qualité de la plateforme.
-.PHONY: install fmt lint type arch test test-all cov reports sonar audit bench check check-front api-client
+.PHONY: install fmt lint type arch test test-all cov reports sonar audit bench check check-front api-client openapi up up-langfuse down
 
 install:
 	uv sync --all-extras
@@ -47,9 +47,22 @@ sonar: reports
 		-e SONAR_HOST_URL="$(SONAR_HOST_URL)" -e SONAR_TOKEN="$(SONAR_TOKEN)" \
 		-v "$(CURDIR):/usr/src" sonarsource/sonar-scanner-cli
 
-# Client TypeScript généré depuis l'OpenAPI de FastAPI (adapter le générateur choisi)
-api-client:
-	uv run python -m morphic.bootstrap.export_openapi > frontend/openapi.json
+# Contrat OpenAPI versionné dans le dépôt ; un test échoue s'il diffère de l'API.
+openapi:
+	uv run python -m morphic.bootstrap.export_openapi > docs/api/openapi.json
+
+# Démonstration locale (voir compose.yaml)
+up:
+	docker compose up -d --build --wait
+
+up-langfuse:
+	docker compose --profile langfuse up -d --build --wait
+
+down:
+	docker compose --profile langfuse down
+
+# Client TypeScript généré depuis le contrat OpenAPI (story S8)
+api-client: openapi
 	cd frontend && npm run generate:api
 
 check-front: api-client

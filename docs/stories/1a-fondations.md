@@ -317,3 +317,49 @@ Pack de démonstration (plafonds 5 000 € groupe, 2 000 € Allemagne) ; Postgr
 3. La décision humaine est binaire (approuver, rejeter), sans commentaire libre, pour garder les données personnelles hors du journal.
 4. SQLite reste accepté pour la démonstration locale tant que `docker compose` (S7) n'est pas livré.
 
+## [S7] Démonstration `docker compose` et API FastAPI (santé, OpenAPI)
+
+**En tant que** développeur ou recruteur qui découvre le projet
+**je veux** lancer toute la plateforme avec une seule commande
+**afin de** voir la démonstration tourner en local sans configuration manuelle.
+
+**Produit / contexte :** socle / `socle.sante`, `organisation` (entrypoints), racine de composition — **Issue :** [#8](https://github.com/mazy06/morphic-ai/issues/8) — [ADR-0009](../adr/0009-api-et-demonstration-compose.md)
+
+### Critères d'acceptation (validés à la DoR)
+- `docker compose up` démarre l'API, Postgres + pgvector et Redis ; `docker compose --profile langfuse up` ajoute Langfuse, qui reçoit les traces de l'API (choix validé le 2026-12-10 : Langfuse pèse six conteneurs).
+- L'API expose `/health/live` (vivacité), `/health` (dépendances) et un contrat OpenAPI versionné, publié dans `docs/api/openapi.json`, d'où sera généré le client Angular (S8).
+- `GET /v1/configuration-effective?uo=…` renvoie la configuration effective d'une UO (S1), références de secrets masquées.
+- L'image de la pipeline de déploiement lance l'API ; un test de fumée l'interroge.
+
+### Règles et exemples
+| Règle | Exemple | Résultat |
+|---|---|---|
+| Vivacité sans dépendance | Redis injoignable, `/health/live` | 200 `ok` |
+| Prête si tout répond | pack, Postgres, Redis joignables | 200 `ok` |
+| Dépendance injoignable | Redis arrêté | 503 `degrade`, `redis: indisponible`, sans adresse |
+| Configuration par UO | BU services France / BU équipements Allemagne | plafond 5 000 € (`pack.yaml`) / 2 000 € (entité DE) |
+| Secret masqué | `connectors.erp.endpoint = env://ERPNEXT_DE_URL` | `***`, `secret: true` |
+| UO inconnue | `exemple-italia` | 404 |
+| Chemin mal formé | `../etc` | 400 |
+| Pack illisible | `pack.yaml` corrompu | 503 `pack illisible`, `/health` dégradé |
+| Contrat | API modifiée sans `make openapi` | test en échec |
+
+### Hors périmètre
+Authentification et CORS (S8), déploiement AWS (bloc 1e), file de tâches Arq sur Redis (produits).
+
+### Sécurité (STRIDE)
+- **Usurpation / élévation :** pas d'authentification avant S8 ; API publiée sur l'hôte local seulement ; lecture seule.
+- **Divulgation :** secrets masqués (ni valeur ni emplacement) ; `/health` sans adresse ni message d'erreur ; Postgres et Redis sans port publié ; secrets de Langfuse générés au premier lancement, un fichier 0400 par service, hors dépôt.
+- **Déni de service :** sondes bornées à 2 s ; paramètre `uo` limité à 512 caractères.
+- **Chaîne d'approvisionnement :** images épinglées par empreinte.
+
+### Données de test
+Pack de démonstration ; faux Redis local (serveur TCP) ; Postgres éphémère en CI.
+
+### Estimation
+1,5 jour.
+
+### Hypothèses prises (à confirmer)
+1. La lecture de la configuration effective n'est pas auditée (comme `pack resolve`) : elle ne révèle aucun secret.
+2. Les commandes lancées dans le conteneur (`docker compose exec api morphic …`) n'exportent pas leurs traces vers Langfuse ; seul le processus de l'API le fait.
+

@@ -21,6 +21,7 @@ containers =
     morphic.socle.audit
     morphic.socle.llm
     morphic.socle.orchestration
+    morphic.socle.sante
 
 [importlinter:contract:entrypoints-sans-infrastructure]
 name = Les entrypoints reçoivent les adaptateurs par injection, sans importer l'infrastructure
@@ -30,11 +31,13 @@ source_modules =
     morphic.socle.audit.entrypoints
     morphic.socle.llm.entrypoints
     morphic.socle.orchestration.entrypoints
+    morphic.socle.sante.entrypoints
 forbidden_modules =
     morphic.organisation.infrastructure
     morphic.socle.audit.infrastructure
     morphic.socle.llm.infrastructure
     morphic.socle.orchestration.infrastructure
+    morphic.socle.sante.infrastructure
     morphic.socle.observabilite
 
 [importlinter:contract:domaine-pur]
@@ -186,7 +189,7 @@ forbidden_modules =
 allow_indirect_imports = True
 
 [importlinter:contract:langgraph-confine-a-l-orchestration]
-name = LangGraph et le pilote Postgres ne sont importés que par l'infrastructure d'orchestration
+name = LangGraph et le pilote Postgres ne sont importés que par l'infrastructure (orchestration, sonde de santé)
 type = forbidden
 source_modules =
     morphic.organisation
@@ -197,6 +200,9 @@ source_modules =
     morphic.socle.orchestration.domain
     morphic.socle.orchestration.application
     morphic.socle.orchestration.entrypoints
+    morphic.socle.sante.domain
+    morphic.socle.sante.application
+    morphic.socle.sante.entrypoints
     morphic.bootstrap
 forbidden_modules =
     langgraph
@@ -204,3 +210,23 @@ forbidden_modules =
     psycopg
 ; La racine de composition instancie les adaptateurs : seul l'import direct est interdit.
 allow_indirect_imports = True
+
+[importlinter:contract:http-dans-les-entrypoints]
+name = FastAPI et le serveur HTTP ne sont importés que par les entrypoints et la racine de composition
+type = forbidden
+source_modules =
+    morphic.organisation.domain
+    morphic.organisation.application
+    morphic.organisation.infrastructure
+    morphic.shared_kernel
+    morphic.socle.audit
+    morphic.socle.llm
+    morphic.socle.observabilite
+    morphic.socle.orchestration
+    morphic.socle.sante.domain
+    morphic.socle.sante.application
+    morphic.socle.sante.infrastructure
+forbidden_modules =
+    fastapi
+    starlette
+    uvicorn

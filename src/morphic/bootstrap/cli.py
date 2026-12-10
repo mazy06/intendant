@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Annotated
+
 import typer
 
 from morphic.bootstrap.services import (
@@ -26,3 +28,27 @@ app.add_typer(build_directory_cli(build_pack_services, build_scim_source), name=
 app.add_typer(build_audit_cli(build_audit_verifier), name="audit")
 app.add_typer(build_llm_cli(build_llm_gateway, build_llm_spending), name="llm")
 app.add_typer(build_workflow_cli(build_workflow_services), name="workflow")
+
+
+@app.command()
+def serve(
+    host: Annotated[str, typer.Option(help="Adresse d'écoute ; 0.0.0.0 dans un conteneur")] = (
+        "127.0.0.1"
+    ),
+    port: Annotated[int, typer.Option(min=1, max=65535, help="Port d'écoute")] = 8000,
+) -> None:
+    """Démarre l'API HTTP (santé, configuration effective, contrat OpenAPI sur /openapi.json)."""
+    # Imports différés : FastAPI et uvicorn ne ralentissent pas les autres commandes.
+    import uvicorn  # noqa: PLC0415
+
+    from morphic.bootstrap.api import create_app  # noqa: PLC0415
+    from morphic.socle.sante.infrastructure.probes import (  # noqa: PLC0415
+        InvalidProbeAddressError,
+    )
+
+    try:
+        api = create_app()
+    except InvalidProbeAddressError as error:
+        typer.echo(f"API impossible à démarrer : {error}", err=True)
+        raise typer.Exit(2) from None
+    uvicorn.run(api, host=host, port=port, proxy_headers=False, server_header=False)
