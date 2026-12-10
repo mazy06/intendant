@@ -170,3 +170,52 @@ Export fictif `packs/exemple-groupe/annuaire-demo/` (domaine `exemple-industries
 1. Un groupe SCIM est associé par son `displayName` (ce que voit l'administrateur), pas par son `id` technique.
 2. Les groupes imbriqués (membres de type `Group`) sont ignorés et comptés dans le rapport.
 3. Sans annuaire importé, `pack validate` ne vérifie pas la cohérence des UO (la CI n'a pas les données personnelles) et le signale.
+
+---
+
+## [S4] Journal d'audit chaîné et traces OpenTelemetry
+
+**En tant que** responsable conformité du client
+**je veux** un journal d'audit infalsifiable et des traces de chaque traitement
+**afin de** prouver qui a fait quoi, pour quelle UO, et détecter toute altération.
+
+**Produit / contexte :** socle / `socle.audit`, `socle.observabilite` — **Issue :** [#5](https://github.com/mazy06/morphic-ai/issues/5)
+
+### Critères d'acceptation
+- Chaque événement d'audit porte le numéro d'ordre, l'horodatage UTC, l'acteur, l'UO (vide pour le groupe), le produit, l'action, le résultat, des compteurs, le hash de l'événement précédent et son propre hash (SHA-256 de tous les champs).
+- Actions auditées : import de l'annuaire (accepté ou refusé), consultation d'un membre de l'annuaire, résolution des secrets d'une UO (acceptée ou refusée). Si le journal refuse l'écriture, l'action échoue : aucun secret ni membre n'est rendu.
+- `morphic audit verify <pack>` sort en code 0 si la chaîne est intègre et affiche sa tête ; en code 1 en cas de modification, suppression ou insertion d'un événement, ou de ligne illisible. `--ancre <hash>` vérifie qu'une tête notée ailleurs est toujours dans la chaîne : seule cette ancre révèle une troncature ou une réécriture complète de la fin.
+- `pack validate`, `pack resolve` (avec ou sans secrets), `directory import` et `directory user` sont tracés en OpenTelemetry avec `morphic.uo` et `morphic.product` en attributs. L'export OTLP (HTTP) suit les variables standard `OTEL_EXPORTER_OTLP_ENDPOINT` ou `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` ; sans elles, aucune trace ne sort du processus.
+- Aucune donnée personnelle ni secret dans le journal, les traces et les logs : le domaine de l'audit refuse tout champ hors format d'identifiant (pas d'adresse e-mail, d'espace ni de texte libre) ; les traces n'enregistrent ni message d'exception ni entrée ; un scénario de sécurité le vérifie sur le pack de démonstration.
+
+### Règles et exemples
+| Règle | Exemple | Résultat |
+|---|---|---|
+| Chaînage | événement 2 | `previous_hash` = hash de l'événement 1 |
+| Modification | UO de l'événement 2 changée dans le fichier | `contenu modifié (hash invalide)` |
+| Suppression | ligne 2 supprimée | `événement n°3 : attendu n°2` |
+| Insertion | événement forgé, hash valide, inséré après le 1 | numérotation rompue |
+| Troncature | dernier événement supprimé, tête notée | `tête notée absente` |
+| Réécriture de la fin | événements 2 et 3 recalculés | intègre sans ancre, altéré avec l'ancre |
+| Acteur | `MORPHIC_ACTOR=alice@exemple.test` | action refusée : un acteur est un identifiant (`oidc:<sujet>`, `local:<compte>`) |
+| Consultation | `directory user … alice.martin@…` | événement avec l'UO de rattachement, sans l'identifiant demandé |
+
+### Hors périmètre
+Stockage WORM externe, export vers un SIEM, tableaux de bord (produit D), métriques et logs structurés OpenTelemetry, base de données (le journal passera en table avec S7).
+
+### Sécurité (STRIDE)
+- **Répudiation :** chaque action sensible est attribuée à un acteur et une UO ; l'audit n'a pas d'interrupteur (un journal indisponible bloque l'action).
+- **Altération :** chaînage par hash, vérification complète en O(n), ancre externe pour la troncature ; fichier en ajout seul, verrou exclusif, `fsync`, droits 0600, hors Git.
+- **Divulgation :** pas de donnée personnelle ni de secret dans le journal, les traces et les logs (domaine strict, attributs de trace en liste fermée, exceptions non enregistrées).
+
+### Données de test
+Pack et export SCIM de démonstration de S3 ; secret fictif passé par l'environnement.
+
+### Estimation
+2 jours.
+
+### Hypothèses prises (à confirmer)
+1. L'acteur est `MORPHIC_ACTOR` (identifiant OIDC à venir avec S8) ou, à défaut, `local:<compte système>`.
+2. La consultation d'un membre est auditée avec son UO de rattachement mais sans son identifiant de connexion (donnée personnelle) : l'audit dit qui a consulté l'annuaire, pas qui a été consulté.
+3. Le journal est propre à chaque pack (`<pack>/.morphic/audit.jsonl`), comme l'annuaire importé.
+4. Le paramètre `security.audit` du pack ne désactive pas l'audit : l'audit ne peut pas être désactivé depuis l'application.

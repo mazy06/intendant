@@ -16,6 +16,7 @@ from morphic.organisation.domain.configuration import ConfigViolation
 from morphic.organisation.domain.org_unit import OrgUnitPath
 from morphic.organisation.domain.secrets import SecretValue
 from tests.builders.configuration import policy
+from tests.fakes.audit import RecordingAuditTrail
 from tests.fakes.pack import (
     FixedMergePolicyProvider,
     FixedPackSchema,
@@ -46,7 +47,9 @@ def _pack(
 
 def _runtime(pack: InMemoryPackSource, secrets: dict[str, str]) -> ResolveRuntimeConfiguration:
     return ResolveRuntimeConfiguration(
-        ResolveEffectiveConfiguration(pack, POLICY), InMemorySecretResolver(secrets)
+        ResolveEffectiveConfiguration(pack, POLICY),
+        InMemorySecretResolver(secrets),
+        RecordingAuditTrail(),
     )
 
 

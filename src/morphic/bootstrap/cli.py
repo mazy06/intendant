@@ -4,8 +4,13 @@ from __future__ import annotations
 
 import typer
 
-from morphic.bootstrap.services import build_pack_services, build_scim_source
+from morphic.bootstrap.services import (
+    build_audit_verifier,
+    build_pack_services,
+    build_scim_source,
+)
 from morphic.organisation.entrypoints.cli import build_directory_cli, build_pack_cli
+from morphic.socle.audit.entrypoints.cli import build_audit_cli
 
 app = typer.Typer(
     help="Morphic : infrastructure d'agents IA qui s'adapte à chaque organisation.",
@@ -13,3 +18,4 @@ app = typer.Typer(
 )
 app.add_typer(build_pack_cli(build_pack_services), name="pack")
 app.add_typer(build_directory_cli(build_pack_services, build_scim_source), name="directory")
+app.add_typer(build_audit_cli(build_audit_verifier), name="audit")

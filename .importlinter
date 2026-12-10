@@ -18,14 +18,18 @@ layers =
     domain
 containers =
     morphic.organisation
+    morphic.socle.audit
 
 [importlinter:contract:entrypoints-sans-infrastructure]
 name = Les entrypoints reçoivent les adaptateurs par injection, sans importer l'infrastructure
 type = forbidden
 source_modules =
     morphic.organisation.entrypoints
+    morphic.socle.audit.entrypoints
 forbidden_modules =
     morphic.organisation.infrastructure
+    morphic.socle.audit.infrastructure
+    morphic.socle.observabilite
 
 [importlinter:contract:domaine-pur]
 name = Le domaine ne dépend d'aucun framework ni du socle technique
@@ -109,3 +113,35 @@ forbidden_modules =
     langchain_mistralai
     langchain_aws
     langchain_community
+
+[importlinter:contract:socle-generique]
+name = Le socle est générique : il ne connaît aucun contexte métier
+type = forbidden
+source_modules =
+    morphic.socle
+forbidden_modules =
+    morphic.organisation
+
+[importlinter:contract:audit-domaine-pur]
+name = Le domaine de l'audit ne dépend d'aucun framework
+type = forbidden
+source_modules =
+    morphic.socle.audit.domain
+forbidden_modules =
+    morphic.socle.audit.application
+    morphic.socle.observabilite
+    morphic.bootstrap
+    opentelemetry
+    typer
+    fastapi
+    sqlalchemy
+    pydantic
+
+[importlinter:contract:traces-par-le-port]
+name = Les contextes métier tracent via le port Tracer, sans importer OpenTelemetry
+type = forbidden
+source_modules =
+    morphic.organisation
+forbidden_modules =
+    opentelemetry
+    morphic.socle.observabilite

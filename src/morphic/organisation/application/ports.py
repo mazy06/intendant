@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import AbstractContextManager, contextmanager
 from typing import Protocol
 
 from morphic.organisation.domain.configuration import ConfigViolation, Layer, MergePolicy, PackFile
@@ -79,3 +80,39 @@ class MergePolicyProvider(Protocol):
     """Fournit la politique de fusion versionnée du produit."""
 
     def load(self) -> MergePolicy: ...
+
+
+class AuditTrail(Protocol):
+    """Journal d'audit, acteur et produit déjà fixés par la racine de composition.
+
+    N'accepte que des identifiants techniques et des compteurs ; jamais un identifiant de
+    connexion, un nom ou une valeur de secret.
+    """
+
+    def record(
+        self,
+        action: str,
+        org_unit: str,
+        *,
+        outcome: str,
+        details: Mapping[str, int] | None = None,
+    ) -> None:
+        """Lève `AuditUnavailableError` si l'événement n'a pas pu être écrit."""
+        ...
+
+
+class Tracer(Protocol):
+    """Trace d'un traitement, avec l'UO (`""` pour le groupe) et le produit en attributs."""
+
+    def span(self, name: str, org_unit: str) -> AbstractContextManager[None]: ...
+
+
+class _NoTracing:
+    """Traceur neutre, par défaut des cas d'usage hors racine de composition."""
+
+    @contextmanager
+    def span(self, name: str, org_unit: str) -> Iterator[None]:  # noqa: ARG002 (port)
+        yield
+
+
+NO_TRACING: Tracer = _NoTracing()

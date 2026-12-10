@@ -12,6 +12,7 @@ from morphic.organisation.application.directory import (
     ImportReport,
 )
 from morphic.organisation.application.errors import (
+    AuditUnavailableError,
     DirectoryNotImportedError,
     InvalidPackError,
     MissingSecretsError,
@@ -21,7 +22,7 @@ from morphic.organisation.application.errors import (
     UnknownMemberError,
     UnknownOrgUnitError,
 )
-from morphic.organisation.application.ports import DirectorySource
+from morphic.organisation.application.ports import AuditTrail, DirectorySource, Tracer
 from morphic.organisation.domain.configuration import (
     ConfigViolation,
     EffectiveConfiguration,
@@ -32,6 +33,8 @@ from morphic.organisation.domain.org_unit import InvalidOrgUnitPathError, OrgUni
 from morphic.organisation.domain.secrets import RuntimeConfiguration, SecretValue
 
 __all__ = [
+    "AuditTrail",
+    "AuditUnavailableError",
     "ConfigViolation",
     "DirectoryImportError",
     "DirectoryNotImportedError",
@@ -54,6 +57,7 @@ __all__ = [
     "RuntimeConfiguration",
     "SecretNotFoundError",
     "SecretValue",
+    "Tracer",
     "UnknownMemberError",
     "UnknownOrgUnitError",
     "ValidatePack",
