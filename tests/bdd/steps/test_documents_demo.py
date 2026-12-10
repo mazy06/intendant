@@ -5,7 +5,6 @@ from __future__ import annotations
 import io
 import json
 from collections import defaultdict
-from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -13,64 +12,15 @@ import pytest
 from facturx import get_xml_from_pdf, xml_check_xsd
 from lxml import etree
 from pypdf import PdfReader
-from pytest_bdd import given, parsers, scenarios, then
-from typer.testing import CliRunner
+from pytest_bdd import parsers, scenarios, then
 
-from morphic.bootstrap.cli import app
+from tests.bdd.steps.conftest import Groupe
 
 pytestmark = pytest.mark.bdd
 
 scenarios("documents_demo.feature")
 
-_GENERATIONS: dict[tuple[str, int], Path] = {}
 _TOLERANCE = 0.5
-
-
-class Groupe:
-    """Sortie d'une génération, lue une seule fois pour tous les scénarios."""
-
-    def __init__(self, dossier: Path) -> None:
-        self.dossier = dossier
-
-    def jsonl(self, relatif: str) -> list[dict[str, Any]]:
-        lignes = (self.dossier / relatif).read_text(encoding="utf-8").splitlines()
-        return [json.loads(ligne) for ligne in lignes]
-
-    @cached_property
-    def achats(self) -> list[dict[str, Any]]:
-        return self.jsonl("transactions/achats.jsonl")
-
-    @cached_property
-    def documents(self) -> list[dict[str, Any]]:
-        return self.jsonl("verite-terrain/documents.jsonl")
-
-    @cached_property
-    def evaluation(self) -> list[dict[str, Any]]:
-        return self.jsonl("evaluation/produit-a.jsonl")
-
-    def factures(self, *formats: str) -> list[dict[str, Any]]:
-        return [d for d in self.documents if d["type"] != "commande" and d["format"] in formats]
-
-
-@pytest.fixture(scope="session")
-def generations(tmp_path_factory: pytest.TempPathFactory) -> dict[tuple[str, int], Path]:
-    _GENERATIONS.clear()
-    _GENERATIONS[("racine", 0)] = tmp_path_factory.mktemp("documents-demo")
-    return _GENERATIONS
-
-
-@given(
-    parsers.parse('le groupe "{profil}" généré avec la graine {graine:d}'),
-    target_fixture="groupe",
-)
-def groupe_genere(generations: dict[tuple[str, int], Path], profil: str, graine: int) -> Groupe:
-    if (profil, graine) not in generations:
-        sortie = generations[("racine", 0)] / f"{profil}-{graine}"
-        arguments = ["--profile", profil, "--seed", str(graine), "--out", str(sortie)]
-        resultat = CliRunner().invoke(app, ["demo", "generate", *arguments])
-        assert resultat.exit_code == 0, resultat.output
-        generations[(profil, graine)] = sortie
-    return Groupe(generations[(profil, graine)])
 
 
 @then("chaque facture référence une commande et la réception de cette commande")
@@ -138,7 +88,10 @@ def _textes_positionnes(pdf: bytes) -> dict[int, list[tuple[str, float, float]]]
 
 @then("le texte de chaque champ se trouve dans sa boîte, sur sa page, pour chaque document")
 def champs_positionnes(groupe: Groupe) -> None:
+    # Un scan n'a plus de couche texte : ses boîtes sont vérifiées sur l'image (S11).
     for document in groupe.documents:
+        if document["defaut"] and document["defaut"]["type"] == "scan":
+            continue
         textes = _textes_positionnes((groupe.dossier / document["fichier"]).read_bytes())
         for champ in document["champs"]:
             x0, haut, _x1, bas = champ["boite"]
@@ -167,7 +120,7 @@ def mises_en_page(groupe: Groupe, nombre: int) -> None:
     for langue in ("fr", "de"):
         utilisees = {
             d["mise_en_page"]
-            for d in groupe.documents
+            for d in groupe.propres
             if d["langue"] == langue and d["type"] != "commande"
         }
         assert len(utilisees) == nombre
@@ -176,7 +129,7 @@ def mises_en_page(groupe: Groupe, nombre: int) -> None:
 @then("un fournisseur garde toujours la même mise en page")
 def mise_en_page_constante(groupe: Groupe) -> None:
     par_fournisseur: dict[str, set[str]] = defaultdict(set)
-    for document in groupe.documents:
+    for document in groupe.propres:
         if document["type"] != "commande":
             fournisseur = Path(document["fichier"]).name.split("_", 1)[0]
             par_fournisseur[fournisseur].add(document["mise_en_page"])
@@ -191,9 +144,7 @@ def mise_en_page_constante(groupe: Groupe) -> None:
 def formats_par_pays(groupe: Groupe, francais: str, allemand: str) -> None:
     for langue, attendus in (("fr", francais), ("de", allemand)):
         formats = {
-            d["format"]
-            for d in groupe.documents
-            if d["langue"] == langue and d["type"] != "commande"
+            d["format"] for d in groupe.propres if d["langue"] == langue and d["type"] != "commande"
         }
         assert formats - {"pdf"} == set(attendus.split(", "))
 
@@ -263,8 +214,8 @@ def facturx_embarque(groupe: Groupe) -> None:
 
 @then("le jeu d'évaluation liste chaque facture et chaque avoir avec ses valeurs attendues")
 def jeu_evaluation(groupe: Groupe) -> None:
-    attendus = {d["fichier"]: _valeurs(d) for d in groupe.documents if d["type"] != "commande"}
-    assert {c["fichier"]: c["attendu"] for c in groupe.evaluation} == attendus
+    attendus = {d["id"]: _valeurs(d) for d in groupe.documents if d["type"] != "commande"}
+    assert {c["id"]: c["attendu"] for c in groupe.evaluation} == attendus
     assert {c["type"] for c in groupe.evaluation} == {"facture", "avoir"}
 
 
