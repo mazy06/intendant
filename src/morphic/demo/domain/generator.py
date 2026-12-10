@@ -30,6 +30,7 @@ from morphic.demo.domain.model import (
     Product,
 )
 from morphic.demo.domain.profiles import ALL_STAFF, DOMAIN, EntitySpec, Profile, UnitSpec
+from morphic.demo.domain.purchases import generate_purchases
 
 _LANGUAGE = {"FR": "fr", "DE": "de"}
 
@@ -40,17 +41,22 @@ def generate(profile: Profile, seed: int) -> DemoDataset:
         return random.Random(f"{profile.name}:{seed}:{name}")  # noqa: S311
 
     users = _users(profile, stream("annuaire"))
+    suppliers = _parties(profile.entities, stream("fournisseurs"), "F", lambda e: e.suppliers)
+    products = _products(profile.products, stream("produits"))
+    buyers = _buyers(profile.entities, stream("entites"))
     return DemoDataset(
         profile=profile.name,
         seed=seed,
         users=users,
         groups=_groups(profile, users),
-        suppliers=_parties(profile.entities, stream("fournisseurs"), "F", lambda e: e.suppliers),
+        suppliers=suppliers,
         customers=_parties(profile.entities, stream("clients"), "C", lambda e: e.customers),
-        products=_products(profile.products, stream("produits")),
+        products=products,
         accounts=_accounts(profile.entities),
         exchange_rates=_rates(stream("taux")),
         expected_rights=_expected_rights(profile, users),
+        buyers=buyers,
+        purchases=generate_purchases(profile, buyers, suppliers, products, stream("achats")),
     )
 
 
@@ -142,6 +148,31 @@ def _parties(
                 )
             )
     return tuple(parties)
+
+
+def _buyers(entities: tuple[EntitySpec, ...], rng: random.Random) -> tuple[Party, ...]:
+    """Entités juridiques du groupe, avec leurs identifiants fictifs."""
+    buyers = []
+    for index, entity in enumerate(entities, start=1):
+        language = _LANGUAGE[entity.country]
+        postal_code, city = rng.choice(vocab.CITIES[language])
+        siren_number = siren(rng) if entity.country == "FR" else None
+        buyers.append(
+            Party(
+                id=f"E-{entity.country}-{index:02d}",
+                name=entity.legal_name,
+                country=entity.country,
+                entity=entity.path,
+                street=f"{rng.randint(1, 180)} {rng.choice(vocab.STREETS[language])}",
+                postal_code=postal_code,
+                city=city,
+                email=f"factures@{entity.path}.{DOMAIN}",
+                vat_number=fr_vat_number(siren_number) if siren_number else de_vat_number(rng),
+                siren=siren_number,
+                iban=fr_iban(rng) if entity.country == "FR" else de_iban(rng),
+            )
+        )
+    return tuple(buyers)
 
 
 def _unique_company_name(language: str, rng: random.Random, taken: set[str]) -> str:

@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 from opentelemetry.trace import TracerProvider
 
 from morphic.demo.infrastructure.files import JsonFilesDatasetWriter
+from morphic.demo.infrastructure.rendering import PdfDocumentRenderer
 from morphic.demo.public import GenerateDemoGroup
 from morphic.organisation.infrastructure.approval_policy import PackApprovalPolicy
 from morphic.organisation.infrastructure.audit import SocleAuditTrail
@@ -251,4 +252,4 @@ def _secret_resolver(env: Mapping[str, str]) -> SchemeSecretResolver:
 
 def build_demo_generator() -> GenerateDemoGroup:
     """Générateur du groupe fictif, écrit en fichiers (S9)."""
-    return GenerateDemoGroup(JsonFilesDatasetWriter())
+    return GenerateDemoGroup(JsonFilesDatasetWriter(), PdfDocumentRenderer())

@@ -75,6 +75,8 @@ jobs:
 
       - name: Valider le pack de démonstration
         run: uv run morphic pack validate packs/exemple-groupe
+      - name: Valider les factures électroniques générées (KoSIT, EN 16931 et XRechnung)
+        run: make einvoices
       - name: Valider la démonstration docker compose
         run: |
           docker compose config -q

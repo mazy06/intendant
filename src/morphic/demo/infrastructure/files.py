@@ -1,4 +1,5 @@
-"""Écriture du jeu généré : export SCIM 2.0, référentiels JSON, vérité terrain JSONL.
+"""Écriture du jeu généré : export SCIM 2.0, référentiels JSON, documents d'achat (PDF,
+Factur-X, CII, UBL, XRechnung), transactions et vérité terrain JSONL, jeu d'évaluation.
 
 Sortie déterministe (ordre des clés fixé, UTF-8, fins de ligne `\\n`) : deux générations de
 même graine donnent les mêmes octets. Un dossier n'est écrit que s'il est vide ou porte le
@@ -8,23 +9,30 @@ manifeste d'une génération précédente.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
 from morphic.demo.application.generate import OutputNotOwnedError
+from morphic.demo.domain.documents import (
+    BusinessDocument,
+    DocumentKind,
+    DocumentLine,
+    Purchase,
+    RenderedDocument,
+    all_fields,
+)
 from morphic.demo.domain.model import DemoDataset, DemoUser, Party
 
 MANIFEST = "MANIFEST.json"
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 _LIST_RESPONSE = "urn:ietf:params:scim:api:messages:2.0:ListResponse"
 
 
 class JsonFilesDatasetWriter:
-    def write(self, dataset: DemoDataset, out: Path) -> None:
+    def write(self, dataset: DemoDataset, documents: Sequence[RenderedDocument], out: Path) -> None:
         _check_owned(out)
         files = {
-            MANIFEST: _json(_manifest(dataset)),
             "annuaire/Users.json": _json(_scim([_scim_user(u) for u in dataset.users])),
             "annuaire/Groups.json": _json(
                 _scim(
@@ -82,11 +90,38 @@ class JsonFilesDatasetWriter:
             "verite-terrain/droits-attendus.jsonl": _jsonl(
                 {"utilisateur": user, "uo": list(units)} for user, units in dataset.expected_rights
             ),
+            "referentiels/entites.json": _json({"entites": [_party(p) for p in dataset.buyers]}),
+            "transactions/achats.jsonl": _jsonl(_purchase(p) for p in dataset.purchases),
+            "verite-terrain/documents.jsonl": _jsonl(_document_truth(r) for r in documents),
+            "evaluation/produit-a.jsonl": _jsonl(
+                _evaluation_case(r) for r in documents if r.document.kind is not DocumentKind.ORDER
+            ),
         }
+        for rendered in documents:
+            files[rendered.document.path("pdf")] = rendered.pdf
+            if rendered.xml is not None:
+                files[rendered.document.path("xml")] = rendered.xml
+        _remove_stale(out, keep=files.keys())
+        files[MANIFEST] = _json(_manifest(dataset, documents) | {"fichiers": sorted(files)})
         for relative, content in files.items():
             path = out / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
+
+
+def _remove_stale(out: Path, keep: Iterable[str]) -> None:
+    """Supprime les fichiers d'une génération précédente que celle-ci ne produit plus
+    (les noms des documents dépendent de la graine). Seuls les fichiers listés par le
+    manifeste précédent, et situés dans `out`, sont concernés."""
+    manifest = out / MANIFEST
+    if not manifest.is_file():
+        return
+    previous = json.loads(manifest.read_text(encoding="utf-8")).get("fichiers", [])
+    root = out.resolve()
+    for relative in set(previous) - set(keep):
+        path = (out / relative).resolve()
+        if path.is_relative_to(root) and path.is_file():
+            path.unlink()
 
 
 def _check_owned(out: Path) -> None:
@@ -98,7 +133,7 @@ def _check_owned(out: Path) -> None:
     )
 
 
-def _manifest(dataset: DemoDataset) -> dict[str, Any]:
+def _manifest(dataset: DemoDataset, documents: Sequence[RenderedDocument]) -> dict[str, Any]:
     return {
         "generateur": "morphic demo generate",
         "version": GENERATOR_VERSION,
@@ -112,6 +147,8 @@ def _manifest(dataset: DemoDataset) -> dict[str, Any]:
             "fournisseurs": len(dataset.suppliers),
             "clients": len(dataset.customers),
             "produits": len(dataset.products),
+            "achats": len(dataset.purchases),
+            "documents": len(documents),
         },
     }
 
@@ -159,3 +196,101 @@ def _json(data: Any) -> bytes:
 
 def _jsonl(rows: Iterable[Any]) -> bytes:
     return "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows).encode("utf-8")
+
+
+def _lines(lines: tuple[DocumentLine, ...]) -> list[dict[str, Any]]:
+    return [
+        {
+            "reference": line.sku,
+            "designation": line.label,
+            "quantite": line.quantity,
+            "unite": line.unit,
+            "prix_unitaire": str(line.unit_price),
+            "montant_ht": str(line.net),
+        }
+        for line in lines
+    ]
+
+
+def _document_summary(document: BusinessDocument) -> dict[str, Any]:
+    return {
+        "numero": document.number,
+        "date": document.issue_date.isoformat(),
+        "fichier": document.path("pdf"),
+        "lignes": _lines(document.lines),
+        "total_ht": str(document.net_total),
+        "total_ttc": str(document.gross_total),
+    }
+
+
+def _purchase(purchase: Purchase) -> dict[str, Any]:
+    """Transaction et liens commande ↔ réception ↔ facture ↔ avoir : vérité du rapprochement."""
+    receipt = purchase.receipt
+    order = purchase.order
+    return {
+        "entite": order.entity,
+        "uo": order.org_unit,
+        "fournisseur": order.seller.id,
+        "commande": _document_summary(order),
+        "reception": {
+            "numero": receipt.number,
+            "commande": receipt.order_number,
+            "date": receipt.receipt_date.isoformat(),
+            "lignes": [
+                {"reference": r.sku, "commandee": r.ordered, "recue": r.received}
+                for r in receipt.lines
+            ],
+        },
+        "facture": _document_summary(purchase.invoice)
+        | {"commande": purchase.invoice.order_number},
+        "avoir": _document_summary(purchase.credit_note)
+        | {"facture": purchase.credit_note.invoice_number}
+        if purchase.credit_note
+        else None,
+    }
+
+
+def _files(rendered: RenderedDocument) -> dict[str, Any]:
+    document = rendered.document
+    return {
+        "fichier": document.path("pdf"),
+        "xml": document.path("xml") if rendered.xml is not None else None,
+        "format": document.electronic_format.value if document.electronic_format else "pdf",
+    }
+
+
+def _document_truth(rendered: RenderedDocument) -> dict[str, Any]:
+    """Pour chaque champ : valeur normalisée, texte affiché, page et boîte (points, haut-gauche)."""
+    document = rendered.document
+    positions = {p.name: p for p in rendered.positions}
+    return {
+        "type": document.kind.value,
+        **_files(rendered),
+        "langue": document.language,
+        "entite": document.entity,
+        "uo": document.org_unit,
+        "mise_en_page": document.layout,
+        "champs": [
+            {
+                "nom": field.name,
+                "valeur": field.value,
+                "texte": field.text,
+                "page": positions[field.name].page,
+                "boite": list(positions[field.name].box),
+            }
+            for field in all_fields(document)
+        ],
+    }
+
+
+def _evaluation_case(rendered: RenderedDocument) -> dict[str, Any]:
+    """Cas du jeu d'évaluation du produit A : fichiers à lire et valeurs attendues."""
+    document = rendered.document
+    return {
+        "id": f"{document.entity}/{document.stem}",
+        "type": document.kind.value,
+        **_files(rendered),
+        "langue": document.language,
+        "uo": document.org_unit,
+        "attendu": {field.name: field.value for field in all_fields(document)},
+    }

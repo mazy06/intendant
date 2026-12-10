@@ -22,7 +22,8 @@ Socle commun et 4 produits métier (Documents, Données, Connaissances et demand
 | 1a Fondations | S7 Démonstration `docker compose` et API FastAPI (santé, OpenAPI) | ✅ |
 | 1a Fondations | S8 Interface Angular : connexion OIDC + PKCE, configuration effective d'une UO | ✅ |
 | 1b Données de démo | S9 Générateur déterministe : organisation, annuaire, référentiels | ✅ |
-| 1b Données de démo | S10 à S12 | À faire, voir [docs/stories/1b-donnees-demo.md](docs/stories/1b-donnees-demo.md) et les [issues](https://github.com/mazy06/morphic-ai/milestones) |
+| 1b Données de démo | S10 Factures, avoirs et commandes FR / DE, PDF et formats électroniques, vérité terrain | ✅ |
+| 1b Données de démo | S11 et S12 | À faire, voir [docs/stories/1b-donnees-demo.md](docs/stories/1b-donnees-demo.md) et les [issues](https://github.com/mazy06/morphic-ai/milestones) |
 
 ## Démarrer
 
@@ -46,11 +47,12 @@ docker compose --profile langfuse up
 
 `docker compose --profile langfuse down -v` efface tout, secrets compris. Tout est publié sur l'hôte local uniquement.
 
-Groupe fictif complet et reproductible (1 500 salariés, fournisseurs FR / DE, référentiels, vérité terrain), voir [ADR-0011](docs/adr/0011-generateur-de-donnees-de-demonstration.md) :
+Groupe fictif complet et reproductible (1 500 salariés, fournisseurs FR / DE, référentiels, vérité terrain), voir [ADR-0011](docs/adr/0011-generateur-de-donnees-de-demonstration.md). Il comprend environ 600 documents d'achat (commandes, factures, avoirs en PDF français et allemands ; Factur-X, CII, UBL et XRechnung), la position de chaque champ (`verite-terrain/documents.jsonl`) et le jeu d'évaluation du produit A (`evaluation/produit-a.jsonl`), voir [ADR-0012](docs/adr/0012-documents-d-achat-et-factures-electroniques.md) :
 
 ```bash
 uv run morphic demo generate --seed 42 --profile eti-standard --out demo
 uv run morphic directory import packs/exemple-groupe --scim demo/annuaire
+make einvoices   # validation KoSIT (EN 16931, XRechnung) des factures électroniques, docker requis
 ```
 
 Sans Docker, avec la CLI :
@@ -89,7 +91,7 @@ Les règles de développement (DoR, BDD, TDD, architecture hexagonale, contrôle
 
 ## Architecture
 
-Monolithe modulaire, hexagonal par contexte métier ([ADR-0001](docs/adr/0001-monolithe-modulaire-hexagonal.md)) ; orchestration LangGraph cantonnée à l'infrastructure ([ADR-0002](docs/adr/0002-langgraph-pour-l-orchestration.md)) ; règles de fusion de la configuration déclarées ([ADR-0003](docs/adr/0003-politique-de-fusion-declarative.md)) ; secrets passés par référence ([ADR-0004](docs/adr/0004-secrets-par-reference.md)) ; annuaire importé en instantané local ([ADR-0005](docs/adr/0005-annuaire-importe-en-instantane.md)) ; journal d'audit chaîné et traces OpenTelemetry derrière des ports ([ADR-0006](docs/adr/0006-journal-d-audit-chaine.md)) ; passerelle LLM avec réservation du coût ([ADR-0007](docs/adr/0007-passerelle-llm.md)) ; traitements en étapes avec pause humaine ([ADR-0008](docs/adr/0008-orchestration-workflowrunner.md)) ; API FastAPI et démonstration `docker compose` ([ADR-0009](docs/adr/0009-api-et-demonstration-compose.md)) ; authentification OIDC, périmètre de lecture et interface Angular ([ADR-0010](docs/adr/0010-oidc-keycloak-et-interface-angular.md)) ; générateur de données de démonstration déterministe ([ADR-0011](docs/adr/0011-generateur-de-donnees-de-demonstration.md)).
+Monolithe modulaire, hexagonal par contexte métier ([ADR-0001](docs/adr/0001-monolithe-modulaire-hexagonal.md)) ; orchestration LangGraph cantonnée à l'infrastructure ([ADR-0002](docs/adr/0002-langgraph-pour-l-orchestration.md)) ; règles de fusion de la configuration déclarées ([ADR-0003](docs/adr/0003-politique-de-fusion-declarative.md)) ; secrets passés par référence ([ADR-0004](docs/adr/0004-secrets-par-reference.md)) ; annuaire importé en instantané local ([ADR-0005](docs/adr/0005-annuaire-importe-en-instantane.md)) ; journal d'audit chaîné et traces OpenTelemetry derrière des ports ([ADR-0006](docs/adr/0006-journal-d-audit-chaine.md)) ; passerelle LLM avec réservation du coût ([ADR-0007](docs/adr/0007-passerelle-llm.md)) ; traitements en étapes avec pause humaine ([ADR-0008](docs/adr/0008-orchestration-workflowrunner.md)) ; API FastAPI et démonstration `docker compose` ([ADR-0009](docs/adr/0009-api-et-demonstration-compose.md)) ; authentification OIDC, périmètre de lecture et interface Angular ([ADR-0010](docs/adr/0010-oidc-keycloak-et-interface-angular.md)) ; générateur de données de démonstration déterministe ([ADR-0011](docs/adr/0011-generateur-de-donnees-de-demonstration.md)) ; documents d'achat positionnés et factures électroniques validées par KoSIT ([ADR-0012](docs/adr/0012-documents-d-achat-et-factures-electroniques.md)).
 
 ```
 src/morphic/
