@@ -12,3 +12,6 @@ dist/
 # Artefacts de travail sur les skills (hors produit)
 skills-tests-workspace/
 skills-packages/
+
+# Documents personnels : jamais versionnés
+prive/
