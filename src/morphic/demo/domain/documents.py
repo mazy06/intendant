@@ -230,19 +230,20 @@ def total_fields(document: BusinessDocument) -> tuple[Field, ...]:
     )
 
 
-def payment_fields(document: BusinessDocument) -> tuple[Field, ...]:
+def payment_field(document: BusinessDocument) -> Field | None:
     """Coordonnées bancaires : seulement sur ce que le fournisseur facture."""
     if document.kind is DocumentKind.ORDER:
-        return ()
+        return None
     iban = document.seller.iban
-    return (Field("fournisseur_iban", iban, format_iban(iban)),)
+    return Field("fournisseur_iban", iban, format_iban(iban))
 
 
 def all_fields(document: BusinessDocument) -> tuple[Field, ...]:
     lines = [f for i in range(len(document.lines)) for f in line_fields(document, i).values()]
+    payment = payment_field(document)
     return (
         *header_fields(document),
         *lines,
         *total_fields(document),
-        *payment_fields(document),
+        *([payment] if payment else []),
     )

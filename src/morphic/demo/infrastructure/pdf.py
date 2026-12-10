@@ -23,7 +23,7 @@ from morphic.demo.domain.documents import (
     FieldPosition,
     header_fields,
     line_fields,
-    payment_fields,
+    payment_field,
     total_fields,
 )
 
@@ -310,6 +310,6 @@ def _totals(page: _Page, document: BusinessDocument, top: float) -> None:
         page.text(page.labels[field.name], label_x, top, bold=bold)
         page.text(field.text, value_x, top, field=field, bold=bold, right=True)
         top += row
-    for field in payment_fields(document):
-        top += row
-        page.labelled(page.labels[field.name], field, _MARGIN, top)
+    payment = payment_field(document)
+    if payment:
+        page.labelled(page.labels[payment.name], payment, _MARGIN, top + row)
