@@ -1,0 +1,100 @@
+{
+  "schemas": [
+    "urn:ietf:params:scim:api:messages:2.0:ListResponse"
+  ],
+  "totalResults": 5,
+  "startIndex": 1,
+  "itemsPerPage": 5,
+  "Resources": [
+    {
+      "schemas": [
+        "urn:ietf:params:scim:schemas:core:2.0:User"
+      ],
+      "id": "u-001",
+      "userName": "alice.martin@exemple-industries.test",
+      "name": {
+        "givenName": "Alice",
+        "familyName": "Martin"
+      },
+      "emails": [
+        {
+          "value": "alice.martin@exemple-industries.test",
+          "primary": true
+        }
+      ],
+      "active": true
+    },
+    {
+      "schemas": [
+        "urn:ietf:params:scim:schemas:core:2.0:User"
+      ],
+      "id": "u-002",
+      "userName": "bruno.petit@exemple-industries.test",
+      "name": {
+        "givenName": "Bruno",
+        "familyName": "Petit"
+      },
+      "emails": [
+        {
+          "value": "bruno.petit@exemple-industries.test",
+          "primary": true
+        }
+      ],
+      "active": true
+    },
+    {
+      "schemas": [
+        "urn:ietf:params:scim:schemas:core:2.0:User"
+      ],
+      "id": "u-003",
+      "userName": "clara.weber@exemple-industries.test",
+      "name": {
+        "givenName": "Clara",
+        "familyName": "Weber"
+      },
+      "emails": [
+        {
+          "value": "clara.weber@exemple-industries.test",
+          "primary": true
+        }
+      ],
+      "active": true
+    },
+    {
+      "schemas": [
+        "urn:ietf:params:scim:schemas:core:2.0:User"
+      ],
+      "id": "u-004",
+      "userName": "david.roux@exemple-industries.test",
+      "name": {
+        "givenName": "David",
+        "familyName": "Roux"
+      },
+      "emails": [
+        {
+          "value": "david.roux@exemple-industries.test",
+          "primary": true
+        }
+      ],
+      "active": false
+    },
+    {
+      "schemas": [
+        "urn:ietf:params:scim:schemas:core:2.0:User"
+      ],
+      "id": "u-005",
+      "userName": "emma.klein@exemple-industries.test",
+      "name": {
+        "givenName": "Emma",
+        "familyName": "Klein"
+      },
+      "emails": [
+        {
+          "value": "emma.klein@exemple-industries.test",
+          "primary": true
+        }
+      ],
+      "active": true
+    }
+  ]
+}

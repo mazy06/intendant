@@ -1,2 +1,11 @@
-# Mapping annuaire → UO : complété par la story S3 (import SCIM).
-mappings: []
+# Mapping annuaire → UO : chaque groupe SCIM (son displayName) donne une UO.
+# L'annuaire de l'organisation = les UO associées et leurs ancêtres.
+mappings:
+  - group: GRP-FR-SERVICES
+    org_unit: exemple-france/bu-services
+  - group: GRP-FR-COMPTA
+    org_unit: exemple-france/bu-services/comptabilite
+  - group: GRP-FR-EQUIPEMENTS
+    org_unit: exemple-france/bu-equipements
+  - group: GRP-DE-EQUIPEMENTS
+    org_unit: exemple-deutschland/bu-equipements

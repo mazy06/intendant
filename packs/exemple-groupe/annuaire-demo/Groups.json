@@ -1,0 +1,99 @@
+{
+  "schemas": [
+    "urn:ietf:params:scim:api:messages:2.0:ListResponse"
+  ],
+  "totalResults": 5,
+  "startIndex": 1,
+  "itemsPerPage": 5,
+  "Resources": [
+    {
+      "schemas": [
+        "urn:ietf:params:scim:schemas:core:2.0:Group"
+      ],
+      "id": "g-10",
+      "displayName": "GRP-FR-SERVICES",
+      "members": [
+        {
+          "value": "u-001",
+          "type": "User"
+        },
+        {
+          "value": "u-002",
+          "type": "User"
+        }
+      ]
+    },
+    {
+      "schemas": [
+        "urn:ietf:params:scim:schemas:core:2.0:Group"
+      ],
+      "id": "g-11",
+      "displayName": "GRP-FR-COMPTA",
+      "members": [
+        {
+          "value": "u-001",
+          "type": "User"
+        }
+      ]
+    },
+    {
+      "schemas": [
+        "urn:ietf:params:scim:schemas:core:2.0:Group"
+      ],
+      "id": "g-12",
+      "displayName": "GRP-FR-EQUIPEMENTS",
+      "members": [
+        {
+          "value": "u-002",
+          "type": "User"
+        },
+        {
+          "value": "u-004",
+          "type": "User"
+        }
+      ]
+    },
+    {
+      "schemas": [
+        "urn:ietf:params:scim:schemas:core:2.0:Group"
+      ],
+      "id": "g-20",
+      "displayName": "GRP-DE-EQUIPEMENTS",
+      "members": [
+        {
+          "value": "u-003",
+          "type": "User"
+        }
+      ]
+    },
+    {
+      "schemas": [
+        "urn:ietf:params:scim:schemas:core:2.0:Group"
+      ],
+      "id": "g-99",
+      "displayName": "GRP-TOUS-SALARIES",
+      "members": [
+        {
+          "value": "u-001",
+          "type": "User"
+        },
+        {
+          "value": "u-002",
+          "type": "User"
+        },
+        {
+          "value": "u-003",
+          "type": "User"
+        },
+        {
+          "value": "u-004",
+          "type": "User"
+        },
+        {
+          "value": "u-005",
+          "type": "User"
+        }
+      ]
+    }
+  ]
+}

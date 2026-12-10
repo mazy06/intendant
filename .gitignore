@@ -15,3 +15,6 @@ skills-packages/
 
 # Documents personnels : jamais versionnés
 prive/
+
+# Instantanés locaux (annuaire importé : données personnelles)
+.morphic/

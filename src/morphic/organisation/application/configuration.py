@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
+from morphic.organisation.application.directory import DirectoryQueries, ImportDirectory
 from morphic.organisation.application.errors import (
     InvalidPackError,
     MissingSecretsError,
     SecretNotFoundError,
+    UnknownOrgUnitError,
 )
 from morphic.organisation.application.ports import (
+    DirectoryRepository,
     MergePolicyProvider,
     PackSchema,
     PackSource,
@@ -35,13 +38,25 @@ from morphic.organisation.domain.secrets import (
 
 @dataclass(frozen=True, slots=True)
 class ResolveEffectiveConfiguration:
+    """`directory` : l'annuaire importé, s'il y en a un ; ses UO sans fichier héritent."""
+
     pack: PackSource
     policies: MergePolicyProvider
+    directory: DirectoryRepository | None = None
 
     def execute(self, org_unit: OrgUnitPath) -> Resolution:
+        """Lève `UnknownOrgUnitError` si l'UO n'est ni dans le pack ni dans l'annuaire."""
+        if org_unit.value and not self._exists(org_unit):
+            raise UnknownOrgUnitError(org_unit.value)
         return resolve_effective_configuration(
             self.pack.base_layer(), self.pack.layers_for(org_unit), self.policies.load()
         )
+
+    def _exists(self, org_unit: OrgUnitPath) -> bool:
+        if org_unit in set(self.pack.org_units()):
+            return True
+        directory = self.directory.load() if self.directory is not None else None
+        return directory is not None and directory.contains(org_unit)
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,11 +64,13 @@ class ValidatePack:
     pack: PackSource
     policies: MergePolicyProvider
     schema: PackSchema
+    directory: DirectoryRepository | None = None
 
     def execute(self) -> tuple[ConfigViolation, ...]:
         """Toutes les erreurs du pack, sans doublon, triées par fichier puis par paramètre.
 
-        1. Schéma et références de secrets, fichier par fichier. S'il y en a, on s'arrête :
+        1. Schéma, références de secrets et, si un annuaire est importé, surcharges visant
+           une UO absente de l'annuaire, fichier par fichier. S'il y en a, on s'arrête :
            fusionner un pack mal typé produirait des erreurs en double et trompeuses.
         2. Surcharges interdites : chaque UO est résolue, groupe compris ; une violation
            d'une entité apparaît chez tous ses descendants, d'où la déduplication.
@@ -62,10 +79,24 @@ class ValidatePack:
         Complexité : O(F + U x P) pour F paramètres écrits, U UO et P profondeur de l'arbre.
         """
         files = self.pack.files()
-        found = set(self.schema.check(files)) | {v for f in files for v in _reference_errors(f)}
+        found = (
+            set(self.schema.check(files))
+            | {v for f in files for v in _reference_errors(f)}
+            | self._directory_violations(files)
+        )
         if not found:
             found = self._merge_violations()
         return tuple(sorted(found, key=lambda v: (v.source, v.path)))
+
+    def _directory_violations(self, files: Sequence[PackFile]) -> set[ConfigViolation]:
+        directory = self.directory.load() if self.directory is not None else None
+        if directory is None:
+            return set()
+        return {
+            ConfigViolation(file.source, "", "UO absente de l'annuaire")
+            for file in files
+            if file.org_unit is not None and not directory.contains(file.org_unit)
+        }
 
     def _merge_violations(self) -> set[ConfigViolation]:
         policy = self.policies.load()
@@ -119,6 +150,8 @@ class PackServices:
     resolve: ResolveEffectiveConfiguration
     validate: ValidatePack
     runtime: ResolveRuntimeConfiguration
+    import_directory: ImportDirectory
+    directory: DirectoryQueries
 
 
 def _reference_errors(file: PackFile) -> Iterator[ConfigViolation]:

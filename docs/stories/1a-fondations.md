@@ -124,3 +124,49 @@ Rotation des secrets ; autres coffres (AWS Secrets Manager : extension) ; résol
 1. Les références sont reconnues à leur préfixe `env://` ou `vault://` sur n'importe quel paramètre texte.
 2. Format Vault : `vault://<montage>/<chemin>#<clé>` (moteur KV version 2).
 3. `pack validate` ne contacte pas les coffres (la CI n'a pas les secrets) ; la résolution se vérifie avec `pack resolve --secrets`.
+
+## [S3] Import de l'organisation depuis l'annuaire (SCIM 2.0)
+
+**En tant qu'** administrateur du groupe
+**je veux** importer les UO et les utilisateurs depuis l'annuaire du client
+**afin que** les droits et la configuration suivent la vraie structure de l'entreprise.
+
+**Produit / contexte :** socle / `organisation` — **Issue :** [#4](https://github.com/mazy06/morphic-ai/issues/4)
+
+### Critères d'acceptation
+- `morphic directory import <pack> --scim <export>` lit un export SCIM 2.0 (`Users.json`, `Groups.json`, au format `ListResponse`) par le port `DirectorySource`. `directory.yaml` associe un groupe SCIM (son `displayName`) à une UO ; l'annuaire de l'organisation est l'ensemble des UO associées et de leurs ancêtres.
+- Un utilisateur actif appartient aux UO de tous ses groupes associés. Son UO de rattachement est déterministe : la plus profonde, puis la première dans l'ordre alphabétique.
+- Le résultat est un instantané enregistré de façon atomique (`<pack>/.morphic/annuaire.json`, hors Git, droits 0600). Rejouer le même import ne le modifie pas. Un export incohérent (groupe associé absent, membre inconnu, identifiant en double) fait échouer l'import sans toucher à l'instantané précédent, et liste toutes les erreurs.
+- Une fois l'annuaire importé, `pack validate` refuse une surcharge qui vise une UO absente de l'annuaire. Une UO de l'annuaire sans fichier de surcharge hérite de son parent (`pack resolve` l'accepte).
+- `morphic directory user <pack> <userName>` affiche les UO d'un utilisateur et son UO de rattachement.
+
+### Règles et exemples
+| Règle | Exemple | Résultat |
+|---|---|---|
+| Rattachement | Alice dans `GRP-FR-SERVICES` (→ `exemple-france/bu-services`) et `GRP-FR-COMPTA` (→ `exemple-france/bu-services/comptabilite`) | rattachée à `exemple-france/bu-services/comptabilite` |
+| Égalité de profondeur | Bruno dans `exemple-france/bu-equipements` et `exemple-france/bu-services` | rattaché à `exemple-france/bu-equipements` |
+| Héritage | `exemple-france/bu-services/comptabilite` sans fichier | configuration de `bu-services` |
+| UO absente | surcharge `overlays/exemple-italia.yaml`, pas d'UO `exemple-italia` dans l'annuaire | pack invalide |
+| Inactif | `active: false` | non importé |
+| Sans groupe associé | utilisateur d'aucun groupe du mapping | non importé, compté dans le rapport |
+| Rejeu | même export deux fois | « annuaire inchangé » |
+| Export incohérent | `directory.yaml` cite `GRP-IT` absent de l'export | échec, instantané précédent intact |
+
+### Hors périmètre
+Synchronisation SCIM en temps réel (push) ; connecteurs Entra ID / Okta ; groupes imbriqués ; droits par rôle (S5).
+
+### Sécurité (STRIDE)
+- **Divulgation :** l'annuaire contient des données personnelles. Contrôles : minimisation (seuls `id`, `userName` et les appartenances sont gardés : pas de nom, téléphone ni adresse) ; instantané hors Git (`.morphic/` avec son propre `.gitignore`), droits 0600 ; les erreurs citent les identifiants SCIM, pas les noms.
+- **Altération / déni de service :** l'export est une entrée non fiable. Contrôles : taille maximale par fichier (50 Mo), validation stricte des types, identifiants uniques.
+- **Altération de l'état :** un import interrompu laisserait un annuaire à moitié écrit. Contrôle : écriture dans un fichier temporaire puis renommage atomique.
+
+### Données de test
+Export fictif `packs/exemple-groupe/annuaire-demo/` (domaine `exemple-industries.test`) : 5 utilisateurs dont un inactif et un sans groupe associé, 4 groupes associés et 1 non associé.
+
+### Estimation
+2,5 jours.
+
+### Hypothèses prises (à confirmer)
+1. Un groupe SCIM est associé par son `displayName` (ce que voit l'administrateur), pas par son `id` technique.
+2. Les groupes imbriqués (membres de type `Group`) sont ignorés et comptés dans le rapport.
+3. Sans annuaire importé, `pack validate` ne vérifie pas la cohérence des UO (la CI n'a pas les données personnelles) et le signale.

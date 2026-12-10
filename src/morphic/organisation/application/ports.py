@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from morphic.organisation.domain.configuration import ConfigViolation, Layer, MergePolicy, PackFile
+from morphic.organisation.domain.directory import Directory, DirectoryExport, GroupMapping
 from morphic.organisation.domain.org_unit import OrgUnitPath
 from morphic.organisation.domain.secrets import SecretReference
 
@@ -18,10 +19,10 @@ class PackSource(Protocol):
         ...
 
     def layers_for(self, org_unit: OrgUnitPath) -> Sequence[Layer]:
-        """Couche du groupe puis surcharges de la racine vers `org_unit`.
+        """Couche du groupe puis surcharges existantes de la racine vers `org_unit`.
 
-        Lève `UnknownOrgUnitError` si l'UO n'existe pas dans le pack,
-        `PackUnreadableError` si un fichier est illisible.
+        Une UO sans fichier hérite de ses ancêtres ; c'est au cas d'usage de vérifier qu'elle
+        existe (dans le pack ou l'annuaire). Lève `PackUnreadableError` si un fichier est illisible.
         """
         ...
 
@@ -31,6 +32,30 @@ class PackSource(Protocol):
 
     def files(self) -> Sequence[PackFile]:
         """`pack.yaml` puis chaque fichier de surcharge, triés par chemin."""
+        ...
+
+    def directory_mappings(self) -> Sequence[GroupMapping]:
+        """Mapping groupe d'annuaire → UO du fichier que `pack.yaml` nomme (`directory`)."""
+        ...
+
+
+class DirectorySource(Protocol):
+    """Export d'un annuaire (SCIM 2.0) : entrée non fiable."""
+
+    def read(self) -> DirectoryExport:
+        """Lève `DirectoryImportError` si l'export est illisible ou mal formé."""
+        ...
+
+
+class DirectoryRepository(Protocol):
+    """Dernier annuaire importé. Contient des données personnelles : jamais dans Git."""
+
+    def load(self) -> Directory | None:
+        """`None` si aucun annuaire n'a encore été importé."""
+        ...
+
+    def save(self, directory: Directory) -> None:
+        """Remplace l'instantané d'un bloc : un échec laisse le précédent intact."""
         ...
 
 

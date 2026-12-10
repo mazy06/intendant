@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from morphic.organisation.application.errors import UnknownOrgUnitError
 from morphic.organisation.application.ports import PackSource
+from morphic.organisation.domain.directory import GroupMapping
 from morphic.organisation.domain.org_unit import OrgUnitPath
 from morphic.organisation.infrastructure.yaml_pack import YamlPackSource
 from tests.fakes.pack import InMemoryPackSource, overlay_source
@@ -26,6 +26,11 @@ OVERLAYS: Mapping[str, Mapping[str, object] | None] = {
     "exemple-deutschland/bu-equipements": {"locale": {"language": "de"}},
 }
 
+MAPPINGS = (
+    GroupMapping("GRP-FR-SERVICES", OrgUnitPath("exemple-france/bu-services")),
+    GroupMapping("GRP-FR-COMPTA", OrgUnitPath("exemple-france/bu-services/comptabilite")),
+)
+
 PackFactory = Callable[[], PackSource]
 
 
@@ -39,6 +44,10 @@ def _yaml_pack(tmp_path: Path) -> PackSource:
     _write_yaml(base_file, BASE)
     pack_dir = tmp_path / "pack"
     _write_yaml(pack_dir / "pack.yaml", {"directory": "directory.yaml", "defaults": GROUP})
+    _write_yaml(
+        pack_dir / "directory.yaml",
+        {"mappings": [{"group": m.group, "org_unit": m.org_unit.value} for m in MAPPINGS]},
+    )
     units = {OrgUnitPath(k) for k in OVERLAYS}
     for raw, values in OVERLAYS.items():
         unit = OrgUnitPath(raw)
@@ -54,7 +63,7 @@ def _yaml_pack(tmp_path: Path) -> PackSource:
 @pytest.fixture(params=["memoire", "yaml"])
 def pack(request: pytest.FixtureRequest, tmp_path: Path) -> PackSource:
     if request.param == "memoire":
-        return InMemoryPackSource(BASE, GROUP, OVERLAYS)
+        return InMemoryPackSource(BASE, GROUP, OVERLAYS, mappings=MAPPINGS)
     return _yaml_pack(tmp_path)
 
 
@@ -88,9 +97,19 @@ def test_entity_without_file_contributes_no_layer(pack: PackSource) -> None:
     ]
 
 
-def test_unknown_org_unit_is_rejected(pack: PackSource) -> None:
-    with pytest.raises(UnknownOrgUnitError):
-        pack.layers_for(OrgUnitPath("exemple-italia"))
+def test_unit_without_any_file_inherits_the_layers_of_its_ancestors(pack: PackSource) -> None:
+    """Une UO venue de l'annuaire, sans fichier, reçoit les couches de ses ancêtres."""
+    layers = pack.layers_for(OrgUnitPath("exemple-france/bu-services/comptabilite"))
+
+    assert [layer.source for layer in layers] == [
+        "pack.yaml",
+        "overlays/exemple-france/_entite.yaml",
+        "overlays/exemple-france/bu-services.yaml",
+    ]
+
+
+def test_directory_mappings_are_read_in_order(pack: PackSource) -> None:
+    assert tuple(pack.directory_mappings()) == MAPPINGS
 
 
 def test_org_units_are_listed_in_order(pack: PackSource) -> None:
