@@ -7,14 +7,14 @@ from pathlib import Path
 
 import yaml
 
-from plateforme.organisation.application.errors import PackUnreadableError, UnknownOrgUnitError
-from plateforme.organisation.domain.configuration import (
+from morphic.organisation.application.errors import PackUnreadableError, UnknownOrgUnitError
+from morphic.organisation.domain.configuration import (
     ConfigValue,
     Layer,
     MergePolicy,
     MergeStrategy,
 )
-from plateforme.organisation.domain.org_unit import InvalidOrgUnitPathError, OrgUnitPath
+from morphic.organisation.domain.org_unit import InvalidOrgUnitPathError, OrgUnitPath
 
 BASE_SOURCE = "produit/defaults.yaml"
 GROUP_FILE = "pack.yaml"

@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import pytest
 
-from plateforme.organisation.application.configuration import (
+from morphic.organisation.application.configuration import (
     ResolveEffectiveConfiguration,
     ValidatePack,
 )
-from plateforme.organisation.application.errors import UnknownOrgUnitError
-from plateforme.organisation.domain.org_unit import OrgUnitPath
+from morphic.organisation.application.errors import UnknownOrgUnitError
+from morphic.organisation.domain.org_unit import OrgUnitPath
 from tests.builders.configuration import policy
 from tests.fakes.pack import FixedMergePolicyProvider, InMemoryPackSource
 

@@ -51,7 +51,7 @@ sonar: reports
 
 # Client TypeScript généré depuis l'OpenAPI de FastAPI (adapter le générateur choisi)
 api-client:
-	uv run python -m plateforme.bootstrap.export_openapi > frontend/openapi.json
+	uv run python -m morphic.bootstrap.export_openapi > frontend/openapi.json
 	cd frontend && npm run generate:api
 
 check-front: api-client

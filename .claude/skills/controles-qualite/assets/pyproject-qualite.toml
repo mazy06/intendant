@@ -68,8 +68,8 @@ bdd_features_base_dir = "tests/bdd/features"
 
 [tool.coverage.run]
 branch = true
-source = ["src/plateforme"]
-omit = ["src/plateforme/bootstrap/*"]
+source = ["src/morphic"]
+omit = ["src/morphic/bootstrap/*"]
 
 [tool.coverage.report]
 fail_under = 85

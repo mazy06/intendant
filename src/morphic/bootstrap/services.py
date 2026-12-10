@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from plateforme.organisation.infrastructure.yaml_pack import YamlMergePolicyProvider, YamlPackSource
-from plateforme.organisation.public import PackServices, ResolveEffectiveConfiguration, ValidatePack
+from morphic.organisation.infrastructure.yaml_pack import YamlMergePolicyProvider, YamlPackSource
+from morphic.organisation.public import PackServices, ResolveEffectiveConfiguration, ValidatePack
 
 _PRODUCT_DATA = Path(__file__).resolve().parents[1] / "organisation" / "infrastructure" / "data"
 
