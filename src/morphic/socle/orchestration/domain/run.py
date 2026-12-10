@@ -75,7 +75,6 @@ def check_decision(run: RunState, decider_unit: str) -> None:
         or run.org_unit.startswith(f"{decider_unit}/")
     )
     if not inside:
-        label = decider_unit or "groupe"
         raise DecisionRefusedError(
-            f"traitement {run.run_id} : l'UO {label} ne peut pas décider pour {run.org_unit}"
+            f"traitement {run.run_id} : l'UO {decider_unit} ne peut pas décider pour {run.org_unit}"
         )

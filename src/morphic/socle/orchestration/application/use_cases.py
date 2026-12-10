@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
+from types import TracebackType
 
 from morphic.socle.orchestration.application.ports import (
     OrchestrationAudit,
@@ -36,14 +37,48 @@ class StepJournal:
     audit: OrchestrationAudit
     tracer: OrchestrationTracer
 
-    @contextmanager
     def step(
         self, run_id: str, workflow: str, org_unit: str, name: str, outcome: str = "termine"
-    ) -> Iterator[None]:
+    ) -> AbstractContextManager[None]:
+        return _Step(self, run_id, workflow, org_unit, name, outcome)
+
+
+class _Step:
+    """Une étape en cours : tracée du début à la fin, auditée seulement si elle réussit.
+
+    Une étape interrompue (pause humaine) ou en erreur n'est pas auditée comme terminée.
+    """
+
+    def __init__(  # noqa: PLR0913, PLR0917 (identifiants de l'étape, transmis tels quels)
+        self,
+        journal: StepJournal,
+        run_id: str,
+        workflow: str,
+        org_unit: str,
+        name: str,
+        outcome: str,
+    ) -> None:
+        self._journal = journal
+        self._resource = f"{run_id}/{name}"
+        self._org_unit = org_unit
+        self._outcome = outcome
         attributes = {"morphic.workflow": workflow, "morphic.step": name}
-        with self.tracer.span(STEP_ACTION, org_unit, attributes=attributes):
-            yield
-        self.audit.record(STEP_ACTION, org_unit, outcome=outcome, resource=f"{run_id}/{name}")
+        self._span = journal.tracer.span(STEP_ACTION, org_unit, attributes=attributes)
+
+    def __enter__(self) -> None:
+        self._span.__enter__()
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        self._span.__exit__(exc_type, exc, traceback)
+        if exc_type is None:
+            self._journal.audit.record(
+                STEP_ACTION, self._org_unit, outcome=self._outcome, resource=self._resource
+            )
 
 
 @dataclass(frozen=True, slots=True)
