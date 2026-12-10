@@ -1,15 +1,21 @@
 # .github/workflows/qualite.yml — contrôles bloquants sur chaque pull request.
-# Épingler les versions des actions à l'installation.
+# Sur main, ces contrôles sont appelés par la pipeline de déploiement (workflow_call),
+# qui ne construit l'image que s'ils passent.
 name: Qualité
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   qualite:
     runs-on: ubuntu-latest
+    env:
+      SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,8 +45,13 @@ jobs:
       - name: Audit des dépendances
         run: make audit
 
+      - name: Valider le pack de démonstration
+        run: uv run morphic pack validate packs/exemple-groupe
+
       - name: Analyse SonarQube et quality gate
-        env:
-          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        if: env.SONAR_TOKEN != ''
         run: make sonar SONAR_HOST_URL="$SONAR_HOST_URL" SONAR_TOKEN="$SONAR_TOKEN"
+
+      - name: SonarQube non configuré
+        if: env.SONAR_TOKEN == ''
+        run: echo "::warning::SonarQube ignoré, secrets SONAR_HOST_URL et SONAR_TOKEN absents."

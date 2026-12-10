@@ -1,0 +1,16 @@
+.git
+.github
+.claude
+.venv
+**/__pycache__
+.mypy_cache
+.pytest_cache
+.ruff_cache
+reports
+tests
+docs
+cadrage
+skills-packages
+skills-tests-workspace
+*.md
+!README.md
