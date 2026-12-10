@@ -11,9 +11,6 @@ permissions:
 
 jobs:
   definition-of-done:
-    # Les PR de Dependabot ne livrent pas de story : le job est ignoré, ce qui satisfait
-    # le contrôle obligatoire. Elles restent soumises au contrôle « Qualité ».
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
