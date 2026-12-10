@@ -95,3 +95,28 @@ def test_unknown_org_unit_is_rejected(pack: PackSource) -> None:
 
 def test_org_units_are_listed_in_order(pack: PackSource) -> None:
     assert [u.value for u in pack.org_units()] == sorted(OVERLAYS)
+
+
+def test_files_start_with_the_pack_file_then_each_overlay_sorted(pack: PackSource) -> None:
+    files = pack.files()
+
+    assert (files[0].source, files[0].kind) == ("pack.yaml", "pack")
+    assert files[0].content["defaults"] == GROUP
+    assert [(f.source, f.kind, f.content) for f in files[1:]] == [
+        (
+            "overlays/exemple-deutschland/bu-equipements.yaml",
+            "overlay",
+            {"locale": {"language": "de"}},
+        ),
+        (
+            "overlays/exemple-france/_entite.yaml",
+            "overlay",
+            {"connectors": {"erp": {"type": "odoo"}}},
+        ),
+        ("overlays/exemple-france/bu-equipements.yaml", "overlay", {}),
+        (
+            "overlays/exemple-france/bu-services.yaml",
+            "overlay",
+            {"budgets": {"llm_monthly_eur": 200}},
+        ),
+    ]

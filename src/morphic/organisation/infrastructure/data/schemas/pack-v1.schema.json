@@ -1,0 +1,286 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mazy06/morphic-ai/schemas/pack-v1.schema.json",
+  "title": "Pack client Morphic, version 1",
+  "description": "Valide pack.yaml ; chaque surcharge d'UO est validée contre $defs/parametres. Règles de fusion : x-morphic-fusion (ADR-0003). Références de secrets : env://NOM, vault://<montage>/<chemin>#<clé>.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "defaults"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "description": "Version du schéma du pack."
+    },
+    "directory": {
+      "type": "string",
+      "description": "Fichier de correspondance annuaire → UO (story S3).",
+      "minLength": 1
+    },
+    "defaults": {
+      "$ref": "#/$defs/parametres"
+    }
+  },
+  "$defs": {
+    "parametres": {
+      "type": "object",
+      "description": "Paramètres d'une couche de configuration : défauts du produit, section defaults du groupe ou surcharge d'UO.",
+      "additionalProperties": false,
+      "properties": {
+        "locale": {
+          "type": "object",
+          "description": "Langue, devise et fuseau de l'UO.",
+          "additionalProperties": false,
+          "properties": {
+            "language": {
+              "type": "string",
+              "description": "Langue des réponses et des documents produits.",
+              "enum": [
+                "fr",
+                "de",
+                "en",
+                "it",
+                "es",
+                "nl"
+              ],
+              "default": "fr"
+            },
+            "currency": {
+              "type": "string",
+              "description": "Devise des montants (code ISO 4217).",
+              "pattern": "^[A-Z]{3}$",
+              "default": "EUR"
+            },
+            "timezone": {
+              "type": "string",
+              "description": "Fuseau horaire IANA.",
+              "pattern": "^[A-Za-z_]+(/[A-Za-z_+-]+)*$",
+              "default": "Europe/Paris"
+            }
+          }
+        },
+        "llm": {
+          "type": "object",
+          "description": "Choix des modèles, appliqué par la passerelle LLM (story S5).",
+          "additionalProperties": false,
+          "properties": {
+            "default": {
+              "type": "string",
+              "description": "Modèle par défaut.",
+              "minLength": 1,
+              "default": "claude-sonnet-5-5"
+            },
+            "sensitive_tasks": {
+              "type": "string",
+              "description": "Modèle imposé pour les tâches sensibles (données personnelles, contraintes de localisation).",
+              "minLength": 1
+            }
+          }
+        },
+        "security": {
+          "type": "object",
+          "description": "Règles de sécurité : une surcharge peut les durcir, jamais les assouplir.",
+          "additionalProperties": false,
+          "properties": {
+            "audit": {
+              "type": "boolean",
+              "description": "Journal d'audit des actions. Verrouillé par le produit : ne se désactive pas.",
+              "default": true
+            },
+            "pii_masking": {
+              "description": "Catégories de données personnelles masquées avant tout envoi à un modèle.",
+              "default": [
+                "iban"
+              ],
+              "x-morphic-fusion": "ensemble_croissant",
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "uniqueItems": true
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "$replace": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      },
+                      "uniqueItems": true
+                    }
+                  },
+                  "required": [
+                    "$replace"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "budgets": {
+          "type": "object",
+          "description": "Budgets mensuels ; celui d'une UO ne dépasse pas celui de son parent.",
+          "additionalProperties": false,
+          "properties": {
+            "llm_monthly_eur": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Budget mensuel des appels LLM, en euros.",
+              "default": 0,
+              "x-morphic-fusion": "budget"
+            }
+          }
+        },
+        "connectors": {
+          "type": "object",
+          "description": "Systèmes du client. Les adresses et identifiants sensibles sont des références de secrets (env://, vault://).",
+          "additionalProperties": false,
+          "properties": {
+            "erp": {
+              "type": "object",
+              "description": "ERP de l'entité.",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "description": "Type d'ERP.",
+                  "enum": [
+                    "odoo",
+                    "erpnext"
+                  ]
+                },
+                "endpoint": {
+                  "type": "string",
+                  "description": "Adresse de l'API de l'ERP, ou référence de secret.",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "type",
+                "endpoint"
+              ]
+            }
+          }
+        },
+        "products": {
+          "type": "object",
+          "description": "Réglages par produit.",
+          "additionalProperties": false,
+          "properties": {
+            "documents": {
+              "type": "object",
+              "description": "Produit A, documents et factures.",
+              "additionalProperties": false,
+              "properties": {
+                "auto_validate_threshold": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Confiance minimale pour valider un document sans humain.",
+                  "default": 1.0,
+                  "x-morphic-fusion": "plancher"
+                },
+                "max_auto_amount": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Montant maximal validable sans humain, en devise de l'UO.",
+                  "default": 0,
+                  "x-morphic-fusion": "plafond"
+                },
+                "einvoice_formats": {
+                  "description": "Formats de facture électronique acceptés.",
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "facturx",
+                          "xrechnung",
+                          "zugferd",
+                          "ubl",
+                          "cii"
+                        ]
+                      },
+                      "uniqueItems": true
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "$replace": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "facturx",
+                              "xrechnung",
+                              "zugferd",
+                              "ubl",
+                              "cii"
+                            ]
+                          },
+                          "uniqueItems": true
+                        }
+                      },
+                      "required": [
+                        "$replace"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "approval_chain": {
+                  "description": "Rôles qui valident, dans l'ordre.",
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      },
+                      "uniqueItems": true
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "$replace": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]*$"
+                          },
+                          "uniqueItems": true
+                        }
+                      },
+                      "required": [
+                        "$replace"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "locked": {
+          "type": "array",
+          "description": "Chemins verrouillés, relatifs à la section qui les déclare : aucune couche inférieure ne peut les modifier.",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z_]+(\\.[a-z_]+)*$"
+          },
+          "uniqueItems": true
+        }
+      }
+    }
+  }
+}

@@ -6,7 +6,7 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import TypeGuard, cast
+from typing import Literal, TypeGuard, cast
 
 ConfigValue = object
 """Valeur de configuration lue d'un pack (scalaire, liste ou dictionnaire imbriqué)."""
@@ -31,6 +31,18 @@ class MergePolicy:
 
     def strategy_for(self, path: str) -> MergeStrategy:
         return self.strategies.get(path, MergeStrategy.LOWEST_WINS)
+
+
+PackFileKind = Literal["pack", "overlay"]
+
+
+@dataclass(frozen=True, slots=True)
+class PackFile:
+    """Un fichier du pack tel qu'écrit par l'intégrateur, avant toute fusion."""
+
+    source: str
+    kind: PackFileKind
+    content: Mapping[str, ConfigValue]
 
 
 @dataclass(frozen=True, slots=True)

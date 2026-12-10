@@ -18,7 +18,7 @@ Une politique versionnée (`src/morphic/organisation/infrastructure/data/merge_p
 
 ## Conséquences
 - Positives : un nouveau paramètre de sécurité = une ligne de politique et un test.
-- Négatives : un paramètre de sécurité oublié dans la politique serait fusionné en `plus_bas_l_emporte`. Parade : revue de la politique dans la DoD de chaque story qui ajoute un paramètre ; JSON Schema en S2.
+- Négatives : un paramètre de sécurité oublié dans la politique serait fusionné en `plus_bas_l_emporte`. Parade : revue de la politique dans la DoD de chaque story qui ajoute un paramètre ; depuis S2, le JSON Schema porte la règle de fusion de chaque paramètre (`x-morphic-fusion`) et un test vérifie sa cohérence avec la politique.
 
 ## Revue
 Si une stratégie nécessite une logique non exprimable par les six stratégies.

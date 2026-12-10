@@ -13,6 +13,7 @@ from morphic.organisation.domain.configuration import (
     Layer,
     MergePolicy,
     MergeStrategy,
+    PackFile,
 )
 from morphic.organisation.domain.org_unit import InvalidOrgUnitPathError, OrgUnitPath
 
@@ -72,6 +73,19 @@ class YamlPackSource:
             self._unit_of(path.relative_to(root)) for path in root.rglob("*") if self._is_unit(path)
         }
         return sorted(units, key=lambda u: u.value)
+
+    def files(self) -> Sequence[PackFile]:
+        pack = PackFile(GROUP_FILE, "pack", _read_mapping(self._pack_dir / GROUP_FILE, GROUP_FILE))
+        sources = sorted(
+            relative
+            for unit in self.org_units()
+            if (relative := self._overlay_file(unit)) is not None
+        )
+        overlays = [
+            PackFile(source, "overlay", _read_mapping(self._pack_dir / source, source))
+            for source in sources
+        ]
+        return [pack, *overlays]
 
     def _group_layer(self) -> Layer:
         document = _read_mapping(self._pack_dir / GROUP_FILE, GROUP_FILE)

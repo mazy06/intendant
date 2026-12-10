@@ -13,3 +13,22 @@ class UnknownOrgUnitError(OrganisationError):
 
 class PackUnreadableError(OrganisationError):
     """Un fichier du pack est absent, illisible ou n'a pas la forme attendue."""
+
+
+class SecretNotFoundError(OrganisationError):
+    """Un secret référencé n'existe pas ou n'est pas accessible.
+
+    Le message cite la référence (`env://NOM`), jamais une valeur ni la réponse brute du coffre.
+    """
+
+
+class MissingSecretsError(OrganisationError):
+    """La configuration d'exécution d'une UO référence des secrets introuvables."""
+
+    def __init__(self, references: list[str]) -> None:
+        self.references = references
+        super().__init__(f"secrets introuvables : {', '.join(references)}")
+
+
+class InvalidPackError(OrganisationError):
+    """Le pack est invalide : aucune configuration d'exécution n'en est tirée."""
