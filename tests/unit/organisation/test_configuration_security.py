@@ -141,3 +141,51 @@ def test_security_list_contains_every_level_items(levels: list[list[str]]) -> No
 
     effective = result.configuration.value(PII)
     assert all(item in effective for items in levels for item in items)  # type: ignore[operator]
+
+
+# Failles relevées par la revue de sécurité du commit 95d6cab.
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_non_finite_ceiling_is_a_violation(value: float) -> None:
+    result = _resolve(_amount(GROUPE, 5000), _amount(BU, value))
+
+    assert [(v.source, v.path) for v in result.violations] == [(BU, AMOUNT)]
+    assert result.configuration.value(AMOUNT) == 5000
+
+
+def test_overlay_cannot_loosen_a_product_default_the_group_did_not_override() -> None:
+    result = resolve_effective_configuration(
+        layer(BASE, products={"documents": {"max_auto_amount": 0}}),
+        [layer(GROUPE), layer(BU, products={"documents": {"max_auto_amount": 1_000_000}})],
+        POLICY,
+    )
+
+    assert [(v.source, v.path) for v in result.violations] == [(BU, AMOUNT)]
+    assert result.configuration.value(AMOUNT) == 0
+
+
+def test_lock_on_a_section_covers_every_value_under_it() -> None:
+    result = resolve_effective_configuration(
+        layer(BASE),
+        [
+            layer(GROUPE, security={"audit": True, "retention_days": 30}, locked=["security"]),
+            layer(BU, security={"retention_days": 10}),
+        ],
+        POLICY,
+    )
+
+    assert [(v.source, v.path) for v in result.violations] == [(BU, "security.retention_days")]
+
+
+def test_lock_forbids_adding_a_new_value_under_a_locked_section() -> None:
+    result = resolve_effective_configuration(
+        layer(BASE),
+        [
+            layer(GROUPE, security={"audit": True}, locked=["security"]),
+            layer(BU, security={"debug_logs": True}),
+        ],
+        POLICY,
+    )
+
+    assert [(v.source, v.path) for v in result.violations] == [(BU, "security.debug_logs")]

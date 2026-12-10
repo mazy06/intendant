@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -139,7 +140,9 @@ def _unflatten(values: Mapping[str, ConfigValue]) -> dict[str, ConfigValue]:
 
 
 def _is_number(value: ConfigValue) -> TypeGuard[int | float]:
-    return isinstance(value, int | float) and not isinstance(value, bool)
+    # NaN rend toute comparaison fausse : il passerait pour « pas plus lâche ». On le refuse,
+    # comme l'infini, qui supprimerait un plafond.
+    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
 
 
 class _RejectedError(Exception):
@@ -176,7 +179,7 @@ def _bounded(
     current: ConfigValue, proposed: ConfigValue, strategy: MergeStrategy, *, enforce: bool
 ) -> ConfigValue:
     if not (_is_number(current) and _is_number(proposed)):
-        raise _RejectedError(f"un nombre est attendu, reçu {proposed!r}")
+        raise _RejectedError(f"un nombre fini est attendu, reçu {proposed!r}")
     return _checked_bound(current, proposed, strategy, enforce=enforce)
 
 
@@ -210,26 +213,30 @@ class _Merger:
         self._values: dict[str, ConfigValue] = {}
         self._origins: dict[str, str] = {}
         self._sections: set[str] = set()
-        self._locked: set[str] = set()
+        self._locks: dict[str, str] = {}
         self._violations: list[ConfigViolation] = []
         self._free_sources: set[str] = set()
 
     def apply(self, layer: Layer, *, enforce: bool) -> None:
         leaves, locks, sections = _flatten(layer.values)
-        if not enforce:
-            self._free_sources.add(layer.source)
         for path, proposed in leaves:
             try:
                 self._merge_leaf(path, proposed, layer.source, enforce=enforce)
             except _RejectedError as rejected:
                 self._violations.append(ConfigViolation(layer.source, path, str(rejected)))
         self._sections |= sections - self._conflicting_sections(sections, layer.source)
-        self._locked.update(locks)
+        self._locks.update(dict.fromkeys(locks, layer.source))
+        # Seule la couche qui suit la base (le groupe) peut assouplir les valeurs par défaut
+        # du produit ; pour les surcharges des UO, ce qui n'a pas été redéfini reste la règle.
+        self._free_sources = set() if enforce else {layer.source}
 
     def _merge_leaf(self, path: str, proposed: ConfigValue, source: str, *, enforce: bool) -> None:
         if path in self._sections:
             raise _RejectedError("remplace une section par une valeur simple")
+        lock_owner = self._lock_owner(path)
         if path not in self._values:
+            if lock_owner is not None:
+                raise _RejectedError(f"ajout sous une valeur verrouillée par {lock_owner}")
             self._values[path] = _as_list(proposed) if _is_replace(proposed) else proposed
             self._origins[path] = source
             return
@@ -237,14 +244,21 @@ class _Merger:
         # Une valeur par défaut du produit n'est pas une règle du groupe : on peut l'assouplir.
         strict = enforce and self._origins[path] not in self._free_sources
         merged = _combine(self._policy.strategy_for(path), current, proposed, enforce=strict)
-        if path in self._locked:
+        if lock_owner is not None:
             if merged != current:
-                raise _RejectedError(f"valeur verrouillée par {self._origins[path]}")
+                raise _RejectedError(f"valeur verrouillée par {lock_owner}")
             return  # répéter un verrou ne change pas son origine
         # Une couche qui répète la valeur héritée la revendique : l'origine affichée est
         # le fichier le plus bas qui la déclare, c'est là qu'il faudrait la modifier.
         self._values[path] = merged
         self._origins[path] = source
+
+    def _lock_owner(self, path: str) -> str | None:
+        """Fichier qui verrouille `path`, directement ou via une section parente."""
+        for lock, owner in self._locks.items():
+            if path == lock or path.startswith(f"{lock}."):
+                return owner
+        return None
 
     def _conflicting_sections(self, sections: set[str], source: str) -> set[str]:
         conflicts = {path for path in sections if path in self._values}
