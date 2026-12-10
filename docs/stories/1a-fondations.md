@@ -34,8 +34,8 @@ Total ≈ 20 jours de travail, cohérent avec 3,5 semaines.
 - Un paramètre de sécurité : une surcharge peut le durcir, jamais l'assouplir. Une surcharge qui assouplit rend le pack **invalide**, avec un message qui nomme le fichier, le paramètre et la valeur héritée.
 - Un paramètre verrouillé ne peut pas être modifié plus bas ; toute tentative rend le pack invalide.
 - Un budget d'UO ne dépasse pas celui de son parent.
-- `plateforme pack validate <pack>` sort en code 0 si le pack est valide, en code 1 avec la liste des erreurs sinon.
-- `plateforme pack resolve <pack> --ou exemple-france/bu-services` affiche la configuration effective et l'origine de chaque valeur.
+- `morphic pack validate <pack>` sort en code 0 si le pack est valide, en code 1 avec la liste des erreurs sinon.
+- `morphic pack resolve <pack> --ou exemple-france/bu-services` affiche la configuration effective et l'origine de chaque valeur.
 
 ### Règles et exemples (example mapping)
 | Règle | Exemple | Résultat |

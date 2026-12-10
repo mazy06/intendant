@@ -3,7 +3,7 @@
 ; Vérifier la syntaxe avec la version d'import-linter installée : `lint-imports --help`.
 
 [importlinter]
-root_package = plateforme
+root_package = morphic
 include_external_packages = True
 
 ; Si une couche n'existe pas encore dans un contexte, la déclarer optionnelle
@@ -17,25 +17,25 @@ layers =
     application
     domain
 containers =
-    plateforme.organisation
+    morphic.organisation
 
 [importlinter:contract:entrypoints-sans-infrastructure]
 name = Les entrypoints reçoivent les adaptateurs par injection, sans importer l'infrastructure
 type = forbidden
 source_modules =
-    plateforme.organisation.entrypoints
+    morphic.organisation.entrypoints
 forbidden_modules =
-    plateforme.organisation.infrastructure
+    morphic.organisation.infrastructure
 
 [importlinter:contract:domaine-pur]
 name = Le domaine ne dépend d'aucun framework ni du socle technique
 type = forbidden
 source_modules =
-    plateforme.organisation.domain
-    plateforme.shared_kernel
+    morphic.organisation.domain
+    morphic.shared_kernel
 forbidden_modules =
-    plateforme.socle
-    plateforme.bootstrap
+    morphic.socle
+    morphic.bootstrap
     fastapi
     starlette
     sqlalchemy
@@ -54,10 +54,10 @@ forbidden_modules =
 name = La couche application ne dépend pas des frameworks d'infrastructure
 type = forbidden
 source_modules =
-    plateforme.organisation.application
+    morphic.organisation.application
 forbidden_modules =
-    plateforme.socle
-    plateforme.bootstrap
+    morphic.socle
+    morphic.bootstrap
     fastapi
     starlette
     sqlalchemy
@@ -74,26 +74,26 @@ forbidden_modules =
 name = Le noyau partagé n'importe rien du reste de la plateforme
 type = forbidden
 source_modules =
-    plateforme.shared_kernel
+    morphic.shared_kernel
 forbidden_modules =
-    plateforme.organisation
-    plateforme.socle
-    plateforme.bootstrap
+    morphic.organisation
+    morphic.socle
+    morphic.bootstrap
 
 [importlinter:contract:bootstrap-en-dernier]
 name = Personne n'importe la racine de composition
 type = forbidden
 source_modules =
-    plateforme.organisation
-    plateforme.socle
+    morphic.organisation
+    morphic.socle
 forbidden_modules =
-    plateforme.bootstrap
+    morphic.bootstrap
 
 [importlinter:contract:entrypoints-sans-langgraph]
 name = Les entrypoints pilotent les graphes via le port WorkflowRunner, sans importer LangGraph
 type = forbidden
 source_modules =
-    plateforme.organisation.entrypoints
+    morphic.organisation.entrypoints
 forbidden_modules =
     langgraph
     langchain_core
@@ -102,7 +102,7 @@ forbidden_modules =
 name = Les appels aux modèles passent par la passerelle LLM, jamais par les classes de modèles de LangChain
 type = forbidden
 source_modules =
-    plateforme
+    morphic
 forbidden_modules =
     langchain_openai
     langchain_anthropic

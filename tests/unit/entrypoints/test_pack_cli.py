@@ -1,4 +1,4 @@
-"""Commande `plateforme pack` sur le pack de démonstration (tranche complète)."""
+"""Commande `morphic pack` sur le pack de démonstration (tranche complète)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from plateforme.bootstrap.cli import app
+from morphic.bootstrap.cli import app
 
 pytestmark = pytest.mark.unit
 

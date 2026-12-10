@@ -1,4 +1,10 @@
-# Plateforme d'agents IA déclinable en entreprise
+# Morphic
+
+> *Enterprise AI that takes the shape of your organization.*
+
+Infrastructure d'agents IA qui s'adapte à chaque organisation.
+
+Dépôt et distribution : `morphic-ai` ; paquet Python et commande : `morphic`.
 
 Socle commun et 4 produits métier (Documents, Données, Connaissances et demandes, Gouvernance), déclinés chez chaque client et dans chaque BU par **configuration héritée**, sans modifier le cœur du code. Le dossier de cadrage complet est dans [`cadrage/`](cadrage/README.md).
 
@@ -14,8 +20,8 @@ Socle commun et 4 produits métier (Documents, Données, Connaissances et demand
 
 ```bash
 uv sync
-uv run plateforme pack validate packs/exemple-groupe
-uv run plateforme pack resolve packs/exemple-groupe --ou exemple-deutschland/bu-equipements
+uv run morphic pack validate packs/exemple-groupe
+uv run morphic pack resolve packs/exemple-groupe --ou exemple-deutschland/bu-equipements
 ```
 
 `resolve` affiche chaque paramètre effectif et le fichier qui l'a fixé. `validate` refuse un pack dont une BU assouplit une règle de sécurité du groupe ou modifie une valeur verrouillée (code de sortie 1).
@@ -33,7 +39,7 @@ Les règles de développement (DoR, BDD, TDD, architecture hexagonale, contrôle
 Monolithe modulaire, hexagonal par contexte métier ([ADR-0001](docs/adr/0001-monolithe-modulaire-hexagonal.md)) ; orchestration LangGraph cantonnée à l'infrastructure ([ADR-0002](docs/adr/0002-langgraph-pour-l-orchestration.md)) ; règles de fusion de la configuration déclarées ([ADR-0003](docs/adr/0003-politique-de-fusion-declarative.md)).
 
 ```
-src/plateforme/
+src/morphic/
 ├── shared_kernel/   socle/   bootstrap/
 └── organisation/    # UO, configuration hiérarchique (domain, application, infrastructure, entrypoints)
 packs/exemple-groupe/  # pack de démonstration : 3 BU, 2 pays

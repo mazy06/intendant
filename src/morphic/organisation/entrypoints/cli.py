@@ -12,7 +12,7 @@ from typing import Annotated
 
 import typer
 
-from plateforme.organisation.public import (
+from morphic.organisation.public import (
     InvalidOrgUnitPathError,
     OrganisationError,
     OrgUnitPath,

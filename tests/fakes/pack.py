@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from plateforme.organisation.application.errors import UnknownOrgUnitError
-from plateforme.organisation.domain.configuration import ConfigValue, Layer, MergePolicy
-from plateforme.organisation.domain.org_unit import OrgUnitPath
+from morphic.organisation.application.errors import UnknownOrgUnitError
+from morphic.organisation.domain.configuration import ConfigValue, Layer, MergePolicy
+from morphic.organisation.domain.org_unit import OrgUnitPath
 
 BASE_SOURCE = "produit/defaults.yaml"
 GROUP_SOURCE = "pack.yaml"

@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Protocol
 
-from plateforme.organisation.domain.configuration import Layer, MergePolicy
-from plateforme.organisation.domain.org_unit import OrgUnitPath
+from morphic.organisation.domain.configuration import Layer, MergePolicy
+from morphic.organisation.domain.org_unit import OrgUnitPath
 
 
 class PackSource(Protocol):

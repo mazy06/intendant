@@ -15,7 +15,7 @@ Le raisonnement complet est dans [references/choix-architecture.md](references/c
 ## Arborescence
 
 ```
-src/plateforme/
+src/morphic/
 ├── shared_kernel/          # types partagés minimes : identifiants, Money, OrgUnitId, erreurs de base, Clock
 ├── socle/                  # services techniques génériques : passerelle LLM, audit, traces, file de tâches
 ├── organisation/           # UO, configuration hiérarchique, annuaire

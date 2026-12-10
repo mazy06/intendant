@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from plateforme.organisation.application.ports import MergePolicyProvider, PackSource
-from plateforme.organisation.domain.configuration import (
+from morphic.organisation.application.ports import MergePolicyProvider, PackSource
+from morphic.organisation.domain.configuration import (
     ConfigViolation,
     Resolution,
     resolve_effective_configuration,
 )
-from plateforme.organisation.domain.org_unit import OrgUnitPath
+from morphic.organisation.domain.org_unit import OrgUnitPath
 
 
 @dataclass(frozen=True, slots=True)

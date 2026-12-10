@@ -8,10 +8,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from plateforme.organisation.application.errors import UnknownOrgUnitError
-from plateforme.organisation.application.ports import PackSource
-from plateforme.organisation.domain.org_unit import OrgUnitPath
-from plateforme.organisation.infrastructure.yaml_pack import YamlPackSource
+from morphic.organisation.application.errors import UnknownOrgUnitError
+from morphic.organisation.application.ports import PackSource
+from morphic.organisation.domain.org_unit import OrgUnitPath
+from morphic.organisation.infrastructure.yaml_pack import YamlPackSource
 from tests.fakes.pack import InMemoryPackSource, overlay_source
 
 pytestmark = pytest.mark.contract

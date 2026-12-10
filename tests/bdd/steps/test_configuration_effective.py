@@ -9,8 +9,8 @@ import pytest
 import yaml
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from plateforme.bootstrap.services import build_pack_services
-from plateforme.organisation.public import (
+from morphic.bootstrap.services import build_pack_services
+from morphic.organisation.public import (
     ConfigViolation,
     EffectiveConfiguration,
     OrgUnitPath,

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from plateforme.organisation.domain.configuration import Layer, MergePolicy, MergeStrategy
+from morphic.organisation.domain.configuration import Layer, MergePolicy, MergeStrategy
 
 BASE = "produit/defaults.yaml"
 GROUPE = "pack.yaml"
