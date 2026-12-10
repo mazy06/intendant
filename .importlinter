@@ -17,6 +17,7 @@ layers =
     application
     domain
 containers =
+    morphic.demo
     morphic.organisation
     morphic.socle.audit
     morphic.socle.llm
@@ -28,6 +29,7 @@ containers =
 name = Les entrypoints reçoivent les adaptateurs par injection, sans importer l'infrastructure
 type = forbidden
 source_modules =
+    morphic.demo.entrypoints
     morphic.organisation.entrypoints
     morphic.socle.audit.entrypoints
     morphic.socle.llm.entrypoints
@@ -35,6 +37,7 @@ source_modules =
     morphic.socle.sante.entrypoints
     morphic.socle.identite.entrypoints
 forbidden_modules =
+    morphic.demo.infrastructure
     morphic.organisation.infrastructure
     morphic.socle.audit.infrastructure
     morphic.socle.llm.infrastructure
@@ -47,6 +50,7 @@ forbidden_modules =
 name = Le domaine ne dépend d'aucun framework ni du socle technique
 type = forbidden
 source_modules =
+    morphic.demo.domain
     morphic.organisation.domain
     morphic.shared_kernel
 forbidden_modules =
@@ -70,6 +74,7 @@ forbidden_modules =
 name = La couche application ne dépend pas des frameworks d'infrastructure
 type = forbidden
 source_modules =
+    morphic.demo.application
     morphic.organisation.application
 forbidden_modules =
     morphic.socle
@@ -100,6 +105,7 @@ forbidden_modules =
 name = Personne n'importe la racine de composition
 type = forbidden
 source_modules =
+    morphic.demo
     morphic.organisation
     morphic.socle
 forbidden_modules =
@@ -256,3 +262,13 @@ forbidden_modules =
     jwt
 ; La racine de composition instancie l'adaptateur : seul l'import direct est interdit.
 allow_indirect_imports = True
+
+[importlinter:contract:demo-hors-du-coeur]
+name = Le générateur de démonstration est un outil : ni les contextes métier ni le socle ne l'importent
+type = forbidden
+source_modules =
+    morphic.organisation
+    morphic.socle
+    morphic.shared_kernel
+forbidden_modules =
+    morphic.demo
