@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from morphic.documents.application.catalog import DocumentTypeCatalog
 from morphic.documents.application.errors import DocumentsError
 from morphic.documents.domain.document_type import AutoLimits, DeclaredTypes
+from morphic.documents.domain.ingestion import source_problems
 from morphic.organisation.public import (
     ConfigViolation,
     EffectiveConfiguration,
@@ -18,6 +19,7 @@ from morphic.organisation.public import (
 )
 
 TYPES = "products.documents.types"
+SOURCES = "products.documents.sources"
 MAX_AUTO_AMOUNT = "products.documents.max_auto_amount"
 THRESHOLD = "products.documents.auto_validate_threshold"
 
@@ -82,3 +84,29 @@ class DocumentTypesPackRule:
                 source = configuration.origin(type_path)
             violations.append(ConfigViolation(source, path, problem.reason))
         return tuple(violations)
+
+
+def sources_of(configuration: EffectiveConfiguration) -> tuple[dict[str, object], dict[str, str]]:
+    """Valeurs et origines sous `products.documents.sources`, chemin relatif à la section."""
+    prefix = f"{SOURCES}."
+    values = {
+        path[len(prefix) :]: value
+        for path, value in configuration.values.items()
+        if path.startswith(prefix)
+    }
+    origins = {
+        path[len(prefix) :]: source
+        for path, source in configuration.origins.items()
+        if path.startswith(prefix)
+    }
+    return values, origins
+
+
+class IngestionSourcesPackRule:
+    """Une UO ne déclare qu'un dossier à elle ; une boîte IMAP vient du groupe (ADR-0016)."""
+
+    def check(self, configuration: EffectiveConfiguration) -> tuple[ConfigViolation, ...]:
+        return tuple(
+            ConfigViolation(problem.file, f"{SOURCES}.{problem.parameter}", problem.reason)
+            for problem in source_problems(*sources_of(configuration))
+        )

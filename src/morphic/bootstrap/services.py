@@ -27,7 +27,11 @@ from morphic.documents.application.ingestion import (
     WORKFLOW_INPUTS,
 )
 from morphic.documents.infrastructure.fields_schema import JsonSchemaFieldsChecker
-from morphic.documents.infrastructure.pack import DocumentTypesPackRule, PackDocumentTypes
+from morphic.documents.infrastructure.pack import (
+    DocumentTypesPackRule,
+    IngestionSourcesPackRule,
+    PackDocumentTypes,
+)
 from morphic.documents.public import DocumentTypeCatalog
 from morphic.organisation.infrastructure.approval_policy import PackApprovalPolicy
 from morphic.organisation.infrastructure.audit import SocleAuditTrail
@@ -112,7 +116,14 @@ def build_pack_services(
     document_types = DocumentTypesPackRule(_document_catalog(resolve))
     return PackServices(
         resolve=resolve,
-        validate=ValidatePack(pack, policies, schema, directory, tracer, rules=(document_types,)),
+        validate=ValidatePack(
+            pack,
+            policies,
+            schema,
+            directory,
+            tracer,
+            rules=(document_types, IngestionSourcesPackRule()),
+        ),
         runtime=ResolveRuntimeConfiguration(resolve, _secret_resolver(env), audit, tracer),
         import_directory=ImportDirectory(pack, directory, audit, tracer),
         directory=DirectoryQueries(directory, audit, tracer),

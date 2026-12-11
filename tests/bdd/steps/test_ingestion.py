@@ -108,6 +108,11 @@ def surcharge_fixe(monde: Monde, org_unit: str, path: str, valeur: int) -> None:
     _edit(_overlay(monde, org_unit), path, valeur)
 
 
+@given(parsers.parse('la surcharge "{org_unit}" fixe le dossier "{source}" à "{chemin}"'))
+def dossier_fixe(monde: Monde, org_unit: str, source: str, chemin: str) -> None:
+    _edit(_overlay(monde, org_unit), f"{SOURCES}.{source}.path", chemin)
+
+
 @given(
     parsers.parse('la source "{source}" de "{org_unit}" limitée à {quota:d} documents par heure')
 )
@@ -120,7 +125,7 @@ def source_absente(monde: Monde, source: str, org_unit: str) -> None:
     _edit(
         _overlay(monde, org_unit),
         f"{SOURCES}.{source}",
-        {"kind": "dossier", "path": "depot/absent"},
+        {"kind": "dossier", "path": f"depot/{org_unit}/absent"},
     )
 
 
@@ -171,6 +176,7 @@ def gros_pdf(monde: Monde, taille: int, nom: str) -> None:
 
 @given(parsers.parse('on relève les sources de "{org_unit}"'))
 @when(parsers.parse('on relève les sources de "{org_unit}"'))
+@then(parsers.parse('on relève les sources de "{org_unit}"'))
 def releve(monde: Monde, org_unit: str) -> None:
     result = CliRunner().invoke(app, ["documents", "ingest", str(monde.pack_dir), "--ou", org_unit])
     monde.exit_code, monde.output = result.exit_code, result.output
@@ -241,6 +247,15 @@ def reste(monde: Monde, nombre: int) -> None:
     folder = monde.folders["exemple-france/bu-services"]
     assert (
         len([p for p in folder.iterdir() if p.is_file() and not p.name.startswith(".")]) == nombre
+    )
+
+
+@given(parsers.parse('la surcharge "{org_unit}" déclare une boîte IMAP vers "{hote}"'))
+def boite_de_bu(monde: Monde, org_unit: str, hote: str) -> None:
+    _edit(
+        _overlay(monde, org_unit),
+        f"{SOURCES}.boite",
+        {"kind": "imap", "host": hote, "user": "u", "password": "env://IMAP_FACTURES_DE"},
     )
 
 

@@ -97,6 +97,13 @@ def test_folder_does_not_load_an_oversized_file(tmp_path: Path) -> None:
     assert (file.content, file.declared_size) == (b"", 101)
 
 
+def test_folder_skips_special_files_without_blocking(tmp_path: Path) -> None:
+    os.mkfifo(tmp_path / "tube.pdf")
+    (tmp_path / "a.pdf").write_bytes(b"A")
+
+    assert [f.reference for f in FolderSource("depot", tmp_path, 1000).read()] == ["a.pdf"]
+
+
 def test_folder_moves_settled_files_and_leaves_waiting_ones(tmp_path: Path) -> None:
     for name in ("ok.pdf", "ko.exe", "logo.png", "plus-tard.pdf"):
         (tmp_path / name).write_bytes(name.encode())

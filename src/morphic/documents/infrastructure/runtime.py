@@ -4,6 +4,7 @@ traitement `document_recu`, audit, alertes et horloge."""
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -21,6 +22,7 @@ from morphic.socle.audit.public import AuditLogError, AuditRecorder, InvalidAudi
 from morphic.socle.orchestration.public import OrchestrationError, RunRequest, StartWorkflow
 
 JOB_FUNCTION = "traiter_document"
+_JOB_FIELDS = ("org_unit", "source", "fingerprint", "key", "mime", "sender")
 _LOG = logging.getLogger("morphic.documents.ingestion")
 
 
@@ -47,7 +49,9 @@ class ArqIngestionQueue:
         settings = RedisSettings.from_dsn(redis_url)
         settings.conn_retries = 1  # la relève échoue vite et laisse les fichiers en place
         try:
-            self._pool = self._runner.run(create_pool(settings))
+            self._pool = self._runner.run(
+                create_pool(settings, job_serializer=_serialize, job_deserializer=_deserialize)
+            )
         except (RedisError, OSError) as error:
             self._runner.close()
             raise OSError(f"file Redis injoignable : {type(error).__name__}") from error
@@ -67,11 +71,25 @@ class ArqIngestionQueue:
         self._runner.close()
 
 
+def _serialize(document: dict[str, Any]) -> bytes:
+    """JSON, pas pickle (défaut d'Arq) : un message déposé dans Redis par un tiers ne peut
+    pas exécuter de code dans le worker."""
+    return json.dumps(document).encode()
+
+
+def _deserialize(raw: bytes) -> dict[str, Any]:
+    document = json.loads(raw)
+    if not isinstance(document, dict):
+        raise TypeError("tâche Arq : objet JSON attendu")
+    return document
+
+
 async def _process(ctx: dict[str, Any], job: dict[str, str]) -> str:
     """Exécution synchrone : un document à la fois par worker (base des traitements
     partagée) ; on monte en charge en lançant plusieurs workers."""
     process: ProcessIngestionJob = ctx["process"]
-    return process.execute(IngestionJob(**job))
+    fields = {name: str(job[name]) for name in _JOB_FIELDS}  # KeyError : tâche malformée
+    return process.execute(IngestionJob(**fields))
 
 
 def arq_worker(redis_url: str, process: ProcessIngestionJob, *, burst: bool) -> Worker:
@@ -79,6 +97,8 @@ def arq_worker(redis_url: str, process: ProcessIngestionJob, *, burst: bool) -> 
     return Worker(
         functions=[func(_process, name=JOB_FUNCTION)],
         redis_settings=RedisSettings.from_dsn(redis_url),
+        job_serializer=_serialize,
+        job_deserializer=_deserialize,
         ctx={"process": process},
         burst=burst,
         handle_signals=not burst,

@@ -12,7 +12,9 @@ from morphic.documents.domain.ingestion import (
     IngestionLimits,
     InvalidSourceError,
     read_sources,
+    source_problems,
 )
+from morphic.documents.infrastructure.pack import sources_of
 from morphic.organisation.public import (
     InvalidOrgUnitPathError,
     OrganisationError,
@@ -34,6 +36,13 @@ class PackIngestionConfig:
             runtime = self._runtime.execute(OrgUnitPath(org_unit), SOURCES)
         except (OrganisationError, InvalidOrgUnitPathError) as error:
             raise DocumentsError(str(error)) from error
+        # Revérifié à chaque relève : un pack non validé n'ouvre pas de boîte non autorisée.
+        problems = source_problems(*sources_of(runtime.configuration))
+        if problems:
+            first = problems[0]
+            raise DocumentsError(
+                f"source interdite, {first.parameter} ({first.file}) : {first.reason}"
+            )
         try:
             return IngestionConfig(
                 IngestionLimits.from_config(_section(runtime, INGESTION)),

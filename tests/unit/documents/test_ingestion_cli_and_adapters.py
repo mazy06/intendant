@@ -165,6 +165,7 @@ class _Runtime:
     error: Exception | None = None
     values: dict[str, object] = field(default_factory=dict)
     scopes: list[str] = field(default_factory=list)
+    origins: dict[str, str] = field(default_factory=dict)
 
     def execute(self, org_unit: OrgUnitPath, scope: str = "") -> Any:  # noqa: ARG002
         self.scopes.append(scope)
@@ -177,6 +178,10 @@ class _Runtime:
 
         configuration = Configuration()
         configuration.values = values  # type: ignore[attr-defined]
+        configuration.origins = {  # type: ignore[attr-defined]
+            **dict.fromkeys(values, "pack.yaml"),
+            **self.origins,
+        }
 
         class Runtime:
             def value(self, path: str) -> object:
@@ -208,6 +213,17 @@ def test_pack_config_resolves_only_the_secrets_of_the_sources() -> None:
     assert runtime.scopes == ["products.documents.sources"]
     assert [s.name for s in config.sources] == ["depot"]
     assert config.limits.max_pages == 50
+
+
+def test_pack_config_refuses_a_mailbox_declared_by_a_unit() -> None:
+    host = "products.documents.sources.b.host"
+    runtime = _Runtime(
+        values={**LIMITS, "products.documents.sources.b.kind": "imap", host: "pirate.test"},
+        origins={host: "overlays/fr.yaml"},
+    )
+
+    with pytest.raises(DocumentsError, match=r"source interdite, b\.host"):
+        PackIngestionConfig(runtime).for_unit("fr")  # type: ignore[arg-type]
 
 
 def test_pack_config_names_a_badly_declared_source() -> None:

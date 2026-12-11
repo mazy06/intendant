@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
+from pathlib import PurePosixPath
 from typing import Any, Literal
 
 MIN_USEFUL_BYTES = 10_000  # en dessous : logo, signature d'email, pas un document
@@ -145,6 +146,7 @@ class SourceKind(StrEnum):
     IMAP = "imap"
 
 
+_TLS = ("implicite", "starttls")
 _REQUIRED = {SourceKind.FOLDER: ("path",), SourceKind.IMAP: ("host", "user", "password")}
 
 
@@ -175,6 +177,8 @@ def _source(name: str, values: Mapping[str, Any]) -> SourceConfig:
     missing = [key for key in _REQUIRED[kind] if key not in values]
     if missing:
         raise InvalidSourceError(f"{name} : paramètre obligatoire manquant : {', '.join(missing)}")
+    if kind is SourceKind.IMAP and values.get("tls", "implicite") not in _TLS:
+        raise InvalidSourceError(f"{name} : connexion IMAP chiffrée obligatoire")
     quota = int(values.get("quota_per_hour", DEFAULT_SOURCE_QUOTA))
     settings = {k: v for k, v in values.items() if k not in {"kind", "quota_per_hour"}}
     return SourceConfig(name, kind, settings, quota)
@@ -205,3 +209,59 @@ class IngestionJob:
 def storage_key(org_unit: str, digest: str) -> str:
     """Clé préfixée par l'UO : le stockage est cloisonné par UO."""
     return f"{org_unit}/{digest}"
+
+
+GROUP_FILES = frozenset({"produit/defaults.yaml", "pack.yaml"})
+DEPOSIT_ROOT = "depot"
+# Une boîte IMAP désigne un serveur et un secret : réservée au groupe. Sans cela, une
+# surcharge de BU pourrait envoyer le mot de passe d'une autre boîte à son propre serveur.
+_MAILBOX_KEYS = frozenset({"host", "port", "tls", "user", "password", "mailbox"})
+
+
+@dataclass(frozen=True, slots=True)
+class SourceProblem:
+    parameter: str  # `<source>.<clé>`
+    file: str
+    reason: str
+
+
+def source_problems(
+    values: Mapping[str, Any], origins: Mapping[str, str]
+) -> tuple[SourceProblem, ...]:
+    """Ce qu'une surcharge d'UO n'a pas le droit de déclarer dans une source.
+
+    `values` et `origins` : paramètres sous `products.documents.sources`, chemin relatif
+    (`depot.path`). Une UO peut déclarer un dossier, relatif au pack et sous
+    `depot/<UO>/` ; tout le reste d'une boîte IMAP vient du groupe.
+    """
+    problems = []
+    for parameter in sorted(origins):
+        file = origins[parameter]
+        if file in GROUP_FILES:
+            continue
+        key = parameter.rpartition(".")[2]
+        value = values.get(parameter)
+        if key in _MAILBOX_KEYS or (key == "kind" and value == SourceKind.IMAP.value):
+            problems.append(SourceProblem(parameter, file, "boîte IMAP réservée au groupe"))
+        elif key == "path" and not _inside_unit_deposit(str(value), _unit_of(file)):
+            expected = "/".join((DEPOSIT_ROOT, _unit_of(file)))
+            problems.append(
+                SourceProblem(parameter, file, f"dossier d'une UO : relatif, sous {expected}/")
+            )
+    return tuple(problems)
+
+
+def _unit_of(overlay: str) -> str:
+    """`overlays/exemple-france/_entite.yaml` → `exemple-france`."""
+    unit = overlay.removeprefix("overlays/").removesuffix(".yaml")
+    return unit.removesuffix("/_entite")
+
+
+def _inside_unit_deposit(path: str, unit: str) -> bool:
+    parts = PurePosixPath(path).parts
+    expected = (DEPOSIT_ROOT, *unit.split("/"))
+    return (
+        not PurePosixPath(path).is_absolute()
+        and ".." not in parts
+        and parts[: len(expected)] == expected
+    )

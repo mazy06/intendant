@@ -550,11 +550,10 @@
           "type": "string",
           "enum": [
             "implicite",
-            "starttls",
-            "aucun"
+            "starttls"
           ],
           "default": "implicite",
-          "description": "Chiffrement de la connexion IMAP ; « aucun » réservé à un serveur du réseau interne."
+          "description": "Chiffrement de la connexion IMAP ; jamais en clair."
         },
         "user": {
           "type": "string",
