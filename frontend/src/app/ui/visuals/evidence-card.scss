@@ -101,6 +101,33 @@ h4 {
   }
 }
 
+.processing-progress {
+  display: flex;
+  gap: 0.25rem;
+  margin-block: 0.6rem 0.7rem;
+
+  span {
+    flex: 1;
+    min-width: 0;
+    height: 0.28rem;
+    border-radius: 0.25rem;
+    background: var(--line, #ddd);
+  }
+
+  [data-state='terminee'] {
+    background: var(--success-ink, #246642);
+  }
+
+  [data-state='en_attente'],
+  [data-state='en_cours'] {
+    background: var(--warning-ink, #996315);
+  }
+
+  [data-state='bloquee'] {
+    background: var(--danger-ink, #ac443c);
+  }
+}
+
 .checklist-heading {
   display: flex;
   flex-wrap: wrap;

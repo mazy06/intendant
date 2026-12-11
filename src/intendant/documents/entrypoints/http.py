@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from intendant.documents.application.controls import (
     CONTROLS_REVIEW_STEP,
@@ -18,6 +18,7 @@ from intendant.documents.application.extraction import (
     document_reference_matches,
 )
 from intendant.documents.application.ingestion import RECORD_STEP, WAIT_STEP
+from intendant.documents.application.validation import DECISION_STEP
 from intendant.documents.domain.ingestion import Mime, detect_mime, fingerprint
 from intendant.documents.domain.pdf_lot import LOT_AMBIGU
 from intendant.organisation.public import OrganisationError
@@ -48,6 +49,7 @@ _PIECE_DECISIONS: dict[str, DocumentStatus] = {
     "corrigee": "termine",
     "rejetee": "rejete",
 }
+ValidationStatus = Literal["en_attente", "automatique", "validee", "corrigee", "rejetee"]
 _WAITING_STATUSES: dict[str | None, DocumentStatus] = {
     CONTROLS_WAIT_STEP: "attente_controles",
     CONTROLS_REVIEW_STEP: "a_revoir",
@@ -130,6 +132,12 @@ class PlagePdf(BaseModel):
     fin: int
 
 
+class ControlePiece(BaseModel):
+    code: str
+    statut: Literal["conforme", "anomalie", "indisponible", "non_applicable"]
+    motif: str | None = None
+
+
 class PieceRecue(BaseModel):
     id: str
     uo: str
@@ -141,6 +149,9 @@ class PieceRecue(BaseModel):
     etapes: list[EtapePiece]
     motif: str | None
     plage_pdf: PlagePdf | None = None
+    controles: list[ControlePiece] = Field(default_factory=list)
+    validation: ValidationStatus | None = None
+    memoire_fournisseur: bool = False
 
 
 class PiecesRecues(BaseModel):
@@ -296,13 +307,26 @@ def _piece(
     fields = data.get("champs", {})
     reference = fields.get("numero") if isinstance(fields, dict) else None
     kind = data.get("type")
-    status = _PIECE_DECISIONS.get(data.get("validation", {}).get("statut"), _status(run))
+    validation = data.get("validation", {}).get("statut")
+    status = _PIECE_DECISIONS.get(validation, _status(run))
     if (
         status == "a_revoir"
         and run.step == CONTROLS_REVIEW_STEP
         and data.get("bilan_controles") == "conforme"
     ):
         status = "attente_validation"
+    steps = [
+        EtapePiece(code=step, libelle=label, statut=_step_status(step, run, history, status))
+        for step, label in _STEP_LABELS.items()
+    ]
+    if validation is not None:
+        steps.append(
+            EtapePiece(
+                code=DECISION_STEP,
+                libelle="Validation",
+                statut="en_attente" if validation == "en_attente" else "terminee",
+            )
+        )
     return PieceRecue(
         id=f"{run.run_id}--{part['id']}" if part else run.run_id,
         uo=run.org_unit,
@@ -313,12 +337,17 @@ def _piece(
         type_mime=run.inputs["type_mime"],
         type_document=kind if isinstance(kind, str) else None,
         statut=status,
-        etapes=[
-            EtapePiece(code=step, libelle=label, statut=_step_status(step, run, history, status))
-            for step, label in _STEP_LABELS.items()
-        ],
+        etapes=steps,
         motif=_reason(run, status, history, refusal, data),
         plage_pdf=PlagePdf(debut=part["debut"], fin=part["fin"]) if part else None,
+        controles=[
+            ControlePiece(
+                code=row["code"], statut=row["statut"], motif=_CONTROL_REASONS.get(row.get("motif"))
+            )
+            for row in data.get("controles", ())
+        ],
+        validation=validation,
+        memoire_fournisseur=bool(data.get("references_memoire_fournisseur")),
     )
 
 

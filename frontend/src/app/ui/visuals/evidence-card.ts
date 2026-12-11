@@ -51,6 +51,7 @@ export class UiEvidenceCard {
   readonly decision = input<EvidenceDecision>();
   readonly showState = input(false);
   readonly checklistActions = input<TemplateRef<{ $implicit: EvidenceDetail }>>();
+  readonly checklistDetails = input<TemplateRef<{ $implicit: EvidenceDetail }>>();
   readonly checklistPreview = input<TemplateRef<{ $implicit: EvidenceDetail }>>();
   protected readonly stepLabels = stepLabels;
   protected readonly selected = signal('');

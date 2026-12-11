@@ -12,6 +12,7 @@
     [sources]="pieces()"
     [showState]="true"
     [checklistActions]="fileAction"
+    [checklistDetails]="processingDetails"
     [checklistPreview]="filePreview"
   />
 } @else {
@@ -37,6 +38,36 @@
   @if (originalError(); as error) {
     @if (error.pieceId === piece.id) {
       <app-ui-alert class="original-error" tone="error">{{ error.message }}</app-ui-alert>
+    }
+  }
+</ng-template>
+
+<ng-template #processingDetails let-piece>
+  @if (recordsById().get(piece.id); as record) {
+    @if (record.memoire_fournisseur) {
+      <p class="processing-context">Mémoire fournisseur consultée</p>
+    }
+    @if (record.controles?.length) {
+      <details class="processing-controls">
+        <summary>Résultats des contrôles ({{ record.controles?.length }})</summary>
+        <ul>
+          @for (control of record.controles; track control.code) {
+            <li>
+              <span>{{ controlLabels[control.code] ?? control.code }}</span>
+              <span
+                class="ui-status"
+                [class.ui-status-success]="control.statut === 'conforme'"
+                [class.ui-status-warning]="control.statut === 'indisponible'"
+                [class.ui-status-error]="control.statut === 'anomalie'"
+                >{{ controlStates[control.statut] }}</span
+              >
+              @if (control.motif) {
+                <small>{{ control.motif }}</small>
+              }
+            </li>
+          }
+        </ul>
+      </details>
     }
   }
 </ng-template>

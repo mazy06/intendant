@@ -115,6 +115,23 @@ docker compose cp facture.pdf documents-worker:/app/packs/exemple-groupe/depot/e
 docker compose exec documents-worker sh -c '. /run/demo/documents.env && intendant documents ingest packs/exemple-groupe --ou exemple-france/bu-services'
 ```
 
+Pour explorer les étapes dans **Pièces reçues** et la file **Validations**, chargez le parcours de démonstration. La relève, le stockage, l'OCR, les preuves, les contrôles et les décisions s'exécutent normalement. Les réponses d'extraction sont rejouées sur les pièces fictives, sans clé de modèle.
+
+```bash
+docker compose --profile documents cp scripts/charger_demo_documents.py documents-worker:/tmp/charger_demo_documents.py
+docker compose --profile documents exec documents-worker sh -c '. /run/demo/documents.env && python /tmp/charger_demo_documents.py /app/packs/exemple-groupe'
+```
+
+| Pièce | Cas à explorer |
+|---|---|
+| `DEMO-AUTO` | Un dépôt approuvé automatiquement et un second PDF avec la même référence signalé comme doublon |
+| `DEMO-CONFIANCE` | Un total de faible confiance surligné dans la fiche de validation |
+| `DEMO-ECART` et `DEMO-IBAN` | Un écart de totaux et un changement d'IBAN sur une facture UBL |
+| `DEMO-LOT-A` et `DEMO-LOT-B` | Deux plages du même PDF, chacune avec sa décision |
+| Lot à revoir | Deux factures sur la même page, avec des limites ambiguës |
+| `DEMO-SCAN` et `DEMO-MEMOIRE` | Un PDF scanné et une Factur-X complétée avec consultation de la mémoire fournisseur |
+| `DEMO-PLAFOND` | Un montant qui dépasse le plafond de la BU allemande |
+
 Pour un PDF texte à pièce unique, la relève classe la pièce puis extrait les champs selon le schéma effectif de l'UO. Le traitement conserve une confiance et une position sur la page d'origine par champ, ainsi que le coût LLM cumulé. Il atteint `attente_controles` une fois les preuves et les champs validés. Une pièce bloquée reste en `attente_extraction` avec un motif. Les scans, les lots et le complément des Factur-X incomplètes relèvent de la tranche suivante. [ADR-0019](docs/adr/0019-extraction-des-pdf-texte.md)
 
 Les deux appels exigent un modèle autorisé par `llm.sensitive_tasks` dans le pack et un budget disponible. Le pack de démonstration déclare cette route pour l'entité allemande, avec un fournisseur compatible OpenAI à configurer via `INTENDANT_LLM_LOCAL_DE_URL` dans l'environnement du worker ou de la CLI. Les tests de démonstration rejouent les réponses avec la passerelle et le pack réels.

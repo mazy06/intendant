@@ -13,3 +13,35 @@
   gap: 0.5rem;
   color: var(--muted);
 }
+.processing-context,
+.processing-controls {
+  color: var(--muted);
+  margin-block-start: 0.65rem;
+}
+
+.processing-controls {
+  summary {
+    cursor: pointer;
+    padding-block: 0.25rem;
+  }
+
+  ul {
+    list-style: none;
+    padding: 0;
+    margin: 0.25rem 0 0;
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.3rem 0.6rem;
+    padding-block: 0.45rem;
+    border-block-start: var(--border-subtle);
+  }
+
+  small {
+    flex-basis: 100%;
+  }
+}
