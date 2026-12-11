@@ -14,6 +14,7 @@ export interface PieceRecue {
     | 'en_cours'
     | 'attente_extraction'
     | 'attente_controles'
+    | 'attente_validation'
     | 'a_revoir'
     | 'termine'
     | 'rejete'

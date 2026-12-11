@@ -17,6 +17,7 @@ const statusLabels: Record<PieceRecue['statut'], string> = {
   en_cours: 'Traitement en cours',
   attente_extraction: 'En attente d’extraction',
   attente_controles: 'En attente de contrôles',
+  attente_validation: 'En attente de validation',
   a_revoir: 'Lot à revoir',
   termine: 'Traitement terminé',
   rejete: 'Pièce rejetée',
@@ -140,7 +141,13 @@ export class ReceivedPiecesPage implements OnInit {
 
 function toEvidence(piece: PieceRecue): EvidenceDetail {
   const format = mimeLabels[piece.type_mime] ?? piece.type_mime;
-  const state = statusLabels[piece.statut];
+  const state =
+    piece.statut === 'a_revoir' &&
+    piece.etapes.some(
+      (step) => step.code === 'controles_deterministes' && step.statut === 'bloquee',
+    )
+      ? 'Contrôles à revoir'
+      : statusLabels[piece.statut];
   const unit = piece.uo || 'Groupe';
   const range = piece.plage_pdf;
   const pages = range

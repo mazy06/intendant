@@ -59,11 +59,12 @@ def waiting_definition(  # noqa: PLR0913 (identifiants du traitement, donnés pa
     *,
     step: ProductStep | None = None,
     followup: ProductStep | None = None,
+    following: Sequence[ProductStep] = (),
 ) -> WorkflowDefinition:
     """`required` : entrées obligatoires ; `optional` : gardées si présentes. Les autres
     entrées sont écartées : l'état ne garde que ce que le traitement attend.
-    `followup` est une étape facultative que `step` peut choisir avant la pause."""
-    routes = _product_routes(wait_step, step, followup)
+    Chaque étape peut choisir une étape ultérieure parmi `followup` et `following`."""
+    routes = _product_routes(wait_step, step, followup, following)
     waits = tuple(dict.fromkeys([wait_step, *(name for node, _ in routes for name in node.waits)]))
 
     def build(journal: StepJournal) -> Graph:
@@ -106,18 +107,22 @@ def waiting_definition(  # noqa: PLR0913 (identifiants du traitement, donnés pa
 
 
 def _product_routes(
-    default_wait: str, step: ProductStep | None, followup: ProductStep | None
+    default_wait: str,
+    step: ProductStep | None,
+    followup: ProductStep | None,
+    following: Sequence[ProductStep],
 ) -> tuple[tuple[ProductStep, tuple[str, ...]], ...]:
     if step is None:
-        if followup is not None:
+        if followup is not None or following:
             raise ValueError("étape suivante sans étape initiale")
         return ()
-    waits = _declared_waits(default_wait, step)
-    if followup is None:
-        return ((step, waits),)
-    return (
-        (step, (*waits, followup.name)),
-        (followup, _declared_waits(default_wait, followup)),
+    steps = (step, *([followup] if followup is not None else []), *following)
+    return tuple(
+        (
+            node,
+            (*_declared_waits(default_wait, node), *(later.name for later in steps[index + 1 :])),
+        )
+        for index, node in enumerate(steps)
     )
 
 

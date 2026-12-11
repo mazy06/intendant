@@ -6,6 +6,11 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 from pydantic import BaseModel
 
+from intendant.documents.application.controls import (
+    CONTROLS_REVIEW_STEP,
+    CONTROLS_STEP,
+    VALIDATION_WAIT_STEP,
+)
 from intendant.documents.application.einvoice import CONTROLS_WAIT_STEP, EINVOICE_STEP
 from intendant.documents.application.extraction import (
     EXTRACTION_STEP,
@@ -25,6 +30,7 @@ DocumentStatus = Literal[
     "en_cours",
     "attente_extraction",
     "attente_controles",
+    "attente_validation",
     "a_revoir",
     "termine",
     "rejete",
@@ -34,6 +40,8 @@ DocumentStatus = Literal[
 _DECISIONS: dict[str, DocumentStatus] = {"approuve": "termine", "rejete": "rejete"}
 _WAITING_STATUSES: dict[str | None, DocumentStatus] = {
     CONTROLS_WAIT_STEP: "attente_controles",
+    CONTROLS_REVIEW_STEP: "a_revoir",
+    VALIDATION_WAIT_STEP: "attente_validation",
     LOT_REVIEW_STEP: "a_revoir",
 }
 StepStatus = Literal[
@@ -48,7 +56,25 @@ _STEP_LABELS = {
     RECORD_STEP: "Enregistrement de la pièce",
     EINVOICE_STEP: "Lecture électronique",
     EXTRACTION_STEP: "Extraction des données",
-    CONTROLS_WAIT_STEP: "Contrôles métier",
+    CONTROLS_STEP: "Contrôles métier",
+}
+_CONTROL_REASONS = {
+    "ecart_totaux": "Les montants HT, TVA et TTC sont incohérents.",
+    "montants_invalides": "Certains montants sont manquants ou invalides.",
+    "siren_invalide": "Le SIREN du fournisseur est invalide.",
+    "siret_invalide": "Le SIRET du fournisseur doit être vérifié.",
+    "tva_invalide": "Le numéro de TVA intracommunautaire doit être vérifié.",
+    "iban_invalide": "Le format ou la clé de l'IBAN est invalide.",
+    "date_implausible": "La date de la pièce doit être vérifiée.",
+    "echeance_implausible": "La date d'échéance doit être vérifiée.",
+    "echeance_avant_date": "L'échéance précède la date de la pièce.",
+    "doublon_probable": "Une pièce de ce fournisseur a une référence et un montant similaires.",
+    "index_doublons_indisponible": "Le contrôle des doublons est momentanément indisponible.",
+    "cle_doublon_incomplete": "Le contrôle des doublons manque d'informations fiables.",
+    "fournisseur_inconnu": "Le fournisseur n'a pas été rapproché du référentiel de cette unité.",
+    "changement_iban": "L'IBAN de la pièce diffère de l'IBAN de référence du fournisseur.",
+    "incoherence_pdf_xml": "Les données du PDF et du XML de la facture diffèrent.",
+    "schema_invalide": "Des champs de la pièce ne respectent pas le schéma de cette unité.",
 }
 _REASONS = {
     LOT_AMBIGU: "Les limites entre les pièces du PDF doivent être vérifiées.",
@@ -261,6 +287,8 @@ def _piece(
     reference = fields.get("numero") if isinstance(fields, dict) else None
     kind = data.get("type")
     status = _status(run)
+    if run.step == CONTROLS_REVIEW_STEP and data.get("bilan_controles") == "conforme":
+        status = "attente_validation"
     return PieceRecue(
         id=f"{run.run_id}--{part['id']}" if part else run.run_id,
         uo=run.org_unit,
@@ -275,7 +303,7 @@ def _piece(
             EtapePiece(code=step, libelle=label, statut=_step_status(step, run, history, status))
             for step, label in _STEP_LABELS.items()
         ],
-        motif=_reason(run, status, history, refusal),
+        motif=_reason(run, status, history, refusal, data),
         plage_pdf=PlagePdf(debut=part["debut"], fin=part["fin"]) if part else None,
     )
 
@@ -283,7 +311,7 @@ def _piece(
 def _step_status(
     step: str, run: RunInspection, history: Mapping[str, str], status: DocumentStatus
 ) -> StepStatus:
-    active_step = EXTRACTION_STEP if run.step in {WAIT_STEP, LOT_REVIEW_STEP} else run.step
+    active_step = _active_step(run, status)
     if step == active_step:
         return _ACTIVE_STATES.get(status, "en_attente")
     if step in history:
@@ -293,8 +321,22 @@ def _step_status(
     return "non_executee" if status in {"arrete", "termine", "rejete", "echec"} else "a_venir"
 
 
+def _active_step(run: RunInspection, status: DocumentStatus) -> str | None:
+    if run.step in {WAIT_STEP, LOT_REVIEW_STEP}:
+        return EXTRACTION_STEP
+    if run.step == CONTROLS_WAIT_STEP or (
+        run.step == CONTROLS_REVIEW_STEP and status == "a_revoir"
+    ):
+        return CONTROLS_STEP
+    return run.step
+
+
 def _reason(
-    run: RunInspection, status: DocumentStatus, history: Mapping[str, str], refusal: str | None
+    run: RunInspection,
+    status: DocumentStatus,
+    history: Mapping[str, str],
+    refusal: str | None,
+    data: Mapping[str, Any],
 ) -> str | None:
     if status == "arrete":
         code = refusal or history.get(EINVOICE_STEP, "")
@@ -304,11 +346,26 @@ def _reason(
     if status == "echec":
         return "Une erreur technique a interrompu le traitement."
     motif = run.data.get("motif_extraction")
-    if status in {"attente_extraction", "a_revoir"} and isinstance(motif, str):
-        if status == "a_revoir":
-            motif = LOT_AMBIGU
-        return _REASONS.get(motif, "L'extraction automatique n'a pas abouti pour cette pièce.")
-    return None
+    if status == "a_revoir":
+        return _control_reason(data) if run.step == CONTROLS_REVIEW_STEP else _REASONS[LOT_AMBIGU]
+    return (
+        _REASONS.get(motif, "L'extraction automatique n'a pas abouti pour cette pièce.")
+        if status == "attente_extraction" and isinstance(motif, str)
+        else None
+    )
+
+
+def _control_reason(data: Mapping[str, Any]) -> str:
+    codes = [check.get("motif") for check in data.get("controles", ())]
+    codes.extend(data.get("revues", ()))
+    return next(
+        (
+            _CONTROL_REASONS[code]
+            for code in codes
+            if isinstance(code, str) and code in _CONTROL_REASONS
+        ),
+        "Les contrôles de cette pièce nécessitent une revue.",
+    )
 
 
 def _status(run: RunInspection) -> DocumentStatus:

@@ -32,6 +32,8 @@ Le groupe ajuste les types du produit (seuil de confiance et plafond de la factu
 
 La BU Services France dispose d'un [instantané fictif de mémoire fournisseur](memoire-fournisseurs/exemple-france/bu-services/exemples.json). Pour le fournisseur fictif `FR15000000001`, le repère approuvé invite l'extracteur à chercher la TVA dans les totaux d'une facture. Le numéro de TVA du fournisseur doit figurer dans le XML et dans le PDF de la Factur-X incomplète. Les scénarios BDD de S16 utilisent cette configuration via la relève des documents.
 
+Les contrôles S17 disposent d'un fournisseur fictif par référentiel de démonstration, dans les BU [Services France](referentiel-fournisseurs/exemple-france/bu-services/fournisseurs.json) et [Équipements Allemagne](referentiel-fournisseurs/exemple-deutschland/bu-equipements/fournisseurs.json). La relève déclenche une revue si le fournisseur n'est pas reconnu dans l'unité ou si l'IBAN diffère de sa référence.
+
 ```bash
 uv run intendant documents types packs/exemple-groupe --ou exemple-deutschland/bu-equipements
 ```

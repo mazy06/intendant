@@ -34,6 +34,7 @@ products:
             fournisseur_nom: { type: string, minLength: 1 }
             fournisseur_tva: { type: string }
             fournisseur_siren: { type: string }
+            fournisseur_siret: { type: string }
             fournisseur_iban: { type: string }
             client_nom: { type: string }
             client_tva: { type: string }

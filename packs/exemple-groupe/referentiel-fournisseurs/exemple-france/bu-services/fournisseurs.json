@@ -1,0 +1,6 @@
+{
+  "uo": "exemple-france/bu-services",
+  "fournisseurs": [
+    {"tva": "FR44990086803", "siren": "990086803", "iban": "FR7699949374413991045540284"}
+  ]
+}
