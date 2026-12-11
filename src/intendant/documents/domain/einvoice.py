@@ -43,6 +43,7 @@ class ElectronicInvoice:
     format: EInvoiceFormat
     canonical: str | None  # `facture`, `avoir`, ou `None` si le code de type est inconnu
     fields: Mapping[str, Any] = field(repr=False)
+    supplier_vat: str | None = field(default=None, repr=False)
 
 
 def canonical_type(type_code: str) -> str | None:

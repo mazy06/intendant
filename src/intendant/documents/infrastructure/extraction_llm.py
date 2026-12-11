@@ -10,6 +10,7 @@ from typing import Any
 
 from intendant.documents.application.errors import ExtractionUnavailableError
 from intendant.documents.application.extraction import ExtractionReply
+from intendant.documents.application.ports import DEFAULT_EXTRACTION_CONTEXT, ExtractionContext
 from intendant.documents.domain.document_type import DocumentType
 from intendant.socle.llm.public import (
     BudgetExceededError,
@@ -92,8 +93,7 @@ class GatewayExtractionModel:
         pages: tuple[str, ...],
         document_type: DocumentType,
         *,
-        known_fields: tuple[str, ...] | None = None,
-        first_page: int | None = None,
+        context: ExtractionContext = DEFAULT_EXTRACTION_CONTEXT,
     ) -> ExtractionReply:
         instructions = (
             _DOCUMENT_RULE
@@ -101,15 +101,24 @@ class GatewayExtractionModel:
             + _EXTRACT
         )
         config: dict[str, Any] = {"schema": document_type.fields}
-        if known_fields is not None:
+        if context.known_fields is not None:
             instructions += " " + _COMPLEMENT
-            config["champs_deja_lus"] = known_fields
-        if first_page is not None:
+            config["champs_deja_lus"] = context.known_fields
+        if context.first_page is not None:
             instructions += (
                 " Les pages transmises constituent une seule pièce. La première entrée de pages "
                 "porte le numéro premiere_page du PDF d'origine, puis les numéros se suivent."
             )
-            config["premiere_page"] = first_page
+            config["premiere_page"] = context.first_page
+        if context.supplier_hints:
+            instructions += (
+                " Les reperes_fournisseur indiquent seulement où chercher. Chaque valeur et "
+                "chaque citation doivent provenir exclusivement des pages de la pièce courante. "
+                "Les repères ne constituent jamais une preuve."
+            )
+            config["reperes_fournisseur"] = [
+                {"champ": hint.field, "zone": hint.zone} for hint in context.supplier_hints
+            ]
         return self._complete(
             CompletionRequest(
                 org_unit,

@@ -14,9 +14,11 @@ from intendant.documents.application.errors import DocumentsError, ExtractionUna
 from intendant.documents.application.ports import (
     DocumentExtractionModel,
     DocumentStore,
+    ExtractionContext,
     IngestionAudit,
     PositionedDocument,
     PositionedReader,
+    SupplierMemory,
 )
 from intendant.documents.domain.document_type import DocumentType
 from intendant.documents.domain.extraction import Box, verified_fields, xml_proofs
@@ -28,6 +30,7 @@ from intendant.documents.domain.pdf_lot import (
     normalize_number,
     read_lot,
 )
+from intendant.documents.domain.supplier_memory import ApprovedSupplierExample, supplier_vat
 
 EXTRACTION_STEP = "extraction_pdf"  # identifiant enregistré dans les traitements existants
 LOT_REVIEW_STEP = "attente_revue_lot"
@@ -55,6 +58,7 @@ class _Source:
     document: PositionedDocument
     mime: Mime
     previous: Mapping[str, Any]
+    fingerprint: str
     pages_pdf: PdfPages | None = None
 
     @property
@@ -92,6 +96,7 @@ class ExtractDocument:
     catalog: DocumentTypeCatalog
     model: DocumentExtractionModel
     audit: IngestionAudit
+    memory: SupplierMemory | None = None
 
     def execute(
         self,
@@ -139,10 +144,10 @@ class ExtractDocument:
             return _blocked("sans_source_visuelle")
         types = self.catalog.types_for(org_unit).types
         with self.reader.open(content) as document:
-            source = _Source(document, mime, previous)
+            source = _Source(document, mime, previous, fingerprint)
             if previous:
                 return self._complement(org_unit, source, types)
-            return self._classify(org_unit, source, types, fingerprint)
+            return self._classify(org_unit, source, types)
 
     def _read_original(self, inputs: Mapping[str, str]) -> bytes:
         content = self.store.get(inputs["cle"])
@@ -151,7 +156,7 @@ class ExtractDocument:
         return content
 
     def _classify(
-        self, org_unit: str, source: _Source, types: tuple[DocumentType, ...], fingerprint: str
+        self, org_unit: str, source: _Source, types: tuple[DocumentType, ...]
     ) -> ExtractionResult:
         classification = self.model.classify(org_unit, source.document.pages, types)
         cost = classification.cost_eur
@@ -163,7 +168,7 @@ class ExtractDocument:
             or payload.get("ambigu", False) is not False
             or bool(payload.get("plages"))
         ):
-            return self._extract_lot(org_unit, source, types, classification, fingerprint)
+            return self._extract_lot(org_unit, source, types, classification)
         chosen = next(
             (candidate for candidate in types if candidate.name == payload.get("type")), None
         )
@@ -177,7 +182,6 @@ class ExtractDocument:
         source: _Source,
         types: tuple[DocumentType, ...],
         classification: ExtractionReply,
-        fingerprint: str,
     ) -> ExtractionResult:
         if source.mime is not Mime.PDF:
             return _blocked("piece_unique_non_etablie", classification.cost_eur)
@@ -187,19 +191,15 @@ class ExtractDocument:
         )
         if lot is None:
             return _review_lot(classification.cost_eur)
-        return self._lot_fields(
-            org_unit, source, lot, catalogue, classification.cost_eur, fingerprint=fingerprint
-        )
+        return self._lot_fields(org_unit, source, lot, catalogue, classification.cost_eur)
 
-    def _lot_fields(  # noqa: PLR0913 (le coût et la référence parent restent communs au lot)
+    def _lot_fields(
         self,
         org_unit: str,
         source: _Source,
         lot: PdfLot,
         catalogue: Mapping[str, DocumentType],
         cost: Decimal,
-        *,
-        fingerprint: str,
     ) -> ExtractionResult:
         pieces: list[dict[str, Any]] = []
         for piece in lot.pieces:
@@ -213,7 +213,7 @@ class ExtractDocument:
                 return _review_lot(cost)
             pieces.append(
                 {
-                    "id": piece.pages.reference(org_unit, fingerprint),
+                    "id": piece.pages.reference(org_unit, source.fingerprint),
                     **piece.pages.data(),
                     "type": result.data["type"],
                     "champs": result.data["champs"],
@@ -247,17 +247,54 @@ class ExtractDocument:
     def _fields(
         self, org_unit: str, source: _Source, chosen: DocumentType, cost: Decimal
     ) -> ExtractionResult:
+        examples = self._supplier_examples(org_unit, source, chosen)
         try:
             answer = self.model.extract(
                 org_unit,
                 source.pages,
                 chosen,
-                known_fields=tuple(sorted(source.xml_fields)) if source.previous else None,
-                first_page=source.pages_pdf.first if source.pages_pdf else None,
+                context=ExtractionContext(
+                    known_fields=tuple(sorted(source.xml_fields)) if source.previous else None,
+                    first_page=source.pages_pdf.first if source.pages_pdf else None,
+                    supplier_hints=tuple(example.hint for example in examples),
+                ),
             )
         except ExtractionUnavailableError as error:
             return _blocked(error.reason, cost)
-        return self._verify_fields(source, chosen, answer, cost + answer.cost_eur)
+        result = self._verify_fields(source, chosen, answer, cost + answer.cost_eur)
+        if examples:
+            result.data["references_memoire_fournisseur"] = [
+                example.reference for example in examples
+            ]
+            for example in examples:
+                self.audit.record(
+                    "documents.extraction.memoire_fournisseur",
+                    org_unit,
+                    outcome="repere_transmis",
+                    resource=f"{source.fingerprint}/{example.reference}",
+                )
+        return result
+
+    def _supplier_examples(
+        self, org_unit: str, source: _Source, chosen: DocumentType
+    ) -> tuple[ApprovedSupplierExample, ...]:
+        raw_vat = source.previous.get("fournisseur_tva_xml")
+        properties = chosen.fields.get("properties")
+        if (
+            self.memory is None
+            or not isinstance(raw_vat, str)
+            or not isinstance(properties, Mapping)
+        ):
+            return ()
+        vat = supplier_vat(raw_vat)
+        fields = properties.keys() - source.xml_fields.keys()
+        mismatch = {"numero", "date"}.intersection(source.previous.get("incoherences", ()))
+        if not vat or not fields or mismatch:
+            return ()
+        proof = xml_proofs({"fournisseur_tva": raw_vat}, source.pages, source.locate)
+        if not proof["fournisseur_tva"]["zones"]:
+            return ()
+        return self.memory.approved_examples(org_unit, vat, chosen.name, fields)
 
     def _verify_fields(
         self, source: _Source, chosen: DocumentType, answer: ExtractionReply, cost: Decimal

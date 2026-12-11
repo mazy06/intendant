@@ -334,4 +334,7 @@ Découpage, signalement des lots ambigus et mémoire fournisseur en lecture seul
 - La relève traite les PDF entièrement scannés et les PDF mixtes. Le moteur OCR local restitue les citations avec les numéros de page et les coordonnées sur le PDF original. Un échec OCR conserve la source et arrête le traitement avant les appels LLM. [ADR-0019](../adr/0019-extraction-des-pdf-texte.md)
 - Les fichiers PNG, JPEG et TIFF reçus seuls empruntent aussi ce parcours. Les preuves sont localisées en pixels par page ou feuillet. Une Factur-X incomplète complète les champs absents à partir du PDF, avec la provenance XML des valeurs établies et la revue existante.
 - Les PDF ordinaires contenant plusieurs pièces sont découpés en plages du PDF d'origine. Les pièces valides apparaissent séparément dans « Pièces reçues ». Un lot dont le découpage reste incertain est signalé « Lot à revoir » avec accès au PDF entier.
-- La lecture de la mémoire fournisseur relève de la tranche 3.
+
+### Notes d'implémentation de la tranche 3
+
+- La mémoire fournisseur en lecture seule fournit des repères approuvés pour l'UO exacte et le type effectif. La démonstration porte sur une Factur-X incomplète dont le numéro de TVA fournisseur est confirmé dans le PDF. La réutilisation pour les pièces sans identité fournisseur établie relève du rapprochement S17.

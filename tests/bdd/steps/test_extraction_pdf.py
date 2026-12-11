@@ -40,6 +40,8 @@ scenarios("extraction_pdf.feature")
 
 monde = ingestion.monde
 UNIT = "exemple-france/bu-services"
+MEMORY_VAT = "FR15000000001"
+MEMORY_REF = "correction-1a17f0e2c119de01"
 given("le pack du groupe Exemple Industries")(ingestion.pack_du_groupe)
 given(parsers.parse('le dossier surveillé de "{org_unit}"'))(ingestion.dossier_surveille)
 when(parsers.parse('on relève les sources de "{org_unit}"'))(ingestion.releve)
@@ -116,7 +118,12 @@ def depot(monde: Monde, numero: str) -> None:
 
 @given("une route sensible pour le traitement des factures")
 def route(monde: Monde) -> None:
-    _edit(_overlay(monde, UNIT), "llm.sensitive_tasks", "claude-sonnet-5-5")
+    route_unit(monde, UNIT)
+
+
+@given(parsers.parse('une route sensible pour le traitement des factures dans "{org_unit}"'))
+def route_unit(monde: Monde, org_unit: str) -> None:
+    _edit(_overlay(monde, org_unit), "llm.sensitive_tasks", "claude-sonnet-5-5")
 
 
 @given("une référence de commande obligatoire dans la BU Services")
@@ -591,3 +598,86 @@ def deux_workers(monde: Monde) -> None:
         first = pool.submit(process)
         second = pool.submit(process)
         assert first.result(timeout=15) == second.result(timeout=15)
+
+
+def _factur_x_memoire(
+    monde: Monde, org_unit: str, *, visible: bool = True, multiple: bool = False
+) -> None:
+    out = io.BytesIO()
+    canvas = Canvas(out, pagesize=(300, 400), invariant=True)
+    for index, (_, label) in enumerate(CHAMPS.values()):
+        canvas.drawString(30, 370 - index * 30, label.replace("120,00", "125,00"))
+    if visible:
+        canvas.drawString(30, 150, f"TVA fournisseur {MEMORY_VAT}")
+    canvas.save()
+    ids = [MEMORY_VAT, "FR18000000002"] if multiple else [MEMORY_VAT]
+    tax_registration = "".join(
+        f'<ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">{vat}</ram:ID>'
+        "</ram:SpecifiedTaxRegistration>"
+        for vat in ids
+    )
+    xml = FACTUR_X_INCOMPLETE.replace(
+        b"</ram:SellerTradeParty>", tax_registration.encode() + b"</ram:SellerTradeParty>"
+    )
+    writer = pypdf.PdfWriter(clone_from=pypdf.PdfReader(out))
+    writer.add_attachment("factur-x.xml", xml)
+    pdf = io.BytesIO()
+    writer.write(pdf)
+    _drop(monde, "facture.pdf", pdf.getvalue(), org_unit)
+
+
+@given(
+    parsers.parse(
+        'une Factur-X incomplète du fournisseur de démonstration déposée dans "{org_unit}"'
+    )
+)
+def depot_memoire(monde: Monde, org_unit: str) -> None:
+    if org_unit != UNIT:
+        (monde.folders[UNIT] / "facture.pdf").unlink()
+    _factur_x_memoire(monde, org_unit)
+
+
+@given(parsers.parse('la mémoire ne peut pas être consultée car "{condition}"'))
+def memoire_indisponible(monde: Monde, condition: str) -> None:
+    if condition == "un fournisseur non confirmé sur le PDF":
+        _factur_x_memoire(monde, UNIT, visible=False)
+    elif condition == "un fournisseur XML ambigu":
+        _factur_x_memoire(monde, UNIT, multiple=True)
+    else:
+        path = monde.pack_dir / "memoire-fournisseurs" / UNIT / "exemples.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{", encoding="utf-8")
+
+
+@then("seul le repère approuvé de cette unité est transmis et sa référence est conservée")
+def memoire_utilisee(monde: Monde, rejeu: Rejeu) -> None:
+    [(_, prompt)] = rejeu.appels
+    assert json.loads(prompt.data)["reperes_fournisseur"] == [
+        {"champ": "total_tva", "zone": "totaux"}
+    ]
+    assert MEMORY_REF not in prompt.data
+    assert _resultat(monde)["references_memoire_fournisseur"] == [MEMORY_REF]
+    trace = [
+        event
+        for event in _events(monde)
+        if event.action == "documents.extraction.memoire_fournisseur"
+    ]
+    [event] = trace
+    assert event.org_unit == UNIT
+    assert event.resource.endswith("/" + MEMORY_REF)
+    assert MEMORY_VAT not in event.resource
+
+
+@then("aucun exemple de mémoire n'accompagne l'extraction")
+def sans_exemple(monde: Monde, rejeu: Rejeu) -> None:
+    [(_, prompt)] = rejeu.appels
+    assert "reperes_fournisseur" not in json.loads(prompt.data)
+    memoire_non_utilisee(monde)
+
+
+@then("aucune utilisation de la mémoire n'est enregistrée")
+def memoire_non_utilisee(monde: Monde) -> None:
+    assert "references_memoire_fournisseur" not in _resultat(monde)
+    assert not any(
+        event.action == "documents.extraction.memoire_fournisseur" for event in _events(monde)
+    )

@@ -1,0 +1,41 @@
+{
+  "uo": "exemple-france/bu-services",
+  "exemples": [
+    {
+      "reference": "correction-1a17f0e2c119de01",
+      "uo": "exemple-france/bu-services",
+      "fournisseur_tva": "FR15000000001",
+      "type": "facture",
+      "statut": "approuve",
+      "champ": "total_tva",
+      "zone": "totaux"
+    },
+    {
+      "reference": "correction-1a17f0e2c119de02",
+      "uo": "exemple-france/bu-services",
+      "fournisseur_tva": "FR15000000001",
+      "type": "facture",
+      "statut": "retire",
+      "champ": "echeance",
+      "zone": "entete"
+    },
+    {
+      "reference": "correction-1a17f0e2c119de03",
+      "uo": "exemple-france/bu-services",
+      "fournisseur_tva": "FR15000000001",
+      "type": "avoir",
+      "statut": "approuve",
+      "champ": "total_tva",
+      "zone": "entete"
+    },
+    {
+      "reference": "correction-1a17f0e2c119de04",
+      "uo": "exemple-france/bu-services",
+      "fournisseur_tva": "FR18000000002",
+      "type": "facture",
+      "statut": "approuve",
+      "champ": "total_tva",
+      "zone": "lignes"
+    }
+  ]
+}

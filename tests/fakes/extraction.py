@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from intendant.documents.application.errors import ExtractionUnavailableError
 from intendant.documents.application.extraction import ExtractionReply
+from intendant.documents.application.ports import DEFAULT_EXTRACTION_CONTEXT, ExtractionContext
 from intendant.documents.domain.document_type import DocumentType
 from intendant.documents.domain.extraction import Box
 
@@ -71,13 +72,12 @@ class ReplayedExtractionModel:
         pages: tuple[str, ...],
         document_type: DocumentType,
         *,
-        known_fields: tuple[str, ...] | None = None,
-        first_page: int | None = None,
+        context: ExtractionContext = DEFAULT_EXTRACTION_CONTEXT,
     ) -> ExtractionReply:
         assert pages
         assert document_type.fields
-        assert known_fields is None or all(known_fields)
-        assert first_page is None or first_page >= 1
+        assert context.known_fields is None or all(context.known_fields)
+        assert context.first_page is None or context.first_page >= 1
         self.calls.append((org_unit, "extraction"))
         if self.failure:
             raise ExtractionUnavailableError(self.failure)

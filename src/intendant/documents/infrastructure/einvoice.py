@@ -132,15 +132,21 @@ class XmlElectronicInvoiceReader:
 
     def _embedded(self, pdf: bytes) -> ElectronicInvoice | None:
         try:
-            attachments = PdfReader(io.BytesIO(pdf)).attachment_list
-            for attachment in attachments:
-                if attachment.name.lower() not in EMBEDDED_NAMES:
-                    continue
+            attachments = (
+                attachment
+                for attachment in PdfReader(io.BytesIO(pdf)).attachment_list
+                if attachment.name.lower() in EMBEDDED_NAMES
+            )
+            for index, attachment in enumerate(attachments):
                 root = _parse(attachment.content)
                 invoice = None if root is None else _invoice(root)
                 if invoice is not None and invoice.format is not EInvoiceFormat.UBL:
+                    unique = index == 0 and next(attachments, None) is None
                     return ElectronicInvoice(
-                        EInvoiceFormat.FACTUR_X, invoice.canonical, invoice.fields
+                        EInvoiceFormat.FACTUR_X,
+                        invoice.canonical,
+                        invoice.fields,
+                        invoice.supplier_vat if unique else None,
                     )
         except (PyPdfError, ValueError, KeyError, TypeError) as error:
             if isinstance(error, UnsafeXmlError):
@@ -191,8 +197,18 @@ def _cii(root: etree._Element) -> ElectronicInvoice:
     )
     kind = EInvoiceFormat.XRECHNUNG if "xrechnung" in guideline else EInvoiceFormat.CII
     return ElectronicInvoice(
-        kind, canonical_type(find("rsm:ExchangedDocument/ram:TypeCode") or ""), _present(fields)
+        kind,
+        canonical_type(find("rsm:ExchangedDocument/ram:TypeCode") or ""),
+        _present(fields),
+        _seller_vat(root),
     )
+
+
+def _seller_vat(root: etree._Element) -> str | None:
+    sellers = root.xpath(_SELLER, namespaces=CII)
+    if isinstance(sellers, list) and len(sellers) == 1 and isinstance(sellers[0], etree._Element):
+        return _single(sellers[0], _VAT_ID, CII)
+    return None
 
 
 def _ubl(root: etree._Element, name: str) -> ElectronicInvoice:
