@@ -35,10 +35,11 @@ class DocumentTypeCatalog:
     source: DocumentTypeSource
     fields: FieldsChecker
 
-    def check(self, declared: Mapping[str, Any]) -> tuple[TypeProblem, ...]:
-        """Problèmes de tous les types déclarés : règles du produit et JSON Schema des champs.
-        Complexité : O(T x S) pour T types de schémas de taille S."""
-        _, problems = read_document_types(declared)
+    def check(self, declared_types: DeclaredTypes) -> tuple[TypeProblem, ...]:
+        """Problèmes de tous les types déclarés : règles du produit, limites de l'UO et
+        JSON Schema des champs. Complexité : O(T x S) pour T types de schémas de taille S."""
+        declared = declared_types.types
+        _, problems = read_document_types(declared, declared_types.limits)
         schema_problems = [
             TypeProblem(name, "fields", reason)
             for name in sorted(declared)
@@ -51,7 +52,7 @@ class DocumentTypeCatalog:
         """Lève `InvalidDocumentTypesError` si un type de l'UO est invalide : aucun document
         n'est traité avec un catalogue partiellement faux."""
         declared = self._declared(org_unit)
-        types, _ = read_document_types(declared.types)
+        types, _ = read_document_types(declared.types, declared.limits)
         return CatalogView(types, declared)
 
     def check_document(
@@ -65,7 +66,7 @@ class DocumentTypeCatalog:
 
     def _declared(self, org_unit: str) -> DeclaredTypes:
         declared = self.source.declared(org_unit)
-        problems = self.check(declared.types)
+        problems = self.check(declared)
         if problems:
             raise InvalidDocumentTypesError(org_unit, problems)
         return declared

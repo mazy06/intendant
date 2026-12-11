@@ -42,6 +42,13 @@ def test_a_valid_schema_has_no_problem() -> None:
             {"properties": {"a": {"$ref": "file:///etc/passwd"}}},
             "référence externe interdite",
         ),
+        (
+            {"properties": {"a": {"$dynamicRef": "https://exemple.test/s.json"}}},
+            "référence externe interdite",
+        ),
+        ({"$id": "https://exemple.test/", "properties": {}}, "mot-clé interdit : $id"),
+        ({"$defs": {"m": {"$anchor": "m"}}}, "mot-clé interdit : $anchor"),
+        ({"$defs": {"m": {"$dynamicAnchor": "m"}}}, "mot-clé interdit : $dynamicAnchor"),
     ],
 )
 def test_schema_problems(schema: dict[str, Any], problem: str) -> None:
@@ -80,3 +87,23 @@ def test_a_problem_never_repeats_the_value() -> None:
     )
 
     assert "FR76" not in " ".join(problems)
+
+
+def test_no_reference_is_ever_retrieved(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(*_: object, **__: object) -> None:
+        raise AssertionError("tentative d'accès réseau ou fichier")
+
+    monkeypatch.setattr("urllib.request.urlopen", refuse)
+    schema = {"properties": {"a": {"$dynamicRef": "https://exemple.test/s.json"}}}
+
+    assert checker.document_problems(schema, {"a": 1}) == (
+        "schéma du type : référence introuvable",
+    )
+
+
+def test_a_broken_local_reference_does_not_crash() -> None:
+    schema = {"properties": {"a": {"$ref": "#/$defs/absent"}}}
+
+    assert checker.document_problems(schema, {"a": 1}) == (
+        "schéma du type : référence introuvable",
+    )

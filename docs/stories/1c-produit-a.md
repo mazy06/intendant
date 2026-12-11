@@ -42,6 +42,9 @@ Stories du bloc 1c de la [roadmap](../../cadrage/10-roadmap.md). Spécification 
 | Revue humaine obligatoire retirée | BU retire `fournisseur_inconnu` | pack invalide |
 | Règle fixe IBAN | le groupe déclare `human_review_always: {$replace: [fournisseur_inconnu]}` | pack invalide, même au niveau du groupe |
 | Contrôle inconnu | `controls: [verifier_tout]` | pack invalide : valeurs permises listées |
+| Champ obligatoire retiré | BU retire `montant_ttc` de `fields.required` | pack invalide |
+| Type au-delà du plafond de l'UO | BU déclare un type avec `max_auto_amount: 100000`, UO à 5000 | pack invalide |
+| Référence externe | `$ref`, `$dynamicRef` vers une URL, `$id` | pack invalide ; jamais récupérée |
 | Schéma de champs invalide | `fields: {type: objet}` | pack invalide : JSON Schema incorrect |
 | Paliers | `[{up_to: 1000, roles: [comptable]}, {up_to: 500, …}]` | pack invalide : paliers croissants attendus |
 | Dernier palier | aucun palier sans `up_to` | pack invalide : un palier final sans limite est requis |
@@ -56,7 +59,7 @@ Sous `products.documents.types.<nom>` :
 |---|---|---|
 | `label` | « Facture fournisseur » | `plus_bas_l_emporte` |
 | `canonical` | `facture` | `plus_bas_l_emporte` |
-| `fields` (JSON Schema) | schéma de la facture canonique | `plus_bas_l_emporte`, feuille par feuille |
+| `fields` (JSON Schema) | schéma de la facture canonique | `plus_bas_l_emporte`, feuille par feuille ; `fields.required` en `ensemble_croissant` |
 | `controls` | `[totaux_coherents, date_valide, doublon]` | `ensemble_croissant` |
 | `human_review_always` | `[changement_iban, fournisseur_inconnu]` | `ensemble_croissant` + règle fixe `changement_iban` |
 | `auto_validate_threshold` | 1.0 | `plancher` |

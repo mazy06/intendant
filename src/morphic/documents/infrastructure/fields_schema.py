@@ -13,8 +13,16 @@ from typing import Any
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from jsonschema.exceptions import SchemaError
+from referencing import Registry
+from referencing.exceptions import Unresolvable
 
 FIELD_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
+REFERENCES = ("$ref", "$dynamicRef", "$recursiveRef")
+# Mots-clés qui changent l'adresse de base ou nomment une cible : ils ouvriraient la voie à
+# des références qui ne commencent pas par « # » tout en restant non locales.
+FORBIDDEN = ("$id", "$anchor", "$dynamicAnchor", "$recursiveAnchor")
+# Registre vide : aucune référence n'est jamais récupérée sur le réseau ou le disque.
+_NO_RETRIEVAL: Registry[Any] = Registry()
 _TYPES = {
     "string": "texte",
     "number": "nombre",
@@ -52,16 +60,23 @@ class JsonSchemaFieldsChecker:
     def document_problems(
         self, schema: Mapping[str, Any], document: Mapping[str, Any]
     ) -> tuple[str, ...]:
-        validator = Draft202012Validator(schema, format_checker=FormatChecker())
-        errors = sorted(validator.iter_errors(document), key=lambda e: list(map(str, e.path)))
+        validator = Draft202012Validator(
+            schema, registry=_NO_RETRIEVAL, format_checker=FormatChecker()
+        )
+        try:
+            errors = sorted(validator.iter_errors(document), key=lambda e: list(map(str, e.path)))
+        except Unresolvable:
+            return ("schéma du type : référence introuvable",)
         return tuple(_message(error) for error in errors)
 
 
 def _walk_problems(node: Any) -> Iterator[str]:
     if isinstance(node, Mapping):
-        ref = node.get("$ref")
-        if isinstance(ref, str) and not ref.startswith("#"):
-            yield "référence externe interdite"
+        for keyword in REFERENCES:
+            ref = node.get(keyword)
+            if isinstance(ref, str) and not ref.startswith("#"):
+                yield "référence externe interdite"
+        yield from (f"mot-clé interdit : {keyword}" for keyword in FORBIDDEN if keyword in node)
         properties = node.get("properties")
         if isinstance(properties, Mapping):
             yield from (

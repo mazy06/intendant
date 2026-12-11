@@ -124,3 +124,17 @@ def test_validate_reports_a_missing_parameter_of_a_new_type() -> None:
 
 def test_a_valid_pack_passes_the_rule() -> None:
     assert _validate(_pack(_types(facture=FACTURE))) == []
+
+
+def test_a_type_declared_below_the_group_is_bounded_by_its_org_unit() -> None:
+    group = {"products": {"documents": {"max_auto_amount": 1000, "auto_validate_threshold": 0.95}}}
+    generous = FACTURE | {"max_auto_amount": 1_000_000, "auto_validate_threshold": 0.95}
+    pack = _pack(group, **{"exemple-france": _types(note_de_frais=generous)})
+
+    assert _validate(pack) == [
+        (
+            ENTITE_FR,
+            "products.documents.types.note_de_frais.max_auto_amount",
+            "1000000 dépasse le plafond de l'UO (products.documents.max_auto_amount : 1000)",
+        )
+    ]
