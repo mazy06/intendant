@@ -4,3 +4,8 @@ budgets:
 products:
   documents:
     approval_chain: [manager_bu, daf_france]
+    types:
+      note_de_frais:
+        approval:                      # circuit propre à la BU (décision de la BU)
+          - { up_to: 300, roles: [manager_bu] }
+          - { roles: [manager_bu, daf_france] }

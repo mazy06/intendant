@@ -12,5 +12,82 @@ products:
   documents:
     auto_validate_threshold: 1.0
     max_auto_amount: 0
+    # Types livrés avec le produit (S13). Champs : modèle canonique du noyau partagé
+    # (morphic.shared_kernel.documents). Prudents : rien ne se valide sans humain.
+    types:
+      facture:
+        label: Facture fournisseur
+        canonical: facture
+        fields:
+          type: object
+          required: [numero, date, fournisseur_nom, total_ht, total_tva, total_ttc, devise]
+          properties: &champs_facture
+            numero: { type: string, minLength: 1 }
+            date: { type: string, format: date }
+            echeance: { type: string, format: date }
+            commande: { type: string }
+            fournisseur_nom: { type: string, minLength: 1 }
+            fournisseur_tva: { type: string }
+            fournisseur_siren: { type: string }
+            fournisseur_iban: { type: string }
+            client_nom: { type: string }
+            client_tva: { type: string }
+            total_ht: &montant { type: string, pattern: '^-?[0-9]+([.][0-9]{1,2})?$' }
+            taux_tva: { type: string, pattern: '^[0-9]+([.][0-9]{1,2})?$' }
+            total_tva: *montant
+            total_ttc: *montant
+            devise: { type: string, pattern: '^[A-Z]{3}$' }
+            lignes: &lignes
+              type: array
+              items:
+                type: object
+                properties:
+                  reference: { type: string }
+                  designation: { type: string }
+                  quantite: { type: string }
+                  prix_unitaire: *montant
+                  montant_ht: *montant
+        controls: [totaux_coherents, format_siren, format_tva_intracom, format_iban, date_valide, doublon]
+        human_review_always: [changement_iban, fournisseur_inconnu, doublon_probable]
+        auto_validate_threshold: 1.0
+        max_auto_amount: 0
+        action: brouillon_erp
+        approval: [{ roles: [comptable] }]
+      avoir:
+        label: Avoir fournisseur
+        canonical: avoir
+        fields:
+          type: object
+          required: [numero, date, facture_origine, fournisseur_nom, total_ht, total_tva, total_ttc, devise]
+          properties:
+            <<: *champs_facture
+            facture_origine: { type: string, minLength: 1 }
+        controls: [totaux_coherents, format_siren, format_tva_intracom, format_iban, date_valide, doublon]
+        human_review_always: [changement_iban, fournisseur_inconnu, doublon_probable]
+        auto_validate_threshold: 1.0
+        max_auto_amount: 0
+        action: brouillon_erp
+        approval: [{ roles: [comptable] }]
+      bon_de_commande:
+        label: Bon de commande
+        canonical: bon_de_commande
+        fields:
+          type: object
+          required: [numero, date, fournisseur_nom, total_ht, devise]
+          properties:
+            numero: { type: string, minLength: 1 }
+            date: { type: string, format: date }
+            fournisseur_nom: { type: string, minLength: 1 }
+            fournisseur_tva: { type: string }
+            client_nom: { type: string }
+            total_ht: *montant
+            devise: { type: string, pattern: '^[A-Z]{3}$' }
+            lignes: *lignes
+        controls: [totaux_coherents, format_tva_intracom, date_valide, doublon]
+        human_review_always: [changement_iban, fournisseur_inconnu]
+        auto_validate_threshold: 1.0
+        max_auto_amount: 0
+        action: aucune
+        approval: [{ roles: [acheteur] }]
 locked:
   - security.audit   # l'audit ne se désactive pas (cadrage 02, objectif O4)

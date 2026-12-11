@@ -25,3 +25,12 @@ L'instantané est écrit dans `.morphic/annuaire.json` (droits 0600, jamais vers
 `pack.yaml` déclare `schema_version: 1` : chaque fichier est validé contre `src/morphic/organisation/infrastructure/data/schemas/pack-v1.schema.json`, qui documente chaque paramètre. Les adresses d'ERP sont des références de secrets (`env://ODOO_FR_URL`, `env://ERPNEXT_DE_URL`) : le pack ne contient aucun secret ([ADR-0004](../../docs/adr/0004-secrets-par-reference.md)). Pour Vault : `vault://<montage>/<chemin>#<clé>`, avec `VAULT_ADDR` et `VAULT_TOKEN` dans l'environnement.
 
 Écart volontaire avec l'exemple du cadrage : `security.pii_masking` n'est pas verrouillé mais protégé par la stratégie `ensemble_croissant`, pour qu'une BU puisse ajouter un masquage sans jamais en retirer. Seul `security.audit` est verrouillé, par les valeurs par défaut du produit.
+
+## Types de document (produit A)
+
+Le groupe ajuste les types du produit (seuil de confiance et plafond de la facture et de l'avoir, circuit de la facture par paliers) et ajoute un type sans code, `note_de_frais`. L'entité allemande durcit le plafond de la facture (2 000 €) ; la BU Services France a son propre circuit pour les notes de frais.
+
+```bash
+uv run morphic documents types packs/exemple-groupe --ou exemple-deutschland/bu-equipements
+```
+

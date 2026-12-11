@@ -19,6 +19,9 @@ from morphic.demo.infrastructure.files import JsonFilesDatasetWriter
 from morphic.demo.infrastructure.odoo import OdooClient, OdooInjector
 from morphic.demo.infrastructure.rendering import PdfDocumentRenderer
 from morphic.demo.public import ErpInjector, GenerateDemoGroup, InjectDemoGroup
+from morphic.documents.infrastructure.fields_schema import JsonSchemaFieldsChecker
+from morphic.documents.infrastructure.pack import DocumentTypesPackRule, PackDocumentTypes
+from morphic.documents.public import DocumentTypeCatalog
 from morphic.organisation.infrastructure.approval_policy import PackApprovalPolicy
 from morphic.organisation.infrastructure.audit import SocleAuditTrail
 from morphic.organisation.infrastructure.directory import JsonDirectoryRepository, ScimExportReader
@@ -99,14 +102,26 @@ def build_pack_services(
     directory = JsonDirectoryRepository(pack_dir / DIRECTORY_SNAPSHOT)
     resolve = ResolveEffectiveConfiguration(pack, policies, directory, tracer)
     schema = JsonSchemaPackChecker(_PRODUCT_DATA / "schemas")
+    document_types = DocumentTypesPackRule(_document_catalog(resolve))
     return PackServices(
         resolve=resolve,
-        validate=ValidatePack(pack, policies, schema, directory, tracer),
+        validate=ValidatePack(pack, policies, schema, directory, tracer, rules=(document_types,)),
         runtime=ResolveRuntimeConfiguration(resolve, _secret_resolver(env), audit, tracer),
         import_directory=ImportDirectory(pack, directory, audit, tracer),
         directory=DirectoryQueries(directory, audit, tracer),
         read=ReadEffectiveConfiguration(resolve, directory, audit),
     )
+
+
+def _document_catalog(resolve: ResolveEffectiveConfiguration) -> DocumentTypeCatalog:
+    return DocumentTypeCatalog(PackDocumentTypes(resolve), JsonSchemaFieldsChecker())
+
+
+def build_document_catalog(
+    pack_dir: Path, environ: Mapping[str, str] | None = None
+) -> DocumentTypeCatalog:
+    """Catalogue des types de document du pack (produit A), sur sa configuration effective."""
+    return _document_catalog(build_pack_services(pack_dir, environ).resolve)
 
 
 def build_llm_gateway(

@@ -7,6 +7,7 @@ from morphic.organisation.application.configuration import (
     ValidatePack,
 )
 from morphic.organisation.application.errors import UnknownOrgUnitError
+from morphic.organisation.domain.configuration import ConfigViolation, EffectiveConfiguration
 from morphic.organisation.domain.org_unit import OrgUnitPath
 from tests.builders.configuration import policy
 from tests.fakes.pack import FixedMergePolicyProvider, FixedPackSchema, InMemoryPackSource
@@ -71,3 +72,41 @@ def test_validate_checks_the_group_itself() -> None:
     assert [
         (v.source, v.path) for v in ValidatePack(pack, POLICY, FixedPackSchema()).execute()
     ] == [("pack.yaml", "security.audit")]
+
+
+class _NoSpanishRule:
+    """Règle d'un produit : refuse la langue espagnole, depuis le fichier qui la fixe."""
+
+    def check(self, configuration: EffectiveConfiguration) -> tuple[ConfigViolation, ...]:
+        if configuration.values.get("locale.language") != "es":
+            return ()
+        source = configuration.origin("locale.language")
+        return (ConfigViolation(source, "locale.language", "langue non prise en charge"),)
+
+
+def test_validate_applies_product_rules_to_each_org_unit_once() -> None:
+    pack = InMemoryPackSource(
+        {},
+        {},
+        {
+            "exemple-espana": {"locale": {"language": "es"}},
+            "exemple-espana/bu-services": {},
+        },
+    )
+
+    violations = ValidatePack(pack, POLICY, FixedPackSchema(), rules=(_NoSpanishRule(),)).execute()
+
+    assert [(v.source, v.path, v.reason) for v in violations] == [
+        ("overlays/exemple-espana/_entite.yaml", "locale.language", "langue non prise en charge")
+    ]
+
+
+def test_product_rules_run_only_on_a_well_typed_pack() -> None:
+    schema_error = ConfigViolation("pack.yaml", "locale", "section attendue")
+    pack = InMemoryPackSource({}, {"locale": {"language": "es"}}, {})
+
+    violations = ValidatePack(
+        pack, POLICY, FixedPackSchema(schema_error), rules=(_NoSpanishRule(),)
+    ).execute()
+
+    assert violations == (schema_error,)

@@ -25,6 +25,7 @@ Socle commun et 4 produits métier (Documents, Données, Connaissances et demand
 | 1b Données de démo | S10 Factures, avoirs et commandes FR / DE, PDF et formats électroniques, vérité terrain | ✅ |
 | 1b Données de démo | S11 Catalogue de défauts volontaires paramétrable | ✅ |
 | 1b Données de démo | S12 Odoo et ERPNext en conteneurs, transactions injectées | ✅ |
+| 1c Produit A — factures | S13 Type de document déclaré dans le pack : champs, contrôles, seuils, action, circuit | ✅ |
 
 ## Démarrer
 
@@ -76,6 +77,8 @@ Sans Docker, avec la CLI :
 uv sync
 uv run morphic pack validate packs/exemple-groupe
 uv run morphic pack resolve packs/exemple-groupe --ou exemple-deutschland/bu-equipements
+uv run morphic documents types packs/exemple-groupe --ou exemple-france/bu-services
+uv run morphic documents check packs/exemple-groupe note.json --type note_de_frais --ou exemple-france/bu-services
 uv run morphic directory import packs/exemple-groupe --scim packs/exemple-groupe/annuaire-demo
 uv run morphic audit verify packs/exemple-groupe
 echo "Facture 118" | MORPHIC_LLM_SIMULATION=1 uv run morphic llm complete packs/exemple-groupe \
@@ -89,6 +92,8 @@ uv run morphic serve   # API sur http://127.0.0.1:8000
 ```
 
 `resolve` affiche chaque paramètre effectif et le fichier qui l'a fixé ; avec `--secrets`, il résout les références de secrets (`env://`, `vault://`) et les affiche masquées. `validate` refuse (code de sortie 1) un pack qui ne respecte pas son JSON Schema, contient une référence de secret mal formée, ou dont une BU assouplit une règle de sécurité du groupe ou modifie une valeur verrouillée. `directory import` lit un export d'annuaire SCIM 2.0 : les UO et les utilisateurs suivent alors la structure réelle du client, et une surcharge qui vise une UO absente de l'annuaire rend le pack invalide.
+
+Les types de document du produit A (facture, avoir, bon de commande, et ceux qu'ajoute le client) se déclarent dans le pack, sous `products.documents.types` : champs en JSON Schema, contrôles du catalogue, seuil de confiance, plafond, action et circuit de validation par paliers de montant ([ADR-0015](docs/adr/0015-types-de-document-declares-dans-le-pack.md), [modèles canoniques](docs/modeles-canoniques.md)). `documents types` affiche les types effectifs d'une UO et l'origine de chaque valeur ; `documents check` vérifie un document JSON contre son type. `pack validate` refuse une UO qui abaisse un seuil, relève un plafond, retire un contrôle ou une revue humaine obligatoire, et tout type, groupe compris, qui laisserait passer un changement d'IBAN sans humain.
 
 Les actions sensibles (import de l'annuaire, consultation d'un membre, résolution des secrets) sont inscrites dans un journal d'audit chaîné par hash, `<pack>/.morphic/audit.jsonl`, hors Git. `audit verify` détecte toute modification, suppression ou insertion ; notez la tête qu'il affiche hors du journal et repassez-la avec `--ancre` pour détecter aussi une troncature ([ADR-0006](docs/adr/0006-journal-d-audit-chaine.md)). L'acteur vient de `MORPHIC_ACTOR` (par exemple `oidc:<sujet>`), sinon du compte système (`local:<compte>`). Les traitements sont tracés en OpenTelemetry avec `morphic.uo` et `morphic.product` : définissez `OTEL_EXPORTER_OTLP_ENDPOINT` (par exemple `http://localhost:4318`) pour les exporter en OTLP.
 
@@ -106,13 +111,14 @@ Les règles de développement (DoR, BDD, TDD, architecture hexagonale, contrôle
 
 ## Architecture
 
-Monolithe modulaire, hexagonal par contexte métier ([ADR-0001](docs/adr/0001-monolithe-modulaire-hexagonal.md)) ; orchestration LangGraph cantonnée à l'infrastructure ([ADR-0002](docs/adr/0002-langgraph-pour-l-orchestration.md)) ; règles de fusion de la configuration déclarées ([ADR-0003](docs/adr/0003-politique-de-fusion-declarative.md)) ; secrets passés par référence ([ADR-0004](docs/adr/0004-secrets-par-reference.md)) ; annuaire importé en instantané local ([ADR-0005](docs/adr/0005-annuaire-importe-en-instantane.md)) ; journal d'audit chaîné et traces OpenTelemetry derrière des ports ([ADR-0006](docs/adr/0006-journal-d-audit-chaine.md)) ; passerelle LLM avec réservation du coût ([ADR-0007](docs/adr/0007-passerelle-llm.md)) ; traitements en étapes avec pause humaine ([ADR-0008](docs/adr/0008-orchestration-workflowrunner.md)) ; API FastAPI et démonstration `docker compose` ([ADR-0009](docs/adr/0009-api-et-demonstration-compose.md)) ; authentification OIDC, périmètre de lecture et interface Angular ([ADR-0010](docs/adr/0010-oidc-keycloak-et-interface-angular.md)) ; générateur de données de démonstration déterministe ([ADR-0011](docs/adr/0011-generateur-de-donnees-de-demonstration.md)) ; documents d'achat positionnés et factures électroniques validées par KoSIT ([ADR-0012](docs/adr/0012-documents-d-achat-et-factures-electroniques.md)).
+Monolithe modulaire, hexagonal par contexte métier ([ADR-0001](docs/adr/0001-monolithe-modulaire-hexagonal.md)) ; orchestration LangGraph cantonnée à l'infrastructure ([ADR-0002](docs/adr/0002-langgraph-pour-l-orchestration.md)) ; règles de fusion de la configuration déclarées ([ADR-0003](docs/adr/0003-politique-de-fusion-declarative.md)) ; secrets passés par référence ([ADR-0004](docs/adr/0004-secrets-par-reference.md)) ; annuaire importé en instantané local ([ADR-0005](docs/adr/0005-annuaire-importe-en-instantane.md)) ; journal d'audit chaîné et traces OpenTelemetry derrière des ports ([ADR-0006](docs/adr/0006-journal-d-audit-chaine.md)) ; passerelle LLM avec réservation du coût ([ADR-0007](docs/adr/0007-passerelle-llm.md)) ; traitements en étapes avec pause humaine ([ADR-0008](docs/adr/0008-orchestration-workflowrunner.md)) ; API FastAPI et démonstration `docker compose` ([ADR-0009](docs/adr/0009-api-et-demonstration-compose.md)) ; authentification OIDC, périmètre de lecture et interface Angular ([ADR-0010](docs/adr/0010-oidc-keycloak-et-interface-angular.md)) ; générateur de données de démonstration déterministe ([ADR-0011](docs/adr/0011-generateur-de-donnees-de-demonstration.md)) ; documents d'achat positionnés et factures électroniques validées par KoSIT ([ADR-0012](docs/adr/0012-documents-d-achat-et-factures-electroniques.md)) ; types de document déclarés dans le pack ([ADR-0015](docs/adr/0015-types-de-document-declares-dans-le-pack.md)).
 
 ```
 src/morphic/
 ├── shared_kernel/   bootstrap/
 ├── socle/           # audit, llm (passerelle), orchestration (LangGraph), sante, observabilite
-└── organisation/    # UO, configuration hiérarchique (domain, application, infrastructure, entrypoints)
+├── organisation/    # UO, configuration hiérarchique (domain, application, infrastructure, entrypoints)
+└── documents/       # produit A : types de document, contrôles, validation
 packs/exemple-groupe/  # pack de démonstration : 3 BU, 2 pays
 tests/                 # unit, contract, bdd (Gherkin en français), architecture
 ```

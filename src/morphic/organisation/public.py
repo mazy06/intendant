@@ -24,7 +24,7 @@ from morphic.organisation.application.errors import (
     UnknownMemberError,
     UnknownOrgUnitError,
 )
-from morphic.organisation.application.ports import AuditTrail, DirectorySource, Tracer
+from morphic.organisation.application.ports import AuditTrail, DirectorySource, PackRule, Tracer
 from morphic.organisation.domain.configuration import (
     ConfigViolation,
     EffectiveConfiguration,
@@ -52,6 +52,7 @@ __all__ = [
     "MissingSecretsError",
     "OrgUnitPath",
     "OrganisationError",
+    "PackRule",
     "PackServices",
     "PackUnreadableError",
     "ReadEffectiveConfiguration",

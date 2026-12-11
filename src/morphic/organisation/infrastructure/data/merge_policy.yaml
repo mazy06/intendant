@@ -7,3 +7,8 @@ strategies:
   products.documents.max_auto_amount: plafond
   products.documents.auto_validate_threshold: plancher
   budgets.llm_monthly_eur: budget
+  # Types de document (S13) : `*` = un type, quel que soit son nom.
+  products.documents.types.*.controls: ensemble_croissant
+  products.documents.types.*.human_review_always: ensemble_croissant
+  products.documents.types.*.auto_validate_threshold: plancher
+  products.documents.types.*.max_auto_amount: plafond

@@ -14,3 +14,35 @@ defaults:
     documents:
       auto_validate_threshold: 0.95
       max_auto_amount: 5000
+      # Types de document (S13) : ceux du produit, ajustés par le groupe, et un type propre
+      # au groupe, ajouté sans code.
+      types:
+        facture:
+          auto_validate_threshold: 0.95
+          max_auto_amount: 5000
+          approval:
+            - { up_to: 10000, roles: [comptable] }
+            - { roles: [comptable, daf] }
+        avoir:
+          auto_validate_threshold: 0.95
+          max_auto_amount: 1000
+        note_de_frais:
+          label: Note de frais
+          fields:
+            type: object
+            required: [salarie, date, montant_ttc, devise, motif]
+            properties:
+              salarie: { type: string, minLength: 1 }
+              date: { type: string, format: date }
+              montant_ttc: { type: string, pattern: '^[0-9]+([.][0-9]{1,2})?$' }
+              devise: { type: string, pattern: '^[A-Z]{3}$' }
+              motif: { enum: [deplacement, repas, hebergement, autre] }
+              justificatif: { type: boolean }
+          controls: [date_valide]
+          human_review_always: [changement_iban]
+          auto_validate_threshold: 0.98
+          max_auto_amount: 150
+          action: export_csv
+          approval:
+            - { up_to: 500, roles: [manager] }
+            - { roles: [manager, daf] }
