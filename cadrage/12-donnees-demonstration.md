@@ -29,6 +29,8 @@
 | Base analytique | Entrepôt de 30+ tables aux noms peu explicites (ventes, achats, RH agrégée, budget) | Questions de référence et résultats attendus |
 | Connaissances | Politiques internes, procédures, FAQ IT / RH, par pays | Questions et passages sources attendus |
 | Demandes | Tickets, emails de boîtes partagées | Catégorie, UO, urgence attendues |
+| Commercial (E) | Comptes, contacts, opportunités injectés dans Odoo CRM et un second CRM ; emails de prospects et transcriptions de réunions FR / DE ; défauts : contacts en double, email piégé, opportunité qui stagne | Prochaine étape, montant, date de décision, décideurs, risque attendus |
+| Travail d'équipe (F) | Projets, tâches, réunions (transcriptions), routines par UO | Points d'action et décisions attendus |
 
 Comme les données sont générées, **la vérité terrain est connue** : les jeux d'évaluation sont produits en même temps que les données.
 

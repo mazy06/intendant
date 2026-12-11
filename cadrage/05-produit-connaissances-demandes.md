@@ -75,5 +75,5 @@ Sources par UO et priorités ; outils de ticketing et boîtes par UO ; catégori
 ## 9. Compétences FDE développées
 RAG en production (droits, fraîcheur, multilingue), intégration d'outils hétérogènes, routage dans une organisation complexe, conduite du changement auprès d'équipes support.
 
-## Annexe — Option E. Appels d'offres
+## Annexe — Option G. Appels d'offres
 Combinaison des produits A (lecture de documents longs) et C (recherche dans une bibliothèque de réponses), avec export dans les gabarits du client. Fiche d'origine conservée dans [archive/06-module-appels-offres.md](archive/06-module-appels-offres.md). Non planifié.

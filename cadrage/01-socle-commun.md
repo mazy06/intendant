@@ -64,6 +64,8 @@ Le socle fournit tout ce dont un produit a besoin **sans connaître le client** 
 - Un format déclaratif ou un moteur dédié (Temporal) ne sera envisagé que si des non-développeurs doivent modifier les enchaînements ou si des traitements de très longue durée l'exigent. Le choix de LangGraph est justifié par un ADR à l'étape 1a.
 
 ### 3.5 Connecteurs
+> Le moteur de contexte, la mémoire de l'organisation, les agents déclarés, les canaux, les routines, le catalogue d'intégrations et le serveur MCP unifié sont décrits dans [15-socle-contexte-agents-integrations.md](15-socle-contexte-agents-integrations.md) (ajouté le 2026-12-11).
+
 - **Interfaces Python internes** par catégorie ; les produits appellent ces interfaces directement (décision D12).
 - **MCP en façade** : les connecteurs et les produits peuvent être exposés comme serveurs MCP pour des agents externes (Claude, outils du client), avec les mêmes contrôles de droits. **Noyau** pour le produit A (consultation des factures, création de brouillons), **extension** pour les autres produits.
 - Chaque adaptateur **déclare ses capacités** (`read`, `write`, et capacités métier) ; l'écriture doit être autorisée explicitement par la configuration ; les produits se dégradent proprement si une capacité manque.
@@ -77,6 +79,11 @@ Le socle fournit tout ce dont un produit a besoin **sans connaître le client** 
 | `KnowledgeBase` | lister, lire, détecter les changements | — | Markdown, Confluence ou Notion, SharePoint | — |
 | `TicketSystem` | événements, lire, commenter, statut, assigner (selon capacités) | — | Zammad (natif) + mode assistant | Autres natifs, adaptateurs déclaratifs, agent relais |
 | `Messaging` | envoyer, recevoir | — | Teams ou Slack, Microsoft 365 / Google Workspace | — |
+| `CRM` | comptes, contacts, opportunités : lire, proposer une mise à jour | — | HubSpot, Salesforce, Pipedrive, Odoo CRM (produit E) | Autres CRM |
+| `Calendar` | lire les rendez-vous, créer après approbation | — | Microsoft 365, Google Workspace | — |
+| `MeetingTranscript` | lister, lire une transcription | — | Fireflies, Gong, import générique ; transcription locale | Autres outils de réunion |
+| `Chat` | recevoir, répondre, demander une approbation | — | Teams, Slack (produit F) | Telegram, WhatsApp Business |
+| `ProjectTool` / `Finance` | lire, créer selon capacités | — | — | Jira, Linear, Notion ; Stripe, Pennylane, Xero |
 
 - Modes d'intégration multiples (webhook, polling, proxy, agent relais, email, fichiers, mode assistant) : cadre détaillé pour le ticketing dans [07-integration-ticketing.md](07-integration-ticketing.md), réutilisable pour les autres catégories.
 
