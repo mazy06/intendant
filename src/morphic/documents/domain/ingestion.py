@@ -15,7 +15,7 @@ from enum import StrEnum
 from pathlib import PurePosixPath
 from typing import Any, Literal
 
-MIN_USEFUL_BYTES = 10_000  # en dessous : logo, signature d'email, pas un document
+MIN_USEFUL_BYTES = 10_000  # image plus petite : logo, signature d'email, pas un document
 MEGABYTE = 1024 * 1024
 DEFAULT_SOURCE_QUOTA = 100
 
@@ -29,6 +29,10 @@ class Mime(StrEnum):
     JPEG = "image/jpeg"
     TIFF = "image/tiff"
 
+
+# Seules les images ont une taille minimale : un PDF texte ou un XML de facture
+# électronique pèse souvent 2 à 8 Ko (S15).
+_IMAGES = frozenset({Mime.PNG, Mime.JPEG, Mime.TIFF})
 
 _SIGNATURES = (
     (b"%PDF-", Mime.PDF),
@@ -122,7 +126,7 @@ def screen(file: IncomingFile, limits: IngestionLimits, pages: int | None) -> Sc
         ),
         (mime is None, "refuse", "type non admis", "type_non_admis"),
         (
-            len(file.content) < MIN_USEFUL_BYTES,
+            mime in _IMAGES and len(file.content) < MIN_USEFUL_BYTES,
             "ignore",
             "trop petit pour être un document",
             "trop_petit",
