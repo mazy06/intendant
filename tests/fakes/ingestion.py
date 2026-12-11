@@ -67,6 +67,11 @@ class InMemoryStore:
             raise OSError("stockage indisponible")
         self.objects[key] = content
 
+    def get(self, key: str) -> bytes:
+        if self._broken:
+            raise OSError("stockage indisponible")
+        return self.objects[key]
+
 
 class InMemoryLedger:
     def __init__(self) -> None:

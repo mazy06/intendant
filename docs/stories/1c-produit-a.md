@@ -6,6 +6,7 @@ Stories du bloc 1c de la [roadmap](../../cadrage/10-roadmap.md). Spécification 
 |---|---|---|---|---|---|
 | S13 | Type de document déclaré dans le pack : schéma, contrôles, seuils, action, circuit | `documents` | 2 j | S1, S2 | [#27](https://github.com/mazy06/morphic-ai/issues/27) |
 | S14 | Ingestion depuis un dossier surveillé et une boîte email | `documents` | 3 j | S13, S6 | [#28](https://github.com/mazy06/morphic-ai/issues/28) |
+| S15 | Lecture sans LLM des factures électroniques Factur-X, UBL, CII et XRechnung | `documents` | 3 j | S13, S10, S14 | [#29](https://github.com/mazy06/morphic-ai/issues/29) |
 
 ---
 
@@ -169,7 +170,7 @@ Factures PDF et XML du générateur (S10) ; fichiers piégés construits par les
 
 ### Hypothèses prises (à confirmer)
 1. La relève est déclenchée (CLI, cron) plutôt que continue : plus simple à exploiter et à tester ; une relève en boucle pourra s'ajouter sans changer le domaine.
-2. Les pièces jointes trop petites pour être une facture (moins de 10 Ko, logos et signatures) sont ignorées et auditées, pas refusées.
+2. Les images trop petites pour être une facture (moins de 10 Ko, logos et signatures) sont ignorées et auditées, pas refusées. Corrigé en S15 : la borne ne vise que les images, car un PDF texte ou un XML de facture électronique pèse souvent 2 à 8 Ko.
 3. Un message IMAP est marqué lu quand toutes ses pièces jointes ont été admises, ignorées ou refusées ; il reste non lu si l'une est en attente de quota.
 
 ### Précisions de l'implémentation
@@ -177,4 +178,69 @@ Factures PDF et XML du générateur (S10) ; fichiers piégés construits par les
 - Un dossier relatif au pack ne peut pas en sortir ; un fichier plus gros que la borne est refusé sans être chargé.
 - La boîte de test GreenMail est alimentée par SMTP dans la suite de contrat ; le pack de démonstration ne déclare qu'un dossier surveillé, pour rester utilisable sans serveur de messagerie.
 - Décision d'architecture : [ADR-0016](../adr/0016-ingestion-des-documents.md).
+
+---
+
+## [S15] Lecture sans LLM des factures électroniques Factur-X, UBL, CII et XRechnung
+
+**En tant que** comptable fournisseurs
+**je veux** que les factures électroniques structurées soient lues directement
+**afin d'** obtenir des données exactes sans coût LLM.
+
+**Produit / contexte :** A. Documents / `documents` — **Issue :** [#29](https://github.com/mazy06/morphic-ai/issues/29)
+**UO concernées :** toutes ; Factur-X, UBL et CII surtout en France, XRechnung en Allemagne. Aucun nouveau paramètre de pack : la lecture est un comportement fixe du produit.
+**Indicateur de la fiche produit :** « lecture directe des factures électroniques structurées sans LLM » ; précision 100 % sur les factures électroniques du générateur.
+
+### Décisions de la DoR (2026-12-11)
+1. La lecture se fait **dans le traitement** `document_recu` : une étape `lecture_electronique` lit le document stocké. Une facture électronique reconnue et complète passe « en attente de contrôles » (S17) avec ses données canoniques ; tout autre document reste « en attente d'extraction » (S16).
+2. **Incohérence entre le PDF visible et le XML embarqué** d'une Factur-X : le XML fait foi ; l'incohérence est enregistrée, auditée, et ajoute la revue humaine obligatoire `incoherence_pdf_xml` (nouvelle valeur du catalogue S13, toujours active).
+3. **Profil incomplet** (Factur-X MINIMUM ou BASIC WL, ou tout XML sans un champ obligatoire du modèle canonique) : les champs présents sont lus et conservés ; le document part en extraction (S16) avec ces champs déjà connus.
+
+### Critères d'acceptation (validés à la DoR, 2026-12-11)
+- Le format est reconnu au contenu : PDF avec XML Factur-X/ZUGFeRD embarqué, XML CII, XML UBL (facture et avoir), XRechnung (UBL ou CII avec l'identifiant de spécification XRechnung).
+- Les données sont converties vers le modèle canonique (`facture` ou `avoir`, [modèles canoniques](../modeles-canoniques.md)) ; précision 100 % champ par champ contre la vérité terrain sur les factures électroniques du générateur (S10), sans aucun appel à la passerelle LLM.
+- Le XML est lu sans entité externe ni DTD ni accès réseau (pas de XXE, pas de « billion laughs »), et sa taille est bornée par celle du document admis.
+- Une incohérence entre le PDF visible et le XML embarqué est signalée et impose une revue humaine.
+
+### Règles et exemples
+| Règle | Exemple | Résultat |
+|---|---|---|
+| Factur-X | PDF Factur-X EN 16931 d'un fournisseur français | données canoniques lues dans le XML ; traitement « en attente de contrôles » |
+| XRechnung | XML UBL XRechnung 3.0 d'un fournisseur allemand | lu ; format `xrechnung` enregistré |
+| Avoir UBL | `CreditNote` UBL | type canonique `avoir`, `facture_origine` lue |
+| Incohérence | Factur-X dont le PDF affiche 1 200,00 € et le XML 1 250,00 € TTC | données du XML ; revue humaine `incoherence_pdf_xml` |
+| Profil incomplet | Factur-X MINIMUM (sans lignes ni TVA détaillée) | champs présents conservés ; « en attente d'extraction » |
+| PDF ordinaire | facture PDF sans XML embarqué | « en attente d'extraction », inchangé |
+| XML piégé | XML avec entité externe `SYSTEM "file:///etc/passwd"` | refusé « XML non sûr », audité ; rien n'est lu |
+| XML inconnu | XML d'un autre vocabulaire | « en attente d'extraction » |
+
+### Hors périmètre
+Connexion à une plateforme agréée ou au réseau Peppol (backlog) ; validation Schematron à la réception (le validateur KoSIT reste un outil de CI, S10) ; contrôles métier (S17).
+
+### Sécurité (STRIDE)
+- **Altération :** XML piégé (XXE, expansion d'entités), PDF dont la pièce jointe n'est pas la facture. Contrôle : analyseur sans entités, DTD ni réseau ; seule la pièce jointe déclarée Factur-X/ZUGFeRD est lue ; taille bornée.
+- **Usurpation :** PDF visible différent du XML (fraude par affichage). Contrôle : comparaison du numéro, de la date et du total TTC ; revue humaine obligatoire en cas d'écart.
+- **Divulgation :** aucune donnée de facture dans les journaux ni l'audit (seulement le format, l'empreinte et le résultat).
+- **Répudiation :** la lecture, son format et une éventuelle incohérence sont audités et tracés (étape du traitement).
+
+### Données de test
+Factures électroniques du générateur (S10, profil `petite-pme` pour les tests rapides, `eti-standard` pour la mesure) avec leur vérité terrain ; XML piégés et Factur-X incohérents construits par les tests.
+
+### Mesure
+100 % des champs canoniques exacts sur les factures électroniques du générateur ; 0 appel LLM.
+
+### Estimation
+3 jours.
+
+### Hypothèses prises (à confirmer)
+1. La comparaison PDF / XML porte sur le numéro, la date et le total TTC, cherchés dans le texte du PDF (pdfium, sans rendu) sous leurs formes française et allemande ; les autres champs ne sont pas comparés.
+2. Le type canonique vient du document lui-même (code de type BT-3 : 380 facture, 381 avoir), pas du type déclaré par la source.
+
+### Notes d'implémentation (2026-12-11)
+- Domaine `documents/domain/einvoice.py` (type canonique, champs manquants, comparaison PDF / XML) ; cas d'usage `ReadElectronicInvoice` ; adaptateurs `XmlElectronicInvoiceReader` (lxml, pypdf) et `PdfiumText` ; `DocumentStore.get`.
+- Socle : le graphe générique accepte une étape produit (`ProductStep`) qui choisit l'attente suivante ; `document_recu` lit la facture entre l'enregistrement et l'attente ([ADR-0017](../adr/0017-lecture-des-factures-electroniques.md)).
+- Mesure : 6 581 champs sur 6 581 exacts pour les 181 factures et avoirs électroniques du jeu `eti-standard` (graine 42, sans défaut), les quatre formats reconnus ; test de contrat `test_einvoice_reader_contract.py`.
+- Un XML non sûr est audité `documents.lecture.refuse` / `xml_non_sur` et le traitement se termine sans attente ; le fichier reste classé « traités » par l'ingestion, qui l'avait admis.
+- Correctif S14 trouvé en mesurant : la taille minimale utile (10 Ko) écartait tous les PDF du générateur (≈ 2,5 Ko) et 94 XML électroniques sur 120 ; elle ne vise plus que les images.
+- Hypothèses de la DoR appliquées telles quelles (comparaison sur numéro, date, total TTC ; type par le code BT-3).
 

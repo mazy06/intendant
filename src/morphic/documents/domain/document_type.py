@@ -34,6 +34,8 @@ class HumanReview(StrEnum):
     IBAN_CHANGE = "changement_iban"
     UNKNOWN_SUPPLIER = "fournisseur_inconnu"
     LIKELY_DUPLICATE = "doublon_probable"
+    # Posée par la lecture d'une Factur-X dont le PDF visible diffère du XML (S15).
+    PDF_XML_MISMATCH = "incoherence_pdf_xml"
 
 
 class Action(StrEnum):
