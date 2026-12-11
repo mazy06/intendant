@@ -122,3 +122,16 @@ def test_an_unreachable_odoo_is_reported() -> None:
 def test_an_unreachable_erpnext_is_reported() -> None:
     with pytest.raises(ErpInjectionError, match="ERPNext injoignable"):
         ErpNextClient("http://127.0.0.1:9", "cle", "secret", timeout=2).get("Company", "X")
+
+
+def test_erpnext_updates_a_document_with_put(server: CannedServer) -> None:
+    server.body = json.dumps({"data": {"name": "PINV-1", "docstatus": 0}}).encode()
+
+    doc = ErpNextClient(server.url, "cle", "secret").update(
+        "Purchase Invoice", "PINV-1", {"bill_no": "A"}
+    )
+
+    assert doc["name"] == "PINV-1"
+    [request] = server.requests
+    assert (request.method, request.path) == ("PUT", "/api/resource/Purchase%20Invoice/PINV-1")
+    assert json.loads(request.body) == {"bill_no": "A"}

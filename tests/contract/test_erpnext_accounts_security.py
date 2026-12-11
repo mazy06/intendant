@@ -89,3 +89,11 @@ def test_creates_a_draft_purchase_invoice_but_cannot_submit_one(erpnext: ErpNext
     assert draft["docstatus"] == 0
     with pytest.raises(ErpInjectionError, match="role permission"):
         erpnext.insert(_draft_invoice(order, docstatus=1))
+
+
+def test_cannot_submit_its_draft_by_updating_it(erpnext: ErpNextClient) -> None:
+    draft = erpnext.insert(_draft_invoice(_received_order(erpnext)))
+
+    with pytest.raises(ErpInjectionError, match="refusé"):
+        erpnext.update("Purchase Invoice", draft["name"], {"docstatus": 1})
+    assert erpnext.get("Purchase Invoice", draft["name"])["docstatus"] == 0

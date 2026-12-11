@@ -28,10 +28,12 @@ jobs:
         with:
           python-version: "3.12"
 
+      # uv épinglé et en paquet binaire ; dépendances du verrou (uv.lock), sans aucun build de
+      # source, donc sans exécuter de script d'installation.
       - name: Installer uv et les dépendances
         run: |
-          pip install uv
-          uv sync --all-extras
+          pip install --only-binary :all: uv==0.12.19
+          uv sync --locked --all-extras --no-build
 
       - name: Démarrer le chronomètre
         run: echo "DEBUT=$(date +%s)" >> "$GITHUB_ENV"
@@ -45,12 +47,12 @@ jobs:
           for f in odoo-injection odoo-produit-a erpnext-injection erpnext-produit-a; do
             docker compose run --rm --no-deps -T secrets cat "/secrets/$f.env" > "$RUNNER_TEMP/secrets/$f.env"
           done
-          uv run morphic demo generate --seed 42 --profile eti-standard --out "$RUNNER_TEMP/demo"
+          uv run --no-sync morphic demo generate --seed 42 --profile eti-standard --out "$RUNNER_TEMP/demo"
           set -a
           . "$RUNNER_TEMP/secrets/odoo-injection.env"
           . "$RUNNER_TEMP/secrets/erpnext-injection.env"
           set +a
-          uv run morphic demo inject --from "$RUNNER_TEMP/demo"
+          uv run --no-sync morphic demo inject --from "$RUNNER_TEMP/demo"
 
       - name: Vérifier la durée (15 minutes au plus)
         run: |
@@ -64,7 +66,7 @@ jobs:
           . "$RUNNER_TEMP/secrets/odoo-injection.env"
           . "$RUNNER_TEMP/secrets/erpnext-injection.env"
           set +a
-          uv run morphic demo inject --from "$RUNNER_TEMP/demo" | tee rejeu.txt
+          uv run --no-sync morphic demo inject --from "$RUNNER_TEMP/demo" | tee rejeu.txt
           test "$(grep -c 'créés rien' rejeu.txt)" -eq 2
 
       - name: Suites de contrat et de sécurité sur les vrais ERP
@@ -79,7 +81,7 @@ jobs:
           export MORPHIC_TEST_ERPNEXT_API_SECRET="$(. "$s/erpnext-injection.env"; echo "$MORPHIC_ERPNEXT_API_SECRET")"
           export MORPHIC_TEST_ERPNEXT_PRODUIT_A_API_KEY="$(. "$s/erpnext-produit-a.env"; echo "$MORPHIC_ERPNEXT_API_KEY")"
           export MORPHIC_TEST_ERPNEXT_PRODUIT_A_API_SECRET="$(. "$s/erpnext-produit-a.env"; echo "$MORPHIC_ERPNEXT_API_SECRET")"
-          uv run pytest -m contract -rs tests/contract/test_erp_injector_contract.py \
+          uv run --no-sync pytest -m contract -rs tests/contract/test_erp_injector_contract.py \
             tests/contract/test_odoo_accounts_security.py tests/contract/test_erpnext_accounts_security.py
 
       - name: Journaux des ERP en cas d'échec

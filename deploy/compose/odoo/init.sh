@@ -22,6 +22,7 @@ env.cr.commit()
 PYTHON
   touch /var/lib/odoo/.morphic-base
 fi
-odoo server "$@" -i "$MODULES" --stop-after-init
+# -u : le module de Morphic est mis à jour à chaque initialisation (règles, droits).
+odoo server "$@" -i "$MODULES" -u morphic_brouillons --stop-after-init
 ODOO_SECRETS=/secrets odoo shell "$@" < /init/setup.py
 chown -R odoo:odoo /var/lib/odoo

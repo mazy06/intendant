@@ -73,6 +73,11 @@ class ErpNextClient:
         created: dict[str, Any] = self._send("POST", f"/api/resource/{_quote(doc['doctype'])}", doc)
         return created
 
+    def update(self, doctype: str, name: str, values: Mapping[str, Any]) -> dict[str, Any]:
+        path = f"/api/resource/{_quote(doctype)}/{_quote(name)}"
+        updated: dict[str, Any] = self._send("PUT", path, values)
+        return updated
+
     def insert_many(self, docs: Sequence[Mapping[str, Any]]) -> list[str]:
         """Noms des documents créés, dans l'ordre de `docs`."""
         names: list[str] = []

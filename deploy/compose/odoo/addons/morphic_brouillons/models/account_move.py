@@ -1,16 +1,59 @@
-"""Un compte « lecture et brouillons » ne valide jamais une pièce comptable (fiche produit A :
-brouillon de facture dans l'ERP, jamais une facture validée)."""
+"""Un compte « lecture et brouillons » ne crée et ne modifie que des brouillons de facture ou
+d'avoir fournisseur, et ne valide, n'annule ni ne remet en brouillon aucune pièce (fiche
+produit A : brouillon de facture dans l'ERP, jamais une facture validée).
 
-from odoo import _, models
+Deux barrières : les règles d'enregistrement (security/morphic_security.xml) limitent l'écriture
+aux brouillons fournisseur existants ; ces surcharges refusent ce que les règles ne voient pas,
+c'est-à-dire la valeur écrite (`state`, `move_type`) et les actions de changement d'état."""
+
+from odoo import _, api, models
 from odoo.exceptions import AccessError
 
 DRAFTS_ONLY = "morphic_brouillons.group_drafts_only"
+SUPPLIER_TYPES = ("in_invoice", "in_refund")
+
+
+def _restricted(env):
+    return not env.su and env.user.has_group(DRAFTS_ONLY)
+
+
+def _check_values(values):
+    if values.get("state", "draft") != "draft":
+        raise AccessError(_("Ce compte ne crée que des brouillons : changement d'état interdit."))
+    if values.get("move_type", SUPPLIER_TYPES[0]) not in SUPPLIER_TYPES:
+        raise AccessError(_("Ce compte ne crée que des factures et avoirs fournisseur."))
 
 
 class AccountMove(models.Model):
     _inherit = "account.move"
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        if _restricted(self.env):
+            for values in vals_list:
+                if "move_type" not in values and "default_move_type" not in self.env.context:
+                    raise AccessError(_("Ce compte doit préciser le type de pièce (fournisseur)."))
+                _check_values(
+                    {"move_type": self.env.context.get("default_move_type")} | values
+                )
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if _restricted(self.env):
+            _check_values(vals)
+        return super().write(vals)
+
     def _post(self, soft=True):
-        if not self.env.su and self.env.user.has_group(DRAFTS_ONLY):
+        if _restricted(self.env):
             raise AccessError(_("Ce compte ne crée que des brouillons : validation interdite."))
         return super()._post(soft=soft)
+
+    def button_draft(self):
+        if _restricted(self.env):
+            raise AccessError(_("Ce compte ne remet aucune pièce en brouillon."))
+        return super().button_draft()
+
+    def button_cancel(self):
+        if _restricted(self.env):
+            raise AccessError(_("Ce compte n'annule aucune pièce."))
+        return super().button_cancel()

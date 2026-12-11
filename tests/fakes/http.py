@@ -42,7 +42,7 @@ def canned_http_server() -> Iterator[CannedServer]:
             self.end_headers()
             self.wfile.write(state.body)
 
-        do_GET = do_POST = _answer  # noqa: N815 - noms imposés par BaseHTTPRequestHandler
+        do_GET = do_POST = do_PUT = _answer  # noqa: N815 - noms imposés par BaseHTTPRequestHandler
 
         def log_message(self, *_args: object) -> None:  # silence des journaux d'accès
             return
