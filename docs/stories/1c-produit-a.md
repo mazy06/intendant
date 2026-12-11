@@ -4,9 +4,9 @@ Stories du bloc 1c de la [roadmap](../../cadrage/10-roadmap.md). Spécification 
 
 | Story | Titre | Contexte | Estimation | Dépend de | Issue |
 |---|---|---|---|---|---|
-| S13 | Type de document déclaré dans le pack : schéma, contrôles, seuils, action, circuit | `documents` | 2 j | S1, S2 | [#27](https://github.com/mazy06/morphic-ai/issues/27) |
-| S14 | Ingestion depuis un dossier surveillé et une boîte email | `documents` | 3 j | S13, S6 | [#28](https://github.com/mazy06/morphic-ai/issues/28) |
-| S15 | Lecture sans LLM des factures électroniques Factur-X, UBL, CII et XRechnung | `documents` | 3 j | S13, S10, S14 | [#29](https://github.com/mazy06/morphic-ai/issues/29) |
+| S13 | Type de document déclaré dans le pack : schéma, contrôles, seuils, action, circuit | `documents` | 2 j | S1, S2 | [#27](https://github.com/mazy06/intendant/issues/27) |
+| S14 | Ingestion depuis un dossier surveillé et une boîte email | `documents` | 3 j | S13, S6 | [#28](https://github.com/mazy06/intendant/issues/28) |
+| S15 | Lecture sans LLM des factures électroniques Factur-X, UBL, CII et XRechnung | `documents` | 3 j | S13, S10, S14 | [#29](https://github.com/mazy06/intendant/issues/29) |
 
 ---
 
@@ -16,7 +16,7 @@ Stories du bloc 1c de la [roadmap](../../cadrage/10-roadmap.md). Spécification 
 **je veux** déclarer un type de document (champs, contrôles, seuils, action cible, circuit de validation) dans le pack
 **afin d'** ajouter ou adapter un type sans modifier le code.
 
-**Produit / contexte :** A. Documents / `documents` (nouveau contexte) — **Issue :** [#27](https://github.com/mazy06/morphic-ai/issues/27)
+**Produit / contexte :** A. Documents / `documents` (nouveau contexte) — **Issue :** [#27](https://github.com/mazy06/intendant/issues/27)
 **UO concernées :** toutes. Les types du produit sont surchargeables par UO selon les règles de fusion de S1 ; seuils, plafonds, contrôles et revues humaines obligatoires ne s'assouplissent jamais sous le groupe.
 **Indicateur de la fiche produit :** critère du noyau « 3 BU traitées sans modification de code ».
 
@@ -103,7 +103,7 @@ Pack `packs/exemple-groupe/` : nouveau type `note_de_frais` au niveau du groupe,
 **je veux** que les factures déposées dans un dossier ou reçues par email soient prises en charge automatiquement
 **afin de** ne plus les saisir à la main.
 
-**Produit / contexte :** A. Documents / `documents` — **Issue :** [#28](https://github.com/mazy06/morphic-ai/issues/28)
+**Produit / contexte :** A. Documents / `documents` — **Issue :** [#28](https://github.com/mazy06/intendant/issues/28)
 **UO concernées :** toutes. Chaque UO déclare ses sources ; les limites (taille, pages, quota) sont des plafonds du groupe qu'une UO peut durcir, jamais assouplir.
 **Indicateur de la fiche produit :** démo bout en bout « email reçu → brouillon dans l'ERP en moins d'une minute » (le début de la chaîne).
 
@@ -187,7 +187,7 @@ Factures PDF et XML du générateur (S10) ; fichiers piégés construits par les
 **je veux** que les factures électroniques structurées soient lues directement
 **afin d'** obtenir des données exactes sans coût LLM.
 
-**Produit / contexte :** A. Documents / `documents` — **Issue :** [#29](https://github.com/mazy06/morphic-ai/issues/29)
+**Produit / contexte :** A. Documents / `documents` — **Issue :** [#29](https://github.com/mazy06/intendant/issues/29)
 **UO concernées :** toutes ; Factur-X, UBL et CII surtout en France, XRechnung en Allemagne. Aucun nouveau paramètre de pack : la lecture est un comportement fixe du produit.
 **Indicateur de la fiche produit :** « lecture directe des factures électroniques structurées sans LLM » ; précision 100 % sur les factures électroniques du générateur.
 

@@ -5,7 +5,7 @@
 - **Contexte(s) métier concerné(s) :** `demo`
 
 ## Contexte
-Le produit A (documents) doit être évalué sur des factures dont la valeur et la position de chaque champ sont connues sans annotation manuelle (S10, [#24](https://github.com/mazy06/morphic-ai/issues/24)). Les factures électroniques (Factur-X, CII, UBL, XRechnung) doivent être réellement conformes : un fichier faux ferait passer pour une erreur d'extraction ce qui est une erreur de génération. Choix validés à la DoR : environ 600 documents pour `eti-standard` ; validation XSD à la génération et validation complète par le validateur officiel KoSIT en CI.
+Le produit A (documents) doit être évalué sur des factures dont la valeur et la position de chaque champ sont connues sans annotation manuelle (S10, [#24](https://github.com/mazy06/intendant/issues/24)). Les factures électroniques (Factur-X, CII, UBL, XRechnung) doivent être réellement conformes : un fichier faux ferait passer pour une erreur d'extraction ce qui est une erreur de génération. Choix validés à la DoR : environ 600 documents pour `eti-standard` ; validation XSD à la génération et validation complète par le validateur officiel KoSIT en CI.
 
 ## Options étudiées
 | Sujet | Option retenue | Écartée | Raison |

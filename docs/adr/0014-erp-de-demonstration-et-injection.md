@@ -5,7 +5,7 @@
 - **Contexte(s) métier concerné(s) :** `demo`, `socle` (compose)
 
 ## Contexte
-Le produit A crée des brouillons de facture dans l'ERP de chaque BU. Pour le montrer, la démonstration doit fournir deux ERP différents, peuplés avec le groupe fictif de S9 à S11 : Odoo pour Exemple France (deux BU dans une seule société) et ERPNext pour Exemple Deutschland (S12, [#26](https://github.com/mazy06/morphic-ai/issues/26)). Choix validés à la DoR : une commande d'injection séparée de la génération, Odoo 19 et ERPNext v16, les BU françaises en comptes analytiques, la mesure des 15 minutes dans un workflow nocturne.
+Le produit A crée des brouillons de facture dans l'ERP de chaque BU. Pour le montrer, la démonstration doit fournir deux ERP différents, peuplés avec le groupe fictif de S9 à S11 : Odoo pour Exemple France (deux BU dans une seule société) et ERPNext pour Exemple Deutschland (S12, [#26](https://github.com/mazy06/intendant/issues/26)). Choix validés à la DoR : une commande d'injection séparée de la génération, Odoo 19 et ERPNext v16, les BU françaises en comptes analytiques, la mesure des 15 minutes dans un workflow nocturne.
 
 ## Options étudiées
 | Sujet | Option retenue | Écartée | Raison |

@@ -5,7 +5,7 @@
 - **Contexte(s) métier concerné(s) :** `documents`, `organisation`, `socle.orchestration`
 
 ## Contexte
-Le produit A commence par la prise en charge des documents reçus : factures déposées dans un dossier ou reçues par email (S14, [#28](https://github.com/mazy06/morphic-ai/issues/28)). Chaque UO a ses sources ; le groupe borne la taille, les pages et le débit ; un document ne doit être traité qu'une fois et jamais perdu. Le cadrage retient Redis et Arq pour la file, et un stockage objet pour les documents.
+Le produit A commence par la prise en charge des documents reçus : factures déposées dans un dossier ou reçues par email (S14, [#28](https://github.com/mazy06/intendant/issues/28)). Chaque UO a ses sources ; le groupe borne la taille, les pages et le débit ; un document ne doit être traité qu'une fois et jamais perdu. Le cadrage retient Redis et Arq pour la file, et un stockage objet pour les documents.
 
 ## Options étudiées
 | Sujet | Option retenue | Écartée | Raison |
