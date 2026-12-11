@@ -1,8 +1,9 @@
-"""OCR local Tesseract et localisation des citations sur le PDF original."""
+"""OCR local Tesseract et localisation des citations sur la source originale."""
 
 from __future__ import annotations
 
 import io
+import math
 import os
 import re
 import subprocess
@@ -12,12 +13,17 @@ from dataclasses import dataclass
 from time import monotonic
 
 import pypdfium2 as pdfium
+from PIL import Image
 
 from intendant.documents.application.errors import ExtractionUnavailableError
 from intendant.documents.domain.extraction import Box
 
 OCR_DPI = 200
 OCR_SCALE = OCR_DPI / 72
+_MAX_OCR_PAGES = 8
+_MAX_OCR_PAGE_PIXELS = 6_000_000
+_MAX_OCR_PIXELS = 24_000_000
+_OCR_DEADLINE_SECONDS = 30
 _TIMEOUT_SECONDS = 8
 _MAX_TSV_BYTES = 1_000_000
 _WORD_LEVEL = "5"
@@ -32,6 +38,32 @@ _TSV_HEADER = (
 class _Word:
     text: str
     box: Box
+
+
+@dataclass(slots=True)
+class OcrBudget:
+    pages: int = 0
+    pixels: int = 0
+    deadline: float | None = None
+
+    def reserve(self, width: float, height: float, *, scale: float = 1) -> float:
+        if not all(math.isfinite(side) and side > 0 for side in (width, height)):
+            raise ExtractionUnavailableError("ocr_hors_borne")
+        pixels = math.ceil(width * scale) * math.ceil(height * scale)
+        self.pages += 1
+        self.pixels += pixels
+        if (
+            self.pages > _MAX_OCR_PAGES
+            or pixels > _MAX_OCR_PAGE_PIXELS
+            or self.pixels > _MAX_OCR_PIXELS
+        ):
+            raise ExtractionUnavailableError("ocr_hors_borne")
+        now = monotonic()
+        if self.deadline is None:
+            self.deadline = now + _OCR_DEADLINE_SECONDS
+        if self.deadline <= now:
+            raise ExtractionUnavailableError("ocr_delai_depasse")
+        return self.deadline
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,15 +151,25 @@ class TesseractOcr:
     run: Callable[..., subprocess.CompletedProcess[bytes]] = subprocess.run
 
     def recognize(self, page: pdfium.PdfPage, *, deadline: float) -> OcrPage:
-        with closing(page.render(scale=OCR_SCALE, grayscale=True)) as bitmap:
-            buffer = io.BytesIO()
-            with bitmap.to_pil() as image:
-                image.save(buffer, format="PNG")
-            return OcrPage.from_tsv(
-                self._recognize_png(buffer.getvalue(), deadline),
-                (bitmap.width, bitmap.height),
-                page.get_size(),
-            )
+        with (
+            closing(page.render(scale=OCR_SCALE, grayscale=True)) as bitmap,
+            bitmap.to_pil() as image,
+        ):
+            return self._recognize(image, page.get_size(), deadline)
+
+    def recognize_image(self, image: Image.Image, *, deadline: float) -> OcrPage:
+        with (
+            image.convert("RGBA") as rgba,
+            Image.new("L", image.size, 255) as gray,
+            rgba.getchannel("A") as alpha,
+        ):
+            gray.paste(rgba, (0, 0), alpha)
+            return self._recognize(gray, image.size, deadline)
+
+    def _recognize(self, image: Image.Image, size: tuple[float, float], deadline: float) -> OcrPage:
+        buffer = io.BytesIO()
+        image.save(buffer, format="PNG")
+        return OcrPage.from_tsv(self._recognize_png(buffer.getvalue(), deadline), image.size, size)
 
     def _recognize_png(self, content: bytes, deadline: float) -> bytes:
         time_left = deadline - monotonic()

@@ -102,6 +102,18 @@ def test_an_incomplete_einvoice_goes_to_extraction_with_what_it_read() -> None:
     assert audit.events[0][0] == "documents.lecture.incomplete"
 
 
+def test_missing_xml_total_does_not_count_as_a_conflicting_total() -> None:
+    fields = {k: v for k, v in FIELDS.items() if k != "total_ttc"}
+    invoice = ElectronicInvoice(EInvoiceFormat.FACTUR_X, "facture", fields)
+    use_case, _ = _use_case(FixedReader(invoice))
+
+    reading = use_case.execute("exemple-france", INPUTS)
+
+    assert reading.next is Next.EXTRACTION
+    assert reading.data["manquants"] == ["total_ttc"]
+    assert "revues" not in reading.data
+
+
 def test_a_plain_document_goes_to_extraction_unchanged() -> None:
     use_case, audit = _use_case(FixedReader(None))
 

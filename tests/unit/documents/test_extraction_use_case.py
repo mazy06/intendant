@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from intendant.documents.application.catalog import DocumentTypeCatalog
-from intendant.documents.application.extraction import ExtractionReply, ExtractTextPdf
+from intendant.documents.application.extraction import ExtractDocument, ExtractionReply
 from intendant.documents.domain.document_type import DeclaredTypes
 from intendant.documents.infrastructure.fields_schema import JsonSchemaFieldsChecker
 from tests.fakes.extraction import FixedPdfReader, ReplayedExtractionModel
@@ -43,12 +43,12 @@ class Source:
         return DeclaredTypes({"ticket": values})
 
 
-def _use_case(model: ReplayedExtractionModel) -> tuple[ExtractTextPdf, RecordingAudit]:
+def _use_case(model: ReplayedExtractionModel) -> tuple[ExtractDocument, RecordingAudit]:
     store = InMemoryStore()
     store.put(INPUTS["cle"], CONTENT, "application/pdf")
     audit = RecordingAudit()
     catalog = DocumentTypeCatalog(Source(), JsonSchemaFieldsChecker())
-    return ExtractTextPdf(store, FixedPdfReader(), catalog, model, audit), audit
+    return ExtractDocument(store, FixedPdfReader(), catalog, model, audit), audit
 
 
 def test_extrait_les_champs_valides_et_audite_sans_la_valeur() -> None:

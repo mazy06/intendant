@@ -41,12 +41,12 @@ class StepResult:
 
 @dataclass(frozen=True, slots=True)
 class ProductStep:
-    """Étape du produit, appelée avec l'UO et les entrées gardées. `waits` : attentes
+    """Étape du produit, appelée avec l'UO, les entrées et le résultat précédent. `waits` : attentes
     qu'elle peut choisir en plus de l'attente par défaut. Une exception met le traitement
     en échec, son état conservé pour l'analyse."""
 
     name: str
-    run: Callable[[str, Mapping[str, str]], StepResult]
+    run: Callable[[str, Mapping[str, str], Mapping[str, Any]], StepResult]
     waits: tuple[str, ...] = ()
 
 
@@ -136,7 +136,7 @@ def _add_product_step(
     destinations: tuple[str, ...],
 ) -> None:
     def run(state: WaitingState) -> WaitingState:
-        result = step.run(state["org_unit"], state["inputs"])
+        result = step.run(state["org_unit"], state["inputs"], state.get("data", {}))
         if result.wait is not None and result.wait not in destinations:
             raise ValueError(f"{step.name} : destination non déclarée {result.wait}")
         with journal.step(state["run_id"], workflow, state["org_unit"], step.name, result.outcome):

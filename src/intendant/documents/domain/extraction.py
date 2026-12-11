@@ -9,6 +9,8 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
+from intendant.documents.domain.einvoice import visual_forms
+
 Box = tuple[float, float, float, float]
 Locate = Callable[[int, str], tuple[Box, ...]]
 
@@ -22,7 +24,7 @@ _CURRENCIES = {"EUR": "€", "GBP": "£"}
 
 
 def verified_fields(
-    fields: Mapping[str, Any], proofs: Mapping[str, Any], locate: Locate
+    fields: Mapping[str, Any], proofs: Mapping[str, Any], locate: Locate, *, pixels: bool = False
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Retient un champ si chacune de ses valeurs a au moins une preuve localisable.
 
@@ -35,9 +37,44 @@ def verified_fields(
     for name, value in fields.items():
         field_evidence = _field_evidence(value, name, proofs, locate)
         if field_evidence:
+            if pixels:
+                for proof in field_evidence.values():
+                    for zone in proof["zones"]:
+                        zone["unite"] = "px"
             retained[name] = value
             evidence.update(field_evidence)
     return retained, evidence
+
+
+def xml_proofs(
+    fields: Mapping[str, Any], pages: tuple[str, ...] = (), locate: Locate | None = None
+) -> dict[str, Any]:
+    """Conserve l'origine XML. Une position visuelle exige une correspondance unique."""
+    proofs: dict[str, Any] = {}
+    for name, value in fields.items():
+        for path, leaf in _leaves(value, name):
+            zones = []
+            if path == name and isinstance(leaf, str) and locate and len(leaf) <= _MAX_QUOTE:
+                zones = _xml_zones(name, leaf, pages, locate)
+            proofs[path] = {"origine": "xml", "zones": zones}
+    return proofs
+
+
+def _xml_zones(
+    name: str, value: str, pages: tuple[str, ...], locate: Locate
+) -> list[dict[str, Any]]:
+    found: set[tuple[int, tuple[Box, ...]]] = set()
+    for form in visual_forms(name, value):
+        for number, page in enumerate(pages, 1):
+            # Les lecteurs refusent les citations ambiguës dans une page. Ce filtre
+            # évite de relancer une recherche pour un champ déjà ambigu dans le texte.
+            if page.count(form) > 1:
+                return []
+            if form in page and (boxes := locate(number, form)):
+                found.add((number, boxes))
+                if len(found) > 1:
+                    return []
+    return [{"page": page, "boite": list(box)} for page, boxes in found for box in boxes]
 
 
 def _field_evidence(

@@ -148,20 +148,20 @@ class DocumentRunStarter(Protocol):
         ...
 
 
-class PositionedPdf(Protocol):
+class PositionedDocument(Protocol):
     """Pages textuelles de l'original et coordonnées des citations attestées localement."""
 
     @property
     def pages(self) -> tuple[str, ...]: ...
 
     def locate(self, page: int, quote: str) -> tuple[Box, ...]:
-        """Boîtes en points, origine haut-gauche. Vide si la citation est introuvable."""
+        """Boîtes depuis le coin haut-gauche, en points PDF ou en pixels image."""
         ...
 
 
-class PositionedPdfReader(Protocol):
-    def open(self, content: bytes) -> AbstractContextManager[PositionedPdf]:
-        """Ouvre un PDF borné. Lève ExtractionUnavailableError si inexploitable."""
+class PositionedReader(Protocol):
+    def open(self, content: bytes) -> AbstractContextManager[PositionedDocument]:
+        """Ouvre une source visuelle bornée. Lève ExtractionUnavailableError si inexploitable."""
         ...
 
 
@@ -173,5 +173,10 @@ class DocumentExtractionModel(Protocol):
     ) -> ExtractionReply: ...
 
     def extract(
-        self, org_unit: str, pages: tuple[str, ...], document_type: DocumentType
+        self,
+        org_unit: str,
+        pages: tuple[str, ...],
+        document_type: DocumentType,
+        *,
+        known_fields: tuple[str, ...] | None = None,
     ) -> ExtractionReply: ...

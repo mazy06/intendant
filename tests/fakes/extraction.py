@@ -66,10 +66,16 @@ class ReplayedExtractionModel:
         return self.classification
 
     def extract(
-        self, org_unit: str, pages: tuple[str, ...], document_type: DocumentType
+        self,
+        org_unit: str,
+        pages: tuple[str, ...],
+        document_type: DocumentType,
+        *,
+        known_fields: tuple[str, ...] | None = None,
     ) -> ExtractionReply:
         assert pages
         assert document_type.fields
+        assert known_fields is None or all(known_fields)
         self.calls.append((org_unit, "extraction"))
         if self.failure:
             raise ExtractionUnavailableError(self.failure)

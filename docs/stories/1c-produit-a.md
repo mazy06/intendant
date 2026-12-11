@@ -332,4 +332,5 @@ Découpage, signalement des lots ambigus et mémoire fournisseur en lecture seul
 ### Avancement de la tranche 2
 
 - La relève traite les PDF entièrement scannés et les PDF mixtes. Le moteur OCR local restitue les citations avec les numéros de page et les coordonnées sur le PDF original. Un échec OCR conserve la source et arrête le traitement avant les appels LLM. [ADR-0019](../adr/0019-extraction-des-pdf-texte.md)
-- Restent dans cette tranche les images reçues seules, le complément Factur-X et le découpage des lots. La lecture de la mémoire fournisseur relève de la tranche 3.
+- Les fichiers PNG, JPEG et TIFF reçus seuls empruntent aussi ce parcours. Les preuves sont localisées en pixels par page ou feuillet. Une Factur-X incomplète complète les champs absents à partir du PDF, avec la provenance XML des valeurs établies et la revue existante.
+- Le découpage des lots reste à livrer dans la tranche 2. La lecture de la mémoire fournisseur relève de la tranche 3.

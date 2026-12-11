@@ -18,8 +18,8 @@ from intendant.bootstrap.services import (
     build_llm_gateway,
 )
 from intendant.demo.domain.documents import DefectKind
-from intendant.documents.application.extraction import ExtractTextPdf
-from intendant.documents.application.ports import PositionedPdf
+from intendant.documents.application.extraction import ExtractDocument
+from intendant.documents.application.ports import PositionedDocument
 from intendant.documents.infrastructure.extraction_llm import GatewayExtractionModel
 from intendant.documents.infrastructure.extraction_pdf import PdfiumPositionedReader
 from intendant.socle.llm.domain.gateway import ModelSpec
@@ -49,7 +49,7 @@ def _jsonl(file: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in file.read_text(encoding="utf-8").splitlines()]
 
 
-def _quote(pdf: PositionedPdf, page: int, literal: str) -> str:
+def _quote(pdf: PositionedDocument, page: int, literal: str) -> str:
     if pdf.locate(page, literal):
         return literal
     for line in pdf.pages[page - 1].splitlines():
@@ -58,7 +58,7 @@ def _quote(pdf: PositionedPdf, page: int, literal: str) -> str:
     pytest.fail(f"preuve de rejeu introuvable : {literal}")
 
 
-def _answers(pdf: PositionedPdf, fields: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _answers(pdf: PositionedDocument, fields: list[dict[str, Any]]) -> list[dict[str, Any]]:
     values, proofs = {}, {}
     for field in fields:
         name, page = field["nom"], field["page"]
@@ -86,7 +86,7 @@ def _answers(pdf: PositionedPdf, fields: list[dict[str, Any]]) -> list[dict[str,
 
 
 def _check_case(
-    case: dict[str, Any], run: ExtractTextPdf, content: bytes, provider: RejeuInjection
+    case: dict[str, Any], run: ExtractDocument, content: bytes, provider: RejeuInjection
 ) -> None:
     fingerprint = sha256(content).hexdigest()
     key = f"{UNIT}/{fingerprint}"
@@ -120,7 +120,7 @@ def test_rejoue_tous_les_pdf_pieges_du_corpus_s11(tmp_path: Path) -> None:
     provider, reader, audit = RejeuInjection(), PdfiumPositionedReader(), RecordingAudit()
     gateway = build_llm_gateway(pack, provider=provider)
     model = GatewayExtractionModel(lambda: gateway)
-    run = ExtractTextPdf(InMemoryStore(), reader, build_document_catalog(pack), model, audit)
+    run = ExtractDocument(InMemoryStore(), reader, build_document_catalog(pack), model, audit)
     for case in cases:
         content = (demo / case["fichier"]).read_bytes()
         with reader.open(content) as pdf:

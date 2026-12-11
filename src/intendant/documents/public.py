@@ -15,7 +15,7 @@ from intendant.documents.application.errors import (
 )
 from intendant.documents.application.extraction import (
     EXTRACTION_STEP,
-    ExtractTextPdf,
+    ExtractDocument,
     document_reference_matches,
 )
 from intendant.documents.application.ingestion import (
@@ -45,7 +45,7 @@ __all__ = [
     "DocumentType",
     "DocumentTypeCatalog",
     "DocumentsError",
-    "ExtractTextPdf",
+    "ExtractDocument",
     "HumanReview",
     "IngestSources",
     "IngestionReport",

@@ -29,6 +29,10 @@ class Mime(StrEnum):
     JPEG = "image/jpeg"
     TIFF = "image/tiff"
 
+    @property
+    def is_image(self) -> bool:
+        return self in _IMAGES
+
 
 # Seules les images ont une taille minimale : un PDF texte ou un XML de facture
 # électronique pèse souvent 2 à 8 Ko (S15).
