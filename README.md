@@ -41,6 +41,12 @@ docker compose run --rm --no-deps secrets cat /secrets/connexion.txt
 
 L'interface répond sur http://localhost:4200 : connexion par Keycloak (flux OIDC avec PKCE), puis la configuration effective de vos UO, avec l'origine de chaque valeur et les valeurs verrouillées. La seconde commande affiche les comptes de démonstration (alice.martin, bruno.petit, clara.weber, invite) et leur mot de passe, généré au premier lancement. Chaque compte ne voit que ses UO, d'après l'annuaire importé : bruno.petit la France, clara.weber l'Allemagne, invite rien.
 
+Le compte local `admin@intendant.test` ouvre la configuration des deux entités et de leurs BU. Son mot de passe est généré dans le volume de démonstration. La console d'administration de Keycloak utilise son propre compte.
+
+```bash
+docker compose exec -T keycloak /bin/bash -c '. /run/demo/intendant-admin.env && printf "%s\n" "$INTENDANT_LOCAL_ADMIN_PASSWORD"'
+```
+
 L'API répond aussi sur http://localhost:8000 (`/health`, `/docs`) ; ses routes `/v1` exigent un jeton. Son contrat est versionné dans [`docs/api/openapi.json`](docs/api/openapi.json) et le client TypeScript en est généré (`make api-client`). Pour ajouter Langfuse, qui reçoit les traces de l'API (même commande pour son compte) :
 
 ```bash
@@ -95,7 +101,7 @@ uv run intendant serve   # API sur http://127.0.0.1:8000
 
 Les types de document du produit A (facture, avoir, bon de commande, et ceux qu'ajoute le client) se déclarent dans le pack, sous `products.documents.types` : champs en JSON Schema, contrôles du catalogue, seuil de confiance, plafond, action et circuit de validation par paliers de montant ([ADR-0015](docs/adr/0015-types-de-document-declares-dans-le-pack.md), [modèles canoniques](docs/modeles-canoniques.md)). `documents types` affiche les types effectifs d'une UO et l'origine de chaque valeur ; `documents check` vérifie un document JSON contre son type. `pack validate` refuse une UO qui abaisse un seuil, relève un plafond, retire un contrôle ou une revue humaine obligatoire, et tout type, groupe compris, qui laisserait passer un changement d'IBAN sans humain.
 
-Chaque UO déclare ses sources de documents dans le pack, sous `products.documents.sources` : un dossier surveillé ou une boîte IMAP, dont le mot de passe est une référence de secret ([ADR-0016](docs/adr/0016-ingestion-des-documents.md)). `documents ingest <pack> --ou <UO>` relève une fois chaque source : un document est reconnu à son contenu (PDF, XML, PNG, JPEG, TIFF), borné en taille et en pages, admis une seule fois par UO (empreinte SHA-256), dans la limite d'un quota horaire par source et par UO, au-delà duquel il attend dans sa source. Chaque document admis est stocké sous le préfixe de son UO et démarre un traitement `document_recu`. Une facture électronique (Factur-X, CII, UBL, XRechnung) y est lue sans LLM et passe en attente de contrôles ; une Factur-X dont le PDF visible diffère du XML impose une revue humaine ; les autres documents attendent leur extraction ([ADR-0017](docs/adr/0017-lecture-des-factures-electroniques.md)). Sans Redis ni S3, tout reste dans le pack (`.intendant/`) ; avec `INTENDANT_REDIS_URL` et `INTENDANT_S3_*`, la file Arq est traitée par `documents worker`. Démonstration :
+Chaque UO déclare ses sources de documents dans le pack, sous `products.documents.sources` : un dossier surveillé ou une boîte IMAP, dont le mot de passe est une référence de secret ([ADR-0016](docs/adr/0016-ingestion-des-documents.md)). `documents ingest <pack> --ou <UO>` relève une fois chaque source : un document est reconnu à son contenu (PDF, XML, PNG, JPEG, TIFF), borné en taille et en pages, admis une seule fois par UO (empreinte SHA-256), dans la limite d'un quota horaire par source et par UO, au-delà duquel il attend dans sa source. Chaque document admis est stocké sous le préfixe de son UO et démarre un traitement `document_recu`. Une facture électronique (Factur-X, CII, UBL, XRechnung) y est lue sans LLM et passe en attente de contrôles ; une Factur-X dont le PDF visible diffère du XML impose une revue humaine ; les autres documents sont orientés vers l'extraction ([ADR-0017](docs/adr/0017-lecture-des-factures-electroniques.md)). Sans Redis ni S3, tout reste dans le pack (`.intendant/`) ; avec `INTENDANT_REDIS_URL` et `INTENDANT_S3_*`, la file Arq est traitée par `documents worker`. Démonstration :
 
 ```bash
 docker compose --profile documents up -d
@@ -108,6 +114,10 @@ docker compose cp facture.pdf documents-worker:/app/packs/exemple-groupe/depot/e
 ```bash
 docker compose exec documents-worker sh -c '. /run/demo/documents.env && intendant documents ingest packs/exemple-groupe --ou exemple-france/bu-services'
 ```
+
+Pour un PDF texte à pièce unique, la relève classe la pièce puis extrait les champs selon le schéma effectif de l'UO. Le traitement conserve une confiance et une position sur la page d'origine par champ, ainsi que le coût LLM cumulé. Il atteint `attente_controles` une fois les preuves et les champs validés. Une pièce bloquée reste en `attente_extraction` avec un motif. Les scans, les lots et le complément des Factur-X incomplètes relèvent de la tranche suivante. [ADR-0019](docs/adr/0019-extraction-des-pdf-texte.md)
+
+Les deux appels exigent un modèle autorisé par `llm.sensitive_tasks` dans le pack et un budget disponible. Le pack de démonstration déclare cette route pour l'entité allemande, avec un fournisseur compatible OpenAI à configurer via `INTENDANT_LLM_LOCAL_DE_URL` dans l'environnement du worker ou de la CLI. Les tests de démonstration rejouent les réponses avec la passerelle et le pack réels.
 
 Les actions sensibles (import de l'annuaire, consultation d'un membre, résolution des secrets) sont inscrites dans un journal d'audit chaîné par hash, `<pack>/.intendant/audit.jsonl`, hors Git. `audit verify` détecte toute modification, suppression ou insertion ; notez la tête qu'il affiche hors du journal et repassez-la avec `--ancre` pour détecter aussi une troncature ([ADR-0006](docs/adr/0006-journal-d-audit-chaine.md)). L'acteur vient de `INTENDANT_ACTOR` (par exemple `oidc:<sujet>`), sinon du compte système (`local:<compte>`). Les traitements sont tracés en OpenTelemetry avec `intendant.uo` et `intendant.product` : définissez `OTEL_EXPORTER_OTLP_ENDPOINT` (par exemple `http://localhost:4318`) pour les exporter en OTLP.
 

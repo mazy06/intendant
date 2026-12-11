@@ -1,43 +1,284 @@
-// Include theming for Angular Material with `mat.theme()`.
-// This Sass mixin will define CSS variables that are used for styling Angular Material
-// components according to the Material 3 design spec.
-// Learn more about theming and how to use it for your application's
-// custom components at https://material.angular.dev/guide/theming
-@use '@angular/material' as mat;
+@use 'design/theme';
+@use 'design/choices';
+@use 'design/select';
+@use 'design/overlay-motion';
+@use 'design/modal';
 
 html {
-  height: 100%;
-  @include mat.theme(
-    (
-      color: (
-        primary: mat.$azure-palette,
-        tertiary: mat.$blue-palette,
-      ),
-      // Polices du système : aucune ressource tierce (politique de sécurité du contenu stricte).
-      typography: (
-        plain-family: system-ui,
-        brand-family: system-ui,
-      ),
-      density: 0,
-    )
-  );
+  min-height: 100%;
+  @include theme.intendant();
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 body {
-  // Default the application to a light color theme. This can be changed to
-  // `dark` to enable the dark color theme, or to `light dark` to defer to the
-  // user's system settings.
-  color-scheme: light;
-
-  // Set a default background, font and text colors for the application using
-  // Angular Material's system-level CSS variables. Learn more about these
-  // variables at https://material.angular.dev/guide/system-variables
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
-  font: var(--mat-sys-body-medium);
-
-  // Reset the user agent margin.
+  min-height: 100dvh;
   margin: 0;
-  height: 100%;
+  color-scheme: light;
+  background: var(--canvas);
+  color: var(--ink);
+  font: var(--mat-sys-body-medium);
 }
-/* You can add global styles to this file, and also import other style files */
+
+:where(h1, h2, h3, h4, h5, h6, button) {
+  font-weight: var(--weight-regular);
+}
+
+:focus-visible,
+.mat-mdc-button-base:focus-visible,
+[role='tab']:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+[role='tab']:focus-visible {
+  outline-offset: -3px;
+}
+
+code {
+  font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+}
+
+.intendant-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
+.ui-page-heading {
+  margin-block: 0 1.1rem;
+
+  h1 {
+    margin: 0;
+    font-size: 1.375rem;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+
+  p {
+    max-width: 62ch;
+    margin: 0.25rem 0 0;
+    color: var(--muted);
+    font-size: var(--text-control);
+  }
+
+  @media (max-width: 640px) {
+    h1 {
+      font-size: 1.25rem;
+    }
+  }
+}
+
+.ui-field {
+  display: grid;
+  min-width: 0;
+  gap: 0.2rem;
+
+  .mat-mdc-text-field-wrapper {
+    padding-inline: var(--field-padding-inline);
+  }
+}
+
+.ui-field-label {
+  color: var(--field-label-color, var(--muted));
+  font-size: var(--text-label);
+  line-height: 1.25;
+}
+
+.ui-panel {
+  background: var(--paper);
+  border: var(--border-subtle);
+  border-radius: var(--radius-panel);
+}
+
+.ui-status {
+  display: inline-flex;
+  align-items: center;
+  padding-block: 0.05rem;
+  padding-inline: var(--badge-padding-inline);
+  border: var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--wash);
+  color: var(--ink);
+  font-size: var(--text-label);
+  font-weight: normal;
+  white-space: nowrap;
+}
+
+.ui-status-muted {
+  background: var(--paper);
+  color: var(--muted);
+}
+
+.ui-status-strong {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.ui-table-scroll {
+  overflow-x: auto;
+  border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+}
+
+.ui-data-table {
+  .mat-mdc-header-cell {
+    background: var(--canvas);
+    color: var(--muted);
+  }
+
+  .mat-mdc-cell,
+  .mat-mdc-header-cell {
+    padding: 0.32rem 0.75rem;
+  }
+
+  .mat-mdc-row:hover {
+    background: var(--wash);
+  }
+}
+
+.ui-page-heading-with-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 0.65rem 1rem;
+
+  > :first-child {
+    flex: 1 1 18rem;
+    min-inline-size: 0;
+  }
+}
+
+.ui-view-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.25rem 0.75rem;
+
+  .ui-field {
+    inline-size: min(100%, 16rem);
+  }
+}
+
+@container (max-width: 35rem) {
+  .ui-page-heading-with-actions {
+    align-items: start;
+    flex-direction: column;
+
+    > :first-child {
+      flex: none;
+    }
+  }
+}
+
+.ui-tabs {
+  @include theme.tabs();
+}
+
+.ui-tabs-fill {
+  flex: 1 0 auto;
+
+  > .mat-mdc-tab-body-wrapper {
+    flex-grow: 1;
+  }
+}
+
+.ui-status-success,
+.ui-status-warning,
+.ui-status-error {
+  gap: 0.35rem;
+
+  &::before {
+    content: '';
+    inline-size: 0.35rem;
+    block-size: 0.35rem;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: currentColor;
+  }
+}
+
+.ui-status-success {
+  color: oklch(38% 0.092 151);
+  background: oklch(95% 0.033 151);
+  border-color: oklch(90% 0.045 151);
+}
+
+.ui-status-warning {
+  color: oklch(39% 0.09 68);
+  background: oklch(96% 0.042 82);
+  border-color: oklch(91% 0.06 82);
+}
+
+.ui-status-error {
+  color: oklch(41% 0.13 25);
+  background: oklch(96% 0.025 25);
+  border-color: oklch(91% 0.045 25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-shell.workspace-desktop .workspace-scroll {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-shell.workspace-desktop {
+    .sidebar {
+      transition: inline-size var(--motion-overlay-duration) var(--motion-overlay-easing);
+    }
+
+    .workspace-scroll {
+      transition: margin-inline-start var(--motion-overlay-duration) var(--motion-overlay-easing);
+    }
+  }
+
+  .ui-enter {
+    animation: ui-enter var(--motion-duration) var(--motion-easing) both;
+  }
+
+  .ui-fade-in {
+    animation: ui-fade-in var(--motion-duration) var(--motion-easing) both;
+  }
+
+  .ui-motion-card {
+    animation: ui-card-lift 360ms ease-in-out both;
+  }
+
+  .ui-status {
+    transition:
+      background-color var(--motion-duration),
+      border-color var(--motion-duration),
+      color var(--motion-duration);
+  }
+}
+
+@keyframes ui-enter {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-card-lift {
+  40% {
+    transform: translateY(-0.375rem);
+    box-shadow: 0 0.3rem 0.7rem oklch(21% 0 0 / 0.1);
+  }
+}

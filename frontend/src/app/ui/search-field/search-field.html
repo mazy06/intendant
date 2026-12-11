@@ -1,0 +1,26 @@
+<label [for]="fieldId()" class="ui-field-label">{{ label() }}</label>
+<mat-form-field appearance="outline" subscriptSizing="dynamic">
+  <span matIconPrefix class="search-prefix" aria-hidden="true">
+    <span class="search-icon"></span>
+  </span>
+  <input
+    #search
+    matInput
+    [id]="fieldId()"
+    type="search"
+    [value]="value()"
+    [disabled]="disabled()"
+    (input)="value.set(search.value)"
+  />
+  @if (value() && !disabled()) {
+    <button
+      matIconSuffix
+      type="button"
+      class="search-clear ui-fade-in"
+      aria-label="Effacer la recherche"
+      (click)="clear(search)"
+    >
+      <span class="clear-icon" aria-hidden="true"></span>
+    </button>
+  }
+</mat-form-field>

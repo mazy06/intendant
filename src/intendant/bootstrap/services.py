@@ -26,6 +26,7 @@ from intendant.documents.application.ingestion import (
     WAIT_STEP,
     WORKFLOW_INPUTS,
 )
+from intendant.documents.domain.ingestion import Mime
 from intendant.documents.infrastructure.fields_schema import JsonSchemaFieldsChecker
 from intendant.documents.infrastructure.pack import (
     DocumentTypesPackRule,
@@ -35,8 +36,10 @@ from intendant.documents.infrastructure.pack import (
 from intendant.documents.public import (
     CONTROLS_WAIT_STEP,
     EINVOICE_STEP,
+    EXTRACTION_STEP,
     DocumentTypeCatalog,
     Next,
+    document_reference_matches,
 )
 from intendant.organisation.infrastructure.approval_policy import PackApprovalPolicy
 from intendant.organisation.infrastructure.audit import SocleAuditTrail
@@ -224,18 +227,20 @@ def build_workflow_services(
     )
     resolve = build_pack_services(pack_dir, env, otel).resolve
     store = _workflow_store(pack_dir, env)
+    lecture, extraction = _document_steps(pack_dir, env, otel)
     runner = LangGraphRunner(
         {
             WORKFLOW: approbation_definition(PackApprovalPolicy(resolve)),
             # Produit A : document reçu, enregistré (S14), facture électronique lue sans
-            # LLM (S15), puis en attente de ses contrôles ou de son extraction.
+            # LLM (S15), ou extraction du PDF texte (S16) avant l'attente de contrôles.
             DOCUMENT_WORKFLOW: waiting_definition(
                 DOCUMENT_WORKFLOW,
                 RECORD_STEP,
                 WAIT_STEP,
                 WORKFLOW_INPUTS,
                 OPTIONAL_INPUTS,
-                step=_einvoice_step(pack_dir, env),
+                step=lecture,
+                followup=extraction,
             ),
         },
         StepJournal(audit, tracer),
@@ -245,26 +250,53 @@ def build_workflow_services(
         start=StartWorkflow(runner, UuidRunIds(), audit, tracer),
         resume=ResumeWorkflow(runner, audit, tracer),
         runs=GetRun(runner),
+        inspect_runs=runner.inspect_runs,
+        inspect_run=runner.inspect_run,
         close=store.close,
     )
 
 
-def _einvoice_step(pack_dir: Path, env: Mapping[str, str]) -> ProductStep:
-    """L'étape produit du socle appelle le cas d'usage du contexte documents."""
-    from intendant.bootstrap.ingestion import build_einvoice_reading  # noqa: PLC0415 (cycle)
+def _document_steps(
+    pack_dir: Path, env: Mapping[str, str], otel: TracerProvider
+) -> tuple[ProductStep, ProductStep]:
+    """Les étapes produit délèguent la lecture et l'extraction au contexte documents."""
+    from intendant.bootstrap.ingestion import (  # noqa: PLC0415 (cycle de composition)
+        build_einvoice_reading,
+        build_pdf_extraction,
+    )
+
+    # LangGraph se charge uniquement lors de la composition des traitements.
     from intendant.socle.orchestration.infrastructure.waiting_graph import (  # noqa: PLC0415
         ProductStep,
         StepResult,
     )
 
     reading = build_einvoice_reading(pack_dir, env)
+    extraction = build_pdf_extraction(pack_dir, env)
+    tracer = OtelTracer(otel, product="documents")
     waits = {Next.CONTROLS: CONTROLS_WAIT_STEP, Next.EXTRACTION: WAIT_STEP, Next.REFUSAL: None}
 
-    def run(org_unit: str, inputs: Mapping[str, str]) -> StepResult:
+    def read(org_unit: str, inputs: Mapping[str, str]) -> StepResult:
+        if not document_reference_matches(org_unit, inputs):
+            return StepResult("reference_invalide", None)
         result = reading.execute(org_unit, inputs)
-        return StepResult(result.outcome, waits[result.next], result.data)
+        destination = waits[result.next]
+        # Le complément électronique et les formats nécessitant l'OCR attendent la tranche 2.
+        if result.next is Next.EXTRACTION and not result.data and inputs["type_mime"] == Mime.PDF:
+            destination = EXTRACTION_STEP
+        return StepResult(result.outcome, destination, result.data)
 
-    return ProductStep(EINVOICE_STEP, run, (CONTROLS_WAIT_STEP,))
+    def extract(org_unit: str, inputs: Mapping[str, str]) -> StepResult:
+        with tracer.span("documents.extraction", org_unit):
+            result = extraction.execute(org_unit, inputs)
+        if result.reason:
+            return StepResult(result.reason, WAIT_STEP, result.data)
+        return StepResult("extraite", CONTROLS_WAIT_STEP, result.data)
+
+    return (
+        ProductStep(EINVOICE_STEP, read, (CONTROLS_WAIT_STEP,)),
+        ProductStep(EXTRACTION_STEP, extract, (CONTROLS_WAIT_STEP,)),
+    )
 
 
 def _workflow_store(pack_dir: Path, env: Mapping[str, str]) -> CheckpointStore:

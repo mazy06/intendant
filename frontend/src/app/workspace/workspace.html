@@ -1,0 +1,147 @@
+<mat-sidenav-container
+  class="workspace-shell"
+  [class.workspace-desktop]="!compact()"
+  [class.workspace-rail]="sidebarRail()"
+  [hasBackdrop]="compact()"
+>
+  <mat-sidenav
+    id="navigation-espace"
+    class="sidebar"
+    [mode]="compact() ? 'over' : 'side'"
+    [opened]="!compact() || navigationOpen()"
+    (closedStart)="navigationOpen.set(false)"
+  >
+    <div class="sidebar-inner">
+      <div class="sidebar-heading">
+        <app-brand-logo [symbolOnly]="sidebarRail()" />
+        @if (compact()) {
+          <button mat-button type="button" class="close-menu" (click)="navigationOpen.set(false)">
+            Fermer
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="sidebar-icon-button sidebar-view-button"
+            [attr.aria-label]="sidebarToggleLabel()"
+            [attr.title]="sidebarToggleLabel()"
+            aria-controls="navigation-espace"
+            [attr.aria-expanded]="!sidebarRail()"
+            (click)="toggleSidebar()"
+          >
+            <span class="sidebar-view-icon sidebar-button-glyph" aria-hidden="true"></span>
+          </button>
+        }
+      </div>
+
+      <nav aria-label="Espace de travail" class="navigation">
+        @if (!sidebarRail()) {
+          <p class="navigation-label">Espace de travail</p>
+        }
+        <a
+          class="navigation-link"
+          routerLink="/"
+          aria-label="Configuration"
+          [attr.title]="sidebarRail() ? 'Configuration' : null"
+          [routerLinkActiveOptions]="{ exact: true }"
+          routerLinkActive="current"
+          ariaCurrentWhenActive="page"
+          (click)="navigationOpen.set(false)"
+        >
+          <span class="navigation-icon" aria-hidden="true"></span>
+          @if (!sidebarRail()) {
+            Configuration
+          }
+        </a>
+        <a
+          class="navigation-link"
+          routerLink="/pieces-recues"
+          aria-label="Pièces reçues"
+          [attr.title]="sidebarRail() ? 'Pièces reçues' : null"
+          routerLinkActive="current"
+          ariaCurrentWhenActive="page"
+          (click)="navigationOpen.set(false)"
+        >
+          <svg class="navigation-document-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2 1.25h7l5 5v8.5H2zM9 1.25v5h5M5 9h6m-6 2.75h6" />
+          </svg>
+          @if (!sidebarRail()) {
+            Pièces reçues
+          }
+        </a>
+        <a
+          class="navigation-link"
+          routerLink="/design-system"
+          aria-label="Design System"
+          [attr.title]="sidebarRail() ? 'Design System' : null"
+          routerLinkActive="current"
+          ariaCurrentWhenActive="page"
+          (click)="navigationOpen.set(false)"
+        >
+          <span class="navigation-icon gallery-icon" aria-hidden="true"></span>
+          @if (!sidebarRail()) {
+            Design System
+          }
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <app-profile-button
+          [userName]="displayName()"
+          [userPhoto]="profilePhoto.photo() ?? userPhoto()"
+          [iconOnly]="sidebarRail()"
+          (click)="navigationOpen.set(false)"
+        />
+        <button
+          class="sidebar-icon-button sidebar-sign-out"
+          type="button"
+          aria-label="Se déconnecter"
+          title="Se déconnecter"
+          (click)="signOut.emit()"
+        >
+          <svg
+            class="sidebar-button-glyph"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3v8M17 6.4a7.5 7.5 0 1 1-10 0" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </mat-sidenav>
+
+  <mat-sidenav-content class="workspace-scroll">
+    @if (compact()) {
+      <header class="mobile-header">
+        <app-brand-logo />
+        <button
+          matButton="tonal"
+          type="button"
+          class="menu-button"
+          aria-controls="navigation-espace"
+          [attr.aria-expanded]="navigationOpen()"
+          (click)="navigationOpen.set(!navigationOpen())"
+        >
+          Menu
+        </button>
+      </header>
+    }
+    <main class="workspace-main">
+      <div class="workspace-content">
+        <router-outlet
+          [routerOutletData]="{
+            name: displayName(),
+            photo: userPhoto(),
+            email: userEmail(),
+            givenName: userGivenName(),
+            familyName: userFamilyName(),
+          }"
+        />
+      </div>
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

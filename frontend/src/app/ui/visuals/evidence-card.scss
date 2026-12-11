@@ -1,0 +1,233 @@
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.evidence {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: 0.9rem;
+  align-items: start;
+}
+
+.decision {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 20.75rem;
+  overflow-wrap: anywhere;
+}
+
+.decision-heading {
+  padding: 0.9rem 0.9rem 0.75rem;
+  border-block-end: var(--border-subtle);
+}
+
+h3,
+h4 {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-control);
+}
+
+.decision-heading h3 {
+  color: var(--ink-subtle);
+}
+
+.decision-reference {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.55rem;
+  margin-block-start: 0.25rem;
+}
+
+.decision-id {
+  color: var(--ink);
+  font-size: 1.45rem;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.decision-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.9rem;
+
+  p {
+    margin: 0.35rem 0 0;
+    color: var(--muted);
+  }
+}
+
+.decision-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-block-start: auto;
+}
+
+.processing-reason {
+  display: block;
+  margin-block-start: 0.75rem;
+}
+
+.checklist-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0.85rem;
+  margin-block-start: 0.9rem;
+}
+
+.processing-checklist {
+  ol {
+    list-style: none;
+    padding: 0;
+    margin: 0.4rem 0 0;
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.35rem 0.55rem;
+    padding-block: 0.45rem;
+    border-block-start: var(--border-subtle);
+    color: var(--muted);
+  }
+}
+
+.checklist-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.55rem;
+}
+
+.source-link,
+.source-row {
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover,
+  &[aria-pressed='true'] {
+    background-color: var(--wash);
+    border-color: var(--line-strong);
+  }
+
+  &:focus-visible {
+    outline: 1px solid var(--muted);
+    outline-offset: 2px;
+  }
+}
+
+.source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-block-size: 1.75rem;
+  padding-inline: 0.45rem;
+  border: var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  color: var(--ink-subtle);
+  font-size: var(--text-label);
+
+  svg {
+    inline-size: 0.8rem;
+  }
+}
+
+.records h3 {
+  margin-block: 0.2rem 0.55rem;
+}
+
+.sources {
+  display: grid;
+  gap: 0.4rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.source-row {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr) 1rem;
+  align-items: center;
+  gap: 0.55rem;
+  inline-size: 100%;
+  min-block-size: 3.15rem;
+  padding: 0.45rem 0.6rem;
+  line-height: 1.35;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.source-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.16rem;
+
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.source-origin {
+  color: var(--ink-subtle);
+  font-size: var(--text-label);
+}
+
+.source-state {
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+
+svg {
+  inline-size: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.25;
+  color: var(--muted);
+}
+
+.verified {
+  color: oklch(43% 0.1 152);
+}
+.pending {
+  color: oklch(53% 0.12 72);
+}
+
+@container (max-width: 32rem) {
+  .evidence {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .decision {
+    min-block-size: 15.5rem;
+  }
+}
+
+@container (min-width: 48rem) {
+  .evidence:has(.checklist-content > :nth-child(2)) {
+    grid-template-columns: minmax(0, 1fr) clamp(10rem, 19%, 17rem);
+  }
+
+  .checklist-content:has(> :nth-child(2)) {
+    grid-template-columns: minmax(12rem, 0.75fr) minmax(0, 1.35fr);
+  }
+}
+
+.decision.record-detail {
+  min-block-size: 0;
+}

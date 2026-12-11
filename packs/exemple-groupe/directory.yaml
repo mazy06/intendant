@@ -9,3 +9,7 @@ mappings:
     org_unit: exemple-france/bu-equipements
   - group: GRP-DE-EQUIPEMENTS
     org_unit: exemple-deutschland/bu-equipements
+  - group: GRP-ADMIN-LOCAL-FR
+    org_unit: exemple-france
+  - group: GRP-ADMIN-LOCAL-DE
+    org_unit: exemple-deutschland

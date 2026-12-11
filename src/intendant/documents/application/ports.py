@@ -3,17 +3,22 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from contextlib import AbstractContextManager
 from datetime import datetime
-from typing import Any, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 
-from intendant.documents.domain.document_type import DeclaredTypes
+from intendant.documents.domain.document_type import DeclaredTypes, DocumentType
 from intendant.documents.domain.einvoice import ElectronicInvoice
+from intendant.documents.domain.extraction import Box
 from intendant.documents.domain.ingestion import (
     IncomingFile,
     IngestionConfig,
     IngestionJob,
     SourceConfig,
 )
+
+if TYPE_CHECKING:
+    from intendant.documents.application.extraction import ExtractionReply
 
 Settlement = Literal["traite", "refuse", "ignore", "attente"]
 
@@ -33,6 +38,12 @@ class FieldsChecker(Protocol):
         self, schema: Mapping[str, Any], document: Mapping[str, Any]
     ) -> tuple[str, ...]:
         """Un message par champ en défaut, qui nomme le champ ; jamais sa valeur."""
+        ...
+
+    def verified_document(
+        self, schema: Mapping[str, Any], document: Mapping[str, Any]
+    ) -> dict[str, Any] | None:
+        """Écarte les propriétés invalides et renvoie le reste s'il respecte le schéma."""
         ...
 
 
@@ -135,3 +146,32 @@ class DocumentRunStarter(Protocol):
     def start(self, org_unit: str, inputs: dict[str, str]) -> str:
         """Démarre le traitement `document_recu` ; rend son identifiant."""
         ...
+
+
+class PositionedPdf(Protocol):
+    """Pages textuelles de l'original et coordonnées des citations attestées localement."""
+
+    @property
+    def pages(self) -> tuple[str, ...]: ...
+
+    def locate(self, page: int, quote: str) -> tuple[Box, ...]:
+        """Boîtes en points, origine haut-gauche. Vide si la citation est introuvable."""
+        ...
+
+
+class PositionedPdfReader(Protocol):
+    def open(self, content: bytes) -> AbstractContextManager[PositionedPdf]:
+        """Ouvre un PDF texte borné. Lève ExtractionUnavailableError si inexploitable."""
+        ...
+
+
+class DocumentExtractionModel(Protocol):
+    """Appels bornés de classification et d'extraction, via la passerelle du socle."""
+
+    def classify(
+        self, org_unit: str, pages: tuple[str, ...], types: tuple[DocumentType, ...]
+    ) -> ExtractionReply: ...
+
+    def extract(
+        self, org_unit: str, pages: tuple[str, ...], document_type: DocumentType
+    ) -> ExtractionReply: ...

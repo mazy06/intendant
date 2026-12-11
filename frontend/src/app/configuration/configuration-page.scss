@@ -1,28 +1,51 @@
-.unit {
-  min-width: 420px;
+:host {
+  --field-label-color: var(--ink-subtle);
 }
 
-.message {
-  margin: 16px 0;
+.unit-selector {
+  width: min(100%, 16rem);
+}
 
-  &.error {
-    border-color: var(--mat-sys-error);
-    color: var(--mat-sys-error);
-  }
+.unit-context {
+  color: var(--ink-subtle);
+}
 
-  &.warning {
-    border-color: var(--mat-sys-tertiary);
-  }
+.configuration-view {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem 0.25rem 0.25rem;
+}
+
+.tab-count {
+  margin-inline-start: 0.4rem;
+}
+
+.result-count {
+  margin: 0;
+  color: var(--ink-subtle);
+  font-size: var(--text-label);
+  padding: 0.65rem 0.8rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .parameters {
   width: 100%;
-}
+  min-width: 38rem;
+  table-layout: fixed;
 
-.locked-row {
-  background: var(--mat-sys-surface-container);
-}
+  .mat-mdc-cell {
+    overflow-wrap: anywhere;
+  }
 
-.locked {
-  white-space: nowrap;
+  .mat-column-chemin {
+    width: 34%;
+  }
+
+  .mat-column-origine {
+    width: 30%;
+  }
+
+  .mat-mdc-cell.mat-column-origine {
+    color: var(--ink-subtle);
+  }
 }

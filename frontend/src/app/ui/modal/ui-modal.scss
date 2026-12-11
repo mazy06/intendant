@@ -1,0 +1,28 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  --modal-gutter: clamp(1rem, 4vw, 1.25rem);
+}
+
+.modal-title {
+  margin: 0;
+  padding: 1.125rem var(--modal-gutter) 0.45rem;
+  overflow-wrap: anywhere;
+
+  &::before {
+    display: none;
+  }
+}
+
+.modal-content {
+  padding: 0 var(--modal-gutter) 0.125rem;
+  overflow-wrap: anywhere;
+}
+
+.modal-actions {
+  gap: 0.4rem;
+  min-block-size: 0;
+  padding: 1rem var(--modal-gutter) 1rem;
+  border: 0;
+}

@@ -1,0 +1,69 @@
+<section class="ui-panel modal-gallery" aria-labelledby="modal-gallery-title">
+  <h2 id="modal-gallery-title">Types de modales</h2>
+  <div class="modal-examples">
+    <button matButton="tonal" type="button" (click)="openPrompt(prompt, 'information')">
+      Information
+    </button>
+    <button matButton="tonal" type="button" (click)="openPrompt(prompt, 'confirmation')">
+      Confirmation
+    </button>
+    <button matButton="tonal" type="button" (click)="openForm(form)">Formulaire</button>
+    <button matButton="tonal" type="button" (click)="openPrompt(prompt, 'destructive')">
+      Action destructive
+    </button>
+  </div>
+  @if (feedback()) {
+    <p class="modal-feedback" role="status">{{ feedback() }}</p>
+  }
+</section>
+
+<ng-template #prompt let-data>
+  <app-ui-modal [title]="data.title">
+    {{ data.message }}
+    <ng-container modalActions>
+      @if (data.action) {
+        <button mat-button mat-dialog-close type="button">Annuler</button>
+        <button
+          mat-flat-button
+          [class.ui-danger-button]="data.destructive"
+          [mat-dialog-close]="true"
+          type="button"
+        >
+          {{ data.action }}
+        </button>
+      } @else {
+        <button matButton="tonal" mat-dialog-close type="button">Fermer</button>
+      }
+    </ng-container>
+  </app-ui-modal>
+</ng-template>
+
+<ng-template #form>
+  <app-ui-modal title="Renommer le dossier">
+    <div class="ui-field">
+      <label class="ui-field-label" for="modal-name">Nom du dossier</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <input
+          #nameInput
+          matInput
+          id="modal-name"
+          required
+          maxlength="80"
+          [value]="draft()"
+          (input)="draft.set(nameInput.value)"
+        />
+      </mat-form-field>
+    </div>
+    <ng-container modalActions>
+      <button mat-button mat-dialog-close type="button">Annuler</button>
+      <button
+        mat-flat-button
+        [disabled]="!draft().trim()"
+        [mat-dialog-close]="draft().trim()"
+        type="button"
+      >
+        Enregistrer
+      </button>
+    </ng-container>
+  </app-ui-modal>
+</ng-template>

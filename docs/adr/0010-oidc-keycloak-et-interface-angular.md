@@ -27,6 +27,6 @@ Les routes métier de l'API (S7) étaient ouvertes sur l'hôte local. Le cadrage
 
 ## Conséquences
 - Toute nouvelle route `/v1` reçoit l'identité par dépendance FastAPI ; les cas d'usage décident des droits, pas l'interface.
-- Recharger la page repasse par Keycloak (session SSO, sans saisie). Un BFF reste l'option si la politique de sécurité du client exige qu'aucun jeton n'atteigne le navigateur.
+- L'accueil affiche une action de connexion tant qu'aucun jeton valide n'est disponible. Après un rechargement, cette action reprend la session SSO Keycloak sans nouvelle saisie si elle est encore valide. Un BFF reste l'option si la politique de sécurité du client exige qu'aucun jeton n'atteigne le navigateur.
 - HTTPS est exigé hors `localhost` ; la démonstration reste en HTTP local.
 - `make check` exige Node (version dans `frontend/.nvmrc`).

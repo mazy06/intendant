@@ -1,0 +1,72 @@
+@use '@angular/material' as mat;
+
+.ui-modal-panel {
+  @include mat.dialog-overrides(
+    (
+      container-color: var(--paper),
+      container-shape: var(--radius-panel),
+      container-elevation-shadow: (
+        0 0 0 1px oklch(21% 0 0 / 0.08),
+        0 0.375rem 1.5rem oklch(21% 0 0 / 0.13),
+      ),
+      subhead-size: 0.975rem,
+      subhead-weight: var(--weight-regular),
+      subhead-tracking: normal,
+      subhead-line-height: 1.4,
+      supporting-text-size: var(--text-control),
+      supporting-text-color: var(--muted),
+      supporting-text-line-height: 1.55,
+      supporting-text-weight: 400,
+      supporting-text-tracking: normal,
+    )
+  );
+  @include mat.form-field-overrides(
+    (
+      outlined-outline-color: var(--line-strong),
+      outlined-focus-outline-color: var(--ink),
+    )
+  );
+
+  .modal-actions button.mat-mdc-button-base + button.mat-mdc-button-base {
+    margin-inline: 0;
+  }
+
+  .ui-danger-button {
+    @include mat.button-overrides(
+      (
+        filled-container-color: oklch(95% 0.026 25),
+        filled-label-text-color: oklch(40% 0.13 25),
+        filled-state-layer-color: oklch(40% 0.13 25),
+      )
+    );
+  }
+}
+
+@media (max-width: 640px) {
+  .ui-modal-panel {
+    @include mat.dialog-overrides(
+      (
+        supporting-text-size: var(--text-section),
+      )
+    );
+  }
+}
+
+.cdk-overlay-backdrop.ui-modal-backdrop {
+  background-color: oklch(21% 0 0 / 0.22);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ui-modal-panel .mat-mdc-dialog-container:not(.mdc-dialog--open, .mdc-dialog--closing) {
+    .mat-mdc-dialog-surface {
+      transform: translateY(0.25rem) scale(0.985);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-modal-panel :is(.mat-mdc-dialog-inner-container, .mat-mdc-dialog-surface),
+  .cdk-overlay-backdrop.ui-modal-backdrop {
+    transition: none;
+  }
+}

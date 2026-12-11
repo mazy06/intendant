@@ -52,6 +52,7 @@ def test_list_is_appended_without_duplicates() -> None:
     )
 
     assert result.configuration.value("sources") == ["intranet", "wiki", "intranet-bu"]
+    assert result.applied_overrides == {"sources": BU}
 
 
 def test_list_is_replaced_when_explicitly_requested() -> None:
@@ -132,6 +133,25 @@ def test_value_restated_by_a_lower_layer_takes_that_layer_as_origin() -> None:
     )
 
     assert result.configuration.origin("locale.currency") == GROUPE
+    assert result.applied_overrides == {}
+
+
+def test_override_origin_tracks_the_last_effective_change() -> None:
+    result = resolve_effective_configuration(
+        layer(BASE, inherited=10, frozen=1, locked=["frozen"]),
+        [
+            layer(GROUPE, inherited=10, introduced=20),
+            layer(ENTITE, inherited=8, introduced=15),
+            layer(BU, inherited=8, introduced=12, frozen=2, new_item=5),
+        ],
+        policy(),
+    )
+
+    assert result.applied_overrides == {"inherited": ENTITE, "introduced": BU}
+    assert result.configuration.origin("inherited") == BU
+    assert [(violation.path, violation.source) for violation in result.violations] == [
+        ("frozen", BU)
+    ]
 
 
 def test_locked_value_restated_keeps_the_origin_of_the_lock() -> None:

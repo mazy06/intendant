@@ -1,0 +1,75 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: block;
+  margin-block-start: 0.75rem;
+}
+
+h2 {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border-block-end: var(--border-subtle);
+  font-size: var(--text-section);
+}
+
+.advanced-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: start;
+  gap: 0.7rem 0.85rem;
+  padding: 0.65rem 0.75rem;
+}
+
+.advanced-notes {
+  grid-column: 1 / -1;
+}
+
+.advanced-toggles {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+
+  @include mat.slide-toggle-overrides(
+    (
+      label-text-size: var(--text-control),
+      track-height: 1.25rem,
+      track-width: 2rem,
+      track-outline-width: var(--border-width),
+      disabled-unselected-track-outline-width: var(--border-width),
+      selected-handle-size: 0.75rem,
+      unselected-handle-size: 0.75rem,
+      pressed-handle-size: 0.875rem,
+      unselected-handle-horizontal-margin: 0 0.25rem,
+      unselected-pressed-handle-horizontal-margin: 0 0.1875rem,
+      selected-handle-horizontal-margin: 0 1rem,
+      selected-pressed-handle-horizontal-margin: 0 0.9375rem,
+      state-layer-size: var(--control-height),
+    )
+  );
+}
+
+.ui-file-input {
+  width: 100%;
+  min-inline-size: 0;
+  block-size: var(--control-height);
+  padding-inline-end: 0.6rem;
+  border: var(--border-width) solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-control);
+
+  &::file-selector-button {
+    block-size: 100%;
+    margin-inline-end: 0.6rem;
+    padding-inline: var(--button-padding-inline);
+    border: 0;
+    border-inline-end: var(--border-subtle);
+    background-color: var(--wash);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+}

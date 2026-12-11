@@ -41,6 +41,7 @@ class Parametre(BaseModel):
     chemin: str
     valeur: JsonValue
     origine: str
+    origine_surcharge: str | None
     secret: bool
     verrouille: bool
     verrouille_par: str | None
@@ -117,6 +118,7 @@ def _describe(uo: str, resolution: Resolution) -> ConfigurationEffective:
                 chemin=path,
                 valeur=MASK if path in secrets else _JSON.validate_python(values[path]),
                 origine=configuration.origin(path),
+                origine_surcharge=resolution.applied_overrides.get(path),
                 secret=path in secrets,
                 verrouille=configuration.locked_by(path) is not None,
                 verrouille_par=configuration.locked_by(path),

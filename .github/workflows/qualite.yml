@@ -128,3 +128,45 @@ jobs:
       - name: SonarQube non configuré
         if: env.SONAR_TOKEN == ''
         run: echo "::warning::SonarQube ignoré, secrets SONAR_HOST_URL et SONAR_TOKEN absents."
+
+  playwright:
+    name: Tests navigateur (Playwright)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: intendant-pr-e2e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Installer Playwright et Chromium
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps --only-shell chromium
+
+      - name: Démarrer Intendant et Keycloak
+        run: docker compose up --build --wait --wait-timeout 240 web
+
+      - name: Exécuter les tests navigateur
+        run: |
+          password="$(docker compose exec -T keycloak /bin/bash -ec '. /run/demo/intendant-admin.env && printf "%s" "$INTENDANT_LOCAL_ADMIN_PASSWORD"')"
+          test -n "$password"
+          printf '::add-mask::%s\n' "$password"
+          INTENDANT_E2E_PASSWORD="$password" npm --prefix frontend run test:e2e -- --workers=1
+
+      - name: Journaux des services en cas d'échec
+        if: failure()
+        run: docker compose logs --no-color --tail 100 web api keycloak
+
+      - name: Arrêter la démonstration éphémère
+        if: always()
+        run: docker compose down --volumes

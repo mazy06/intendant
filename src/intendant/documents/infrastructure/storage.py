@@ -11,6 +11,7 @@ from pathlib import Path
 
 from minio import Minio
 from minio.error import S3Error
+from urllib3.exceptions import HTTPError
 
 
 class FileSystemDocumentStore:
@@ -47,6 +48,8 @@ class S3DocumentStore:
             )
         except S3Error as error:
             raise OSError(f"stockage S3 : {error.code}") from error
+        except HTTPError:
+            raise OSError("stockage S3 injoignable") from None
 
     def get(self, key: str) -> bytes:
         try:
@@ -55,6 +58,8 @@ class S3DocumentStore:
             if error.code == "NoSuchKey":
                 raise KeyError(key) from error
             raise OSError(f"stockage S3 : {error.code}") from error
+        except HTTPError:
+            raise OSError("stockage S3 injoignable") from None
         try:
             return bytes(response.read())
         finally:

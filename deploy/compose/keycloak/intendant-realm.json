@@ -2,6 +2,9 @@
   "realm": "intendant",
   "displayName": "Intendant (démonstration)",
   "enabled": true,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["fr", "en"],
+  "defaultLocale": "fr",
   "sslRequired": "external",
   "registrationAllowed": false,
   "resetPasswordAllowed": false,
@@ -49,11 +52,71 @@
             "id.token.claim": "false",
             "introspection.token.claim": "true"
           }
+        },
+        {
+          "name": "nom-affiche",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-full-name-mapper",
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "false"
+          }
+        },
+        {
+          "name": "prenom-profil",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "firstName",
+            "claim.name": "given_name",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false"
+          }
+        },
+        {
+          "name": "nom-profil",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "lastName",
+            "claim.name": "family_name",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false"
+          }
+        },
+        {
+          "name": "photo-profil",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "picture",
+            "claim.name": "picture",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false"
+          }
         }
       ]
     }
   ],
   "users": [
+    {
+      "username": "admin@intendant.test",
+      "email": "admin@intendant.test",
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "Local",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${INTENDANT_LOCAL_ADMIN_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
     {
       "username": "alice.martin@exemple-industries.test",
       "email": "alice.martin@exemple-industries.test",

@@ -5,7 +5,24 @@ export const routes: Routes = [
     path: '',
     loadComponent: () =>
       import('./configuration/configuration-page').then((m) => m.ConfigurationPage),
-    title: 'Configuration effective — Intendant',
+    title: 'Intendant',
+  },
+  {
+    path: 'pieces-recues',
+    loadComponent: () =>
+      import('./documents/received-pieces-page').then((m) => m.ReceivedPiecesPage),
+    title: 'Pièces reçues · Intendant',
+  },
+  {
+    path: 'profil',
+    loadComponent: () => import('./workspace/profile/profile-page').then((m) => m.ProfilePage),
+    title: 'Mon profil · Intendant',
+  },
+  {
+    path: 'design-system',
+    loadComponent: () =>
+      import('./design-system/design-system-page').then((m) => m.DesignSystemPage),
+    title: 'Design System · Intendant',
   },
   { path: '**', redirectTo: '' },
 ];

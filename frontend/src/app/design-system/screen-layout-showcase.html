@@ -1,0 +1,215 @@
+<section aria-labelledby="titre-gabarit">
+  <header class="layout-heading">
+    <h2 id="titre-gabarit">Gabarit d’écran de travail</h2>
+    <mat-radio-group
+      class="ui-choice-group"
+      aria-label="Largeur de l’aperçu"
+      [value]="narrow()"
+      (change)="setViewport($event.value)"
+    >
+      <mat-radio-button [value]="false">Large</mat-radio-button>
+      <mat-radio-button [value]="true">Étroit</mat-radio-button>
+    </mat-radio-group>
+  </header>
+
+  <div class="ui-panel layout-preview" [class.layout-narrow]="narrow()">
+    @if (narrow()) {
+      <div class="preview-top">
+        <span class="intendant-brand">Intendant</span>
+        <button
+          matButton="tonal"
+          type="button"
+          aria-controls="preview-navigation"
+          [attr.aria-expanded]="menuOpen()"
+          (click)="menuOpen.set(!menuOpen())"
+        >
+          {{ menuOpen() ? 'Fermer' : 'Menu' }}
+        </button>
+      </div>
+    }
+    <aside id="preview-navigation" class="preview-sidebar" [hidden]="narrow() && !menuOpen()">
+      @if (!narrow()) {
+        <span class="intendant-brand">Intendant</span>
+      }
+      <ul aria-label="Exemple de navigation">
+        <li>Espace de travail</li>
+        <li aria-current="page">Dossiers</li>
+      </ul>
+      <span class="preview-session">Session locale</span>
+    </aside>
+    <div
+      class="preview-main"
+      role="region"
+      aria-label="Contenu de l’écran de démonstration"
+      tabindex="0"
+    >
+      @if (selected(); as document) {
+        <button mat-button type="button" class="preview-back" (click)="backToList()">
+          <span aria-hidden="true">←</span> Retour aux pièces
+        </button>
+        <header class="ui-page-heading ui-page-heading-with-actions">
+          <div>
+            <div class="preview-piece-heading">
+              <h3 #detailHeading tabindex="-1">{{ document.title }}</h3>
+              <span
+                class="ui-status"
+                [class.ui-status-success]="document.verified"
+                [class.ui-status-warning]="!document.verified"
+                role="status"
+                >{{ document.verified ? 'Vérifiée' : 'À vérifier' }}</span
+              >
+            </div>
+            <p>{{ document.reference }} · Unité Nord</p>
+          </div>
+          <div class="preview-actions">
+            <button
+              mat-button
+              type="button"
+              [disabled]="detailTab() === 1"
+              (click)="detailTab.set(1)"
+            >
+              Voir l’activité
+            </button>
+            <button matButton="tonal" type="button" (click)="toggleVerification(document)">
+              {{ document.verified ? 'Remettre à vérifier' : 'Marquer comme vérifiée' }}
+            </button>
+          </div>
+        </header>
+        <mat-tab-group
+          class="ui-tabs"
+          aria-label="Vues de la pièce"
+          mat-align-tabs="start"
+          [mat-stretch-tabs]="false"
+          animationDuration="0ms"
+          [selectedIndex]="detailTab()"
+          (selectedIndexChange)="detailTab.set($event)"
+        >
+          <mat-tab label="Informations">
+            <div class="preview-tab-body preview-grid">
+              <section class="ui-panel preview-card" aria-label="Fichier">
+                <h4>Fichier</h4>
+                <dl class="preview-fields">
+                  <div>
+                    <dt>Référence</dt>
+                    <dd>{{ document.reference }}</dd>
+                  </div>
+                  <div>
+                    <dt>Format</dt>
+                    <dd>{{ document.format }}</dd>
+                  </div>
+                </dl>
+              </section>
+              <section class="ui-panel preview-card" aria-label="Dossier">
+                <h4>Dossier</h4>
+                <dl class="preview-fields">
+                  <div>
+                    <dt>Unité</dt>
+                    <dd>Nord</dd>
+                  </div>
+                  <div>
+                    <dt>Ajoutée le</dt>
+                    <dd>{{ document.addedOn }}</dd>
+                  </div>
+                </dl>
+              </section>
+            </div>
+          </mat-tab>
+          <mat-tab label="Activité">
+            <div class="preview-tab-body">
+              <ul class="ui-panel preview-card preview-activity" aria-label="Activité de la pièce">
+                @for (event of document.activity; track $index) {
+                  <li>{{ event }}</li>
+                }
+              </ul>
+            </div>
+          </mat-tab>
+        </mat-tab-group>
+      } @else {
+        <header class="ui-page-heading ui-page-heading-with-actions">
+          <div>
+            <h3 #listHeading tabindex="-1">Dossiers fournisseurs</h3>
+            <p>Unité Nord · Décembre 2026</p>
+          </div>
+          <button
+            matButton="tonal"
+            type="button"
+            [attr.aria-controls]="documentsTab() ? 'preview-filter' : null"
+            [attr.aria-expanded]="documentsTab() ? filterOpen() : null"
+            [disabled]="!documentsTab()"
+            (click)="filterOpen.set(!filterOpen())"
+          >
+            {{ filterOpen() ? 'Masquer le filtre' : 'Filtrer' }}
+          </button>
+        </header>
+        <mat-tab-group
+          mat-align-tabs="start"
+          [mat-stretch-tabs]="false"
+          animationDuration="0ms"
+          aria-label="Vues du dossier"
+          class="ui-tabs"
+          (selectedIndexChange)="documentsTab.set($event === 0)"
+        >
+          <mat-tab label="Pièces">
+            <div class="preview-tab-body">
+              <div
+                class="ui-view-filters preview-filter"
+                id="preview-filter"
+                [hidden]="!filterOpen()"
+              >
+                <app-ui-search-field
+                  fieldId="preview-document-query"
+                  label="Nom du document"
+                  [(value)]="filter"
+                />
+                <mat-checkbox
+                  [checked]="verifiedOnly()"
+                  (change)="verifiedOnly.set($event.checked)"
+                >
+                  Pièces vérifiées uniquement
+                </mat-checkbox>
+              </div>
+              @if (documents().length) {
+                <ul class="preview-grid preview-documents" aria-label="Pièces du dossier">
+                  @for (document of documents(); track document.id) {
+                    <li>
+                      <button
+                        #documentButton
+                        type="button"
+                        class="ui-panel preview-card preview-document"
+                        [attr.data-document-id]="document.id"
+                        (click)="openDocument(document.id)"
+                      >
+                        <span class="preview-document-copy">
+                          <span>{{ document.title }}</span>
+                          <span class="preview-reference">{{ document.reference }}</span>
+                        </span>
+                        <span
+                          class="ui-status"
+                          [class.ui-status-success]="document.verified"
+                          [class.ui-status-warning]="!document.verified"
+                          >{{ document.verified ? 'Vérifiée' : 'À vérifier' }}</span
+                        >
+                        <span aria-hidden="true">›</span>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <app-ui-view-state kind="no-results" message="Aucune pièce trouvée." />
+              }
+            </div>
+          </mat-tab>
+          <mat-tab label="Activité">
+            <div class="preview-tab-body">
+              <ul class="ui-panel preview-card preview-activity" aria-label="Activité du dossier">
+                @for (event of activities(); track $index) {
+                  <li>{{ event }}</li>
+                }
+              </ul>
+            </div>
+          </mat-tab>
+        </mat-tab-group>
+      }
+    </div>
+  </div>
+</section>

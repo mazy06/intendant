@@ -5,6 +5,7 @@ import { JsonValue } from '../models/json-value';
 export interface Parametre {
   chemin: string;
   origine: string;
+  origine_surcharge: string | null;
   secret: boolean;
   valeur: JsonValue;
   verrouille: boolean;

@@ -2,21 +2,25 @@
 
 from __future__ import annotations
 
+import sqlite3
 import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+import psycopg
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph, StateGraph
-from langgraph.types import Command, Durability
+from langgraph.types import Command, Durability, StateSnapshot
 
 from intendant.socle.orchestration.application.use_cases import StepJournal
 from intendant.socle.orchestration.domain.run import (
     Decision,
     DecisionRefusedError,
     InvalidRunRequestError,
+    OrchestrationError,
+    RunInspection,
     RunRequest,
     RunState,
     RunStatus,
@@ -93,10 +97,75 @@ class LangGraphRunner:
             outcome=values.get("decision"),
         )
 
+    def inspect_runs(
+        self, workflow: str, units: set[str], offset: int, limit: int
+    ) -> list[RunInspection]:
+        """Dernier état par traitement, dans l'ordre des derniers checkpoints enregistrés."""
+        graph = self._graphs[workflow]
+        try:
+            configs = self._recent_runs(workflow, units, offset, limit)
+            return [_inspection(graph.get_state(config)) for config in configs]
+        except (psycopg.Error, sqlite3.Error):
+            raise OrchestrationError("base des traitements indisponible") from None
+
+    def inspect_run(self, workflow: str, run_id: str, units: set[str]) -> RunInspection | None:
+        try:
+            saved = self._checkpointer.get_tuple(_config(run_id))
+            if saved is not None:
+                values = saved.checkpoint["channel_values"]
+                if values.get("workflow") == workflow and values.get("org_unit") in units:
+                    return _inspection(self._graphs[workflow].get_state(saved.config))
+        except (psycopg.Error, sqlite3.Error):
+            raise OrchestrationError("base des traitements indisponible") from None
+        return None
+
+    def _recent_runs(
+        self, workflow: str, units: set[str], offset: int, limit: int
+    ) -> list[RunnableConfig]:
+        selected: list[RunnableConfig] = []
+        seen: set[str] = set()
+        before: RunnableConfig | None = None
+        while len(selected) < limit:
+            # Borne la quantité de checkpoints chargés d'un coup par le checkpointer Postgres.
+            batch = list(self._checkpointer.list(None, before=before, limit=128))
+            if not batch:
+                break
+            before = batch[-1].config
+            for saved in batch:
+                values = saved.checkpoint["channel_values"]
+                run_id = values.get("run_id")
+                if (
+                    values.get("workflow") != workflow
+                    or values.get("org_unit") not in units
+                    or not isinstance(run_id, str)
+                    or run_id in seen
+                ):
+                    continue
+                seen.add(run_id)
+                if len(seen) > offset:
+                    selected.append(saved.config)
+                    if len(selected) == limit:
+                        break
+        return selected
+
 
 class UuidRunIds:
     def new(self, workflow: str) -> str:
         return f"{workflow}-{uuid.uuid4().hex}"
+
+
+def _inspection(snapshot: StateSnapshot) -> RunInspection:
+    values = snapshot.values
+    return RunInspection(
+        run_id=values["run_id"],
+        org_unit=values["org_unit"],
+        inputs=values["inputs"],
+        data=values.get("data", {}),
+        step=snapshot.next[0] if snapshot.next else None,
+        waiting=any(task.interrupts for task in snapshot.tasks),
+        failed=any(task.error is not None for task in snapshot.tasks),
+        outcome=values.get("decision"),
+    )
 
 
 def _config(run_id: str) -> RunnableConfig:

@@ -141,6 +141,8 @@ class EffectiveConfiguration:
 class Resolution:
     configuration: EffectiveConfiguration
     violations: tuple[ConfigViolation, ...]
+    # Dernier fichier qui a effectivement modifié chaque valeur héritée.
+    applied_overrides: Mapping[str, str] = field(default_factory=dict)
 
 
 LOCKED_KEY = "locked"
@@ -275,6 +277,7 @@ class _Merger:
         self._policy = policy
         self._values: dict[str, ConfigValue] = {}
         self._origins: dict[str, str] = {}
+        self._applied_overrides: dict[str, str] = {}
         self._sections: set[str] = set()
         self._locks: dict[str, str] = {}
         self._violations: list[ConfigViolation] = []
@@ -313,6 +316,8 @@ class _Merger:
             if merged != current:
                 raise _RejectedError(f"valeur verrouillée par {lock_owner}")
             return  # répéter un verrou ne change pas son origine
+        if merged != current:
+            self._applied_overrides[path] = source
         # Une couche qui répète la valeur héritée la revendique : l'origine affichée est
         # le fichier le plus bas qui la déclare, c'est là qu'il faudrait la modifier.
         self._values[path] = merged
@@ -334,4 +339,4 @@ class _Merger:
         configuration = EffectiveConfiguration(
             dict(self._values), dict(self._origins), dict(self._locks), tuple(self._sources)
         )
-        return Resolution(configuration, tuple(self._violations))
+        return Resolution(configuration, tuple(self._violations), dict(self._applied_overrides))

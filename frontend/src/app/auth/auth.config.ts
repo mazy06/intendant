@@ -15,6 +15,7 @@ export const authConfig: AuthConfig = {
   requireHttps: 'remoteOnly',
   strictDiscoveryDocumentValidation: true,
   useSilentRefresh: false,
+  preserveRequestedRoute: true,
   showDebugInformation: false,
 };
 

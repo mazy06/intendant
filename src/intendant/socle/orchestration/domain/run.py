@@ -6,6 +6,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
+from typing import Any
 
 _WORKFLOW = re.compile(r"[a-z][a-z0-9_]*")
 _ORG_UNIT = re.compile(r"(?:[a-z0-9-]+(?:/[a-z0-9-]+)*)?")
@@ -62,6 +63,18 @@ class RunState:
     org_unit: str
     status: RunStatus
     step: str | None
+    outcome: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class RunInspection:
+    run_id: str
+    org_unit: str
+    inputs: Mapping[str, str]
+    data: Mapping[str, Any]
+    step: str | None
+    waiting: bool
+    failed: bool
     outcome: str | None
 
 

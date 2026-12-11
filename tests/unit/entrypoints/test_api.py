@@ -3,18 +3,23 @@
 from __future__ import annotations
 
 import shutil
+from base64 import b64encode
 from collections.abc import Iterator
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from typer.testing import CliRunner
 
 from intendant.bootstrap.api import create_app
 from intendant.bootstrap.cli import app as cli
+from intendant.bootstrap.ingestion import build_ingestion_services, document_store
 from intendant.bootstrap.services import build_pack_services, build_scim_source
+from intendant.documents.domain.ingestion import IngestionJob, Mime, fingerprint, storage_key
 from tests.fakes.oidc import FakeProvider, fake_provider, oidc_env
 
 pytestmark = pytest.mark.unit
@@ -58,6 +63,176 @@ def _get(
 ) -> httpx.Response:
     headers = {"Authorization": f"Bearer {provider.token(user)}"}
     return _client(pack, **oidc_env(provider)).get(url, params=params, headers=headers)
+
+
+def test_pieces_recues_lit_les_traitements_persistes_dans_le_perimetre(
+    imported: Path, provider: FakeProvider
+) -> None:
+    env = {"OTEL_SDK_DISABLED": "true"}
+    storage = document_store(imported, env)
+    ingestion = build_ingestion_services(imported, env)
+    try:
+        run_ids = []
+        content = b"<?xml version='1.0'?><document/>"
+        refused = b"<?xml version='1.0'?><!DOCTYPE document><document/>"
+        for unit, document in (
+            (FR_SERVICES, content),
+            ("exemple-deutschland/bu-equipements", content),
+            (FR_SERVICES, refused),
+        ):
+            digest = fingerprint(document)
+            key = storage_key(unit, digest)
+            storage.put(key, document, Mime.XML)
+            run_ids.append(
+                ingestion.process.execute(IngestionJob(unit, "depot", digest, key, Mime.XML))
+            )
+    finally:
+        ingestion.close()
+
+    url = "/v1/pieces-recues"
+    assert _client(imported, **oidc_env(provider)).get(url).status_code == 401
+    result = _get(imported, provider, url)
+    assert result.status_code == 200
+    assert result.headers["cache-control"] == "no-store"
+    stopped, waiting = result.json()["pieces"]
+    assert (stopped["id"], waiting["id"]) == (run_ids[2], run_ids[0])
+    assert stopped["statut"] == "arrete"
+    assert "XML a été refusé" in stopped["motif"]
+    assert [step["statut"] for step in stopped["etapes"]] == [
+        "terminee",
+        "bloquee",
+        "non_executee",
+        "non_executee",
+    ]
+    assert waiting["statut"] == "attente_extraction"
+    assert waiting["reference"] == fingerprint(content)[:12]
+    assert waiting["motif"] is None
+    assert [step["statut"] for step in waiting["etapes"]] == [
+        "terminee",
+        "terminee",
+        "en_attente",
+        "a_venir",
+    ]
+    assert _get(imported, provider, url, page="2").json()["pieces"] == []
+    assert _get(imported, provider, url, user="inconnu@example.test").json()["pieces"] == []
+
+
+def test_local_demo_administrator_reads_both_entities(
+    imported: Path, provider: FakeProvider
+) -> None:
+    admin = "admin@intendant.test"
+    listing = _get(imported, provider, "/v1/unites-organisationnelles", user=admin)
+    assert listing.status_code == 200
+    assert len(listing.json()["unites"]) == 6
+
+    for uo in ("exemple-france", "exemple-deutschland"):
+        response = _get(imported, provider, "/v1/configuration-effective", user=admin, uo=uo)
+        assert response.status_code == 200
+        assert response.json()["uo"] == uo
+
+
+def test_original_piece_requires_unit_access_and_preserves_bytes(
+    imported: Path, provider: FakeProvider
+) -> None:
+    content = b"<?xml version='1.0'?><!DOCTYPE document><document/>"
+    digest = fingerprint(content)
+    key = storage_key(FR_SERVICES, digest)
+    env = {"OTEL_SDK_DISABLED": "true"}
+    document_store(imported, env).put(key, content, Mime.XML)
+    ingestion = build_ingestion_services(imported, env)
+    try:
+        run = ingestion.process.execute(IngestionJob(FR_SERVICES, "depot", digest, key, Mime.XML))
+    finally:
+        ingestion.close()
+
+    url = f"/v1/pieces-recues/{run}/original"
+    assert _client(imported, **oidc_env(provider)).get(url).status_code == 401
+    assert _get(imported, provider, url, user=CLARA).status_code == 404
+    result = _get(imported, provider, url)
+    assert result.status_code == 200
+    assert result.content == content
+    assert result.headers["content-type"] == "text/plain; charset=utf-8"
+    assert result.headers["cache-control"] == "no-store"
+    assert result.headers["x-content-type-options"] == "nosniff"
+
+
+def test_profile_name_is_private_and_does_not_change_account_identity(
+    pack: Path, provider: FakeProvider
+) -> None:
+    url = "/v1/profil/nom"
+    env = oidc_env(provider)
+    auth = {"Authorization": f"Bearer {provider.token(BRUNO)}"}
+    other_auth = {"Authorization": f"Bearer {provider.token(CLARA, subject='another-subject')}"}
+    client = _client(pack, **env)
+    payload = {"given_name": "  Aïcha  ", "family_name": "Ben Ali"}
+    saved = {"given_name": "Aïcha", "family_name": "Ben Ali"}
+
+    assert client.put(url, json=payload).status_code == 401
+    assert client.get(url, headers=auth).json() is None
+    assert client.put(url, headers=auth, json=payload).json() == saved
+    assert (
+        client.put(url, headers=auth, json={"given_name": " ", "family_name": ""}).status_code
+        == 422
+    )
+    reopened = _client(pack, **env)
+    # Le même sujet retrouve son nom même si son adresse a changé chez le fournisseur.
+    changed_email = {"Authorization": f"Bearer {provider.token('autre@exemple.test')}"}
+    assert reopened.get(url, headers=changed_email).json() == saved
+    assert reopened.get(url, headers=other_auth).json() is None
+
+
+def test_profile_photo_is_persistent_and_private(pack: Path, provider: FakeProvider) -> None:
+    url = "/v1/profil/photo"
+    env = oidc_env(provider)
+    auth = {"Authorization": f"Bearer {provider.token(BRUNO)}"}
+    other_auth = {"Authorization": f"Bearer {provider.token(CLARA, subject='another-subject')}"}
+    client = _client(pack, **env)
+    with BytesIO() as data:
+        Image.new("RGB", (16, 16)).save(data, format="JPEG")
+        photo = {"jpeg": b64encode(data.getvalue()).decode()}
+
+    assert client.put(url, json=photo).status_code == 401
+    assert client.get(url, headers=auth).json() == {"jpeg": None, "default_avatar": False}
+    assert client.put(url, headers=auth, json=photo).status_code == 204
+    assert client.put(url, headers=auth, json={"jpeg": "bm90IGEgSlBFRw=="}).status_code == 422
+
+    reopened = _client(pack, **env)
+    response = reopened.get(url, headers=auth)
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {**photo, "default_avatar": False}
+    assert reopened.get(url, headers=other_auth).json() == {"jpeg": None, "default_avatar": False}
+    assert reopened.delete(url).status_code == 401
+    assert reopened.delete(url, headers=other_auth).status_code == 204
+    assert reopened.get(url, headers=auth).json() == {**photo, "default_avatar": False}
+    assert reopened.delete(url, headers=auth).status_code == 204
+    assert _client(pack, **env).get(url, headers=auth).json() == {
+        "jpeg": None,
+        "default_avatar": True,
+    }
+    assert reopened.put(url, headers=auth, json=photo).status_code == 204
+    assert reopened.get(url, headers=auth).json() == {**photo, "default_avatar": False}
+
+
+def test_configuration_exposes_only_effective_override_origins(
+    imported: Path, provider: FakeProvider
+) -> None:
+    response = _get(
+        imported,
+        provider,
+        "/v1/configuration-effective",
+        user=CLARA,
+        uo="exemple-deutschland/bu-equipements",
+    )
+
+    assert response.status_code == 200
+    parameters = {parameter["chemin"]: parameter for parameter in response.json()["parametres"]}
+    amount = parameters["products.documents.max_auto_amount"]
+    assert amount["valeur"] == 2000
+    assert amount["origine_surcharge"] == "overlays/exemple-deutschland/_entite.yaml"
+    assert parameters["security.audit"]["origine_surcharge"] is None
+    endpoint = parameters["connectors.erp.endpoint"]
+    assert endpoint["valeur"] == "***"
+    assert "env://" not in response.text
 
 
 def test_without_oidc_configuration_business_routes_are_closed(imported: Path) -> None:

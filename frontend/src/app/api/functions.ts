@@ -9,3 +9,17 @@ export type { LireConfigurationEffective$Params as LireConfigurationEffective$Pa
 export { lireConfigurationEffective as lireConfigurationEffective } from './fn/configuration/lire-configuration-effective';
 export type { ListerUnitesConsultables$Params as ListerUnitesConsultables$Params } from './fn/configuration/lister-unites-consultables';
 export { listerUnitesConsultables as listerUnitesConsultables } from './fn/configuration/lister-unites-consultables';
+export type { ListerPiecesRecues$Params as ListerPiecesRecues$Params } from './fn/documents/lister-pieces-recues';
+export { listerPiecesRecues as listerPiecesRecues } from './fn/documents/lister-pieces-recues';
+export type { LirePieceOriginale$Params as LirePieceOriginale$Params } from './fn/documents/lire-piece-originale';
+export { lirePieceOriginale as lirePieceOriginale } from './fn/documents/lire-piece-originale';
+export type { LireNomProfil$Params as LireNomProfil$Params } from './fn/profil/lire-nom-profil';
+export { lireNomProfil as lireNomProfil } from './fn/profil/lire-nom-profil';
+export type { ModifierNomProfil$Params as ModifierNomProfil$Params } from './fn/profil/modifier-nom-profil';
+export { modifierNomProfil as modifierNomProfil } from './fn/profil/modifier-nom-profil';
+export type { LirePhotoProfil$Params as LirePhotoProfil$Params } from './fn/profil/lire-photo-profil';
+export { lirePhotoProfil as lirePhotoProfil } from './fn/profil/lire-photo-profil';
+export type { ModifierPhotoProfil$Params as ModifierPhotoProfil$Params } from './fn/profil/modifier-photo-profil';
+export { modifierPhotoProfil as modifierPhotoProfil } from './fn/profil/modifier-photo-profil';
+export type { RetirerPhotoProfil$Params as RetirerPhotoProfil$Params } from './fn/profil/retirer-photo-profil';
+export { retirerPhotoProfil as retirerPhotoProfil } from './fn/profil/retirer-photo-profil';

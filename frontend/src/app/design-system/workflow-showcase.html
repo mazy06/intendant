@@ -1,0 +1,63 @@
+<mat-tab-group
+  class="ui-tabs workflow-gallery"
+  aria-label="Motifs métier"
+  mat-align-tabs="start"
+  [mat-stretch-tabs]="false"
+  [preserveContent]="true"
+  animationDuration="0ms"
+>
+  <mat-tab label="Rapprochement">
+    <ng-template matTabContent>
+      <section class="workflow-example" aria-labelledby="titre-rapprochement">
+        <h2 id="titre-rapprochement">Rapprochement de factures</h2>
+        <app-ui-reconciliation [rows]="invoices" />
+      </section>
+    </ng-template>
+  </mat-tab>
+  <mat-tab label="Rapport">
+    <ng-template matTabContent>
+      <section class="workflow-example" aria-labelledby="titre-rapport">
+        <h2 id="titre-rapport">Aperçu de rapport</h2>
+        <app-ui-report-preview
+          title="Synthèse de trésorerie"
+          period="Atelier Nord · Novembre 2026"
+          [sources]="sources()"
+          [figures]="figures"
+          [total]="total"
+          (sourceChanged)="updateSource($event)"
+        />
+      </section>
+    </ng-template>
+  </mat-tab>
+  <mat-tab label="Revue">
+    <ng-template matTabContent>
+      <section class="workflow-example" aria-labelledby="titre-revue">
+        <h2 id="titre-revue">Préparation d’une revue</h2>
+        <app-ui-review-summary
+          allocationLabel="Répartition du budget"
+          allocationTotal="120 k€"
+          [shares]="shares"
+          title="Point de clôture"
+          dateTime="2026-12-17T10:30"
+          dateLabel="17 déc. à 10 h 30"
+          attendees="3 participants"
+          [tasks]="reviewTasks()"
+          (taskChanged)="updateTask($event)"
+        />
+      </section>
+    </ng-template>
+  </mat-tab>
+  <mat-tab label="Justificatifs">
+    <ng-template matTabContent>
+      <section class="workflow-example" aria-labelledby="titre-justificatifs">
+        <h2 id="titre-justificatifs">Suivi des justificatifs</h2>
+        <app-ui-evidence-progress
+          [items]="evidence()"
+          dueDate="2026-12-18"
+          dueLabel="18 déc."
+          (verificationChanged)="updateEvidence($event)"
+        />
+      </section>
+    </ng-template>
+  </mat-tab>
+</mat-tab-group>
