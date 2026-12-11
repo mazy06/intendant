@@ -101,7 +101,7 @@ def _users(profile: Profile, rng: random.Random) -> tuple[DemoUser, ...]:
     users = [
         DemoUser(
             p.id,
-            user_name(p.given_name, p.family_name),
+            p.user_name or user_name(p.given_name, p.family_name),
             p.given_name,
             p.family_name,
             p.language,
