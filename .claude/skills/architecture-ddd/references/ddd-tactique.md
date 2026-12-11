@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
 
-from morphic.shared_kernel.errors import DomainError
+from intendant.shared_kernel.errors import DomainError
 
 
 class Currency(StrEnum):
@@ -66,13 +66,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from morphic.documents.domain.events import (
+from intendant.documents.domain.events import (
     DocumentEvent, DocumentExtracted, DocumentSentToReview, DocumentAutoValidated,
 )
-from morphic.documents.domain.policy import AutomationPolicy
-from morphic.documents.domain.values import DocumentId, ExtractedFields
-from morphic.shared_kernel.errors import DomainError
-from morphic.shared_kernel.ids import OrgUnitId
+from intendant.documents.domain.policy import AutomationPolicy
+from intendant.documents.domain.values import DocumentId, ExtractedFields
+from intendant.shared_kernel.errors import DomainError
+from intendant.shared_kernel.ids import OrgUnitId
 
 
 class DocumentStatus(StrEnum):

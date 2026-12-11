@@ -14,10 +14,10 @@ import pytest
 from fastapi.testclient import TestClient
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from morphic.bootstrap.api import create_app
-from morphic.bootstrap.services import AUDIT_LOG, build_pack_services, build_scim_source
-from morphic.socle.audit.infrastructure.jsonl_log import JsonlAuditLog
-from morphic.socle.audit.public import AuditEvent
+from intendant.bootstrap.api import create_app
+from intendant.bootstrap.services import AUDIT_LOG, build_pack_services, build_scim_source
+from intendant.socle.audit.infrastructure.jsonl_log import JsonlAuditLog
+from intendant.socle.audit.public import AuditEvent
 from tests.fakes.oidc import FakeProvider, fake_provider, oidc_env
 from tests.fakes.tcp import line_server
 
@@ -61,12 +61,12 @@ def monde() -> Iterator[Monde]:
 @given("l'API servant le pack du groupe Exemple Industries, son annuaire importé")
 def api(monde: Monde, tmp_path: Path) -> None:
     pack = tmp_path / "exemple-groupe"
-    shutil.copytree(DEMO_PACK, pack, ignore=shutil.ignore_patterns(".morphic"))
+    shutil.copytree(DEMO_PACK, pack, ignore=shutil.ignore_patterns(".intendant"))
     services = build_pack_services(
-        pack, {"OTEL_SDK_DISABLED": "true", "MORPHIC_ACTOR": "local:test"}
+        pack, {"OTEL_SDK_DISABLED": "true", "INTENDANT_ACTOR": "local:test"}
     )
     services.import_directory.execute(build_scim_source(pack / "annuaire-demo"))
-    monde.env["MORPHIC_PACK_DIR"] = str(pack)
+    monde.env["INTENDANT_PACK_DIR"] = str(pack)
 
 
 @given(parsers.parse('l\'utilisateur "{email}" connecté'))
@@ -83,12 +83,12 @@ def liste_uo(monde: Monde) -> None:
 @given("un Redis joignable")
 def redis_ok(monde: Monde) -> None:
     port = monde.stack.enter_context(line_server(b"+PONG\r\n"))
-    monde.env["MORPHIC_REDIS_URL"] = f"redis://127.0.0.1:{port}"
+    monde.env["INTENDANT_REDIS_URL"] = f"redis://127.0.0.1:{port}"
 
 
 @given("un Redis injoignable")
 def redis_ko(monde: Monde) -> None:
-    monde.env["MORPHIC_REDIS_URL"] = UNREACHABLE_REDIS
+    monde.env["INTENDANT_REDIS_URL"] = UNREACHABLE_REDIS
 
 
 @when(parsers.parse('on demande "{url}"'))
@@ -172,7 +172,7 @@ def aucune(monde: Monde) -> None:
     )
 )
 def refus_audite(monde: Monde, action: str, uo: str) -> None:
-    pack = Path(monde.env["MORPHIC_PACK_DIR"])
+    pack = Path(monde.env["INTENDANT_PACK_DIR"])
     events = [r for r in JsonlAuditLog(pack / AUDIT_LOG).records() if isinstance(r, AuditEvent)]
     refused = [(e.actor, e.org_unit, e.outcome) for e in events if e.action == action]
     assert refused == [(f"oidc:{monde.subject}", uo, "refuse")]

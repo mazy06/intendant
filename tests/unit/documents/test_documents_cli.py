@@ -9,8 +9,8 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-from morphic.documents.application.catalog import DocumentTypeCatalog
-from morphic.documents.entrypoints.cli import build_documents_cli
+from intendant.documents.application.catalog import DocumentTypeCatalog
+from intendant.documents.entrypoints.cli import build_documents_cli
 from tests.unit.documents.test_catalog_use_cases import FRAIS, FakeFieldsChecker, FakeSource
 
 pytestmark = pytest.mark.unit

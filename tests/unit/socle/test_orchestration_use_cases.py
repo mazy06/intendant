@@ -6,14 +6,14 @@ from datetime import UTC, datetime
 
 import pytest
 
-from morphic.socle.audit.public import AuditRecorder
-from morphic.socle.orchestration.application.use_cases import (
+from intendant.socle.audit.public import AuditRecorder
+from intendant.socle.orchestration.application.use_cases import (
     GetRun,
     ResumeWorkflow,
     StartWorkflow,
     StepJournal,
 )
-from morphic.socle.orchestration.domain.run import (
+from intendant.socle.orchestration.domain.run import (
     Decision,
     DecisionRefusedError,
     InvalidRunRequestError,
@@ -157,7 +157,7 @@ def test_step_is_traced_then_audited_with_its_outcome() -> None:
             "workflow.step",
             "de",
             None,
-            {"morphic.workflow": "approbation_depense", "morphic.step": "validation_humaine"},
+            {"intendant.workflow": "approbation_depense", "intendant.step": "validation_humaine"},
         )
     ]
 

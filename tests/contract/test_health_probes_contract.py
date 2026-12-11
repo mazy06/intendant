@@ -13,9 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from morphic.bootstrap.services import build_pack_services
-from morphic.organisation.infrastructure.health import PackHealthProbe
-from morphic.socle.sante.infrastructure.probes import (
+from intendant.bootstrap.services import build_pack_services
+from intendant.organisation.infrastructure.health import PackHealthProbe
+from intendant.socle.sante.infrastructure.probes import (
     HttpProbe,
     InvalidProbeAddressError,
     PostgresProbe,
@@ -25,7 +25,7 @@ from tests.fakes.tcp import line_server
 
 pytestmark = pytest.mark.contract
 
-DATABASE_URL = os.environ.get("MORPHIC_TEST_DATABASE_URL")
+DATABASE_URL = os.environ.get("INTENDANT_TEST_DATABASE_URL")
 DEMO_PACK = Path(__file__).resolve().parents[2] / "packs" / "exemple-groupe"
 
 
@@ -94,10 +94,10 @@ def test_non_http_address_is_refused_at_startup(url: str) -> None:
 
 
 def test_unreachable_postgres_is_unavailable() -> None:
-    assert not PostgresProbe("postgresql://morphic@127.0.0.1:9/morphic", timeout=1).check()
+    assert not PostgresProbe("postgresql://intendant@127.0.0.1:9/intendant", timeout=1).check()
 
 
-@pytest.mark.skipif(not DATABASE_URL, reason="MORPHIC_TEST_DATABASE_URL absent")
+@pytest.mark.skipif(not DATABASE_URL, reason="INTENDANT_TEST_DATABASE_URL absent")
 def test_reachable_postgres_is_available() -> None:
     assert DATABASE_URL is not None
     assert PostgresProbe(DATABASE_URL).check()
@@ -105,7 +105,7 @@ def test_reachable_postgres_is_available() -> None:
 
 def test_pack_probe_follows_the_pack(tmp_path: Path) -> None:
     pack = tmp_path / "pack"
-    shutil.copytree(DEMO_PACK, pack, ignore=shutil.ignore_patterns(".morphic"))
+    shutil.copytree(DEMO_PACK, pack, ignore=shutil.ignore_patterns(".intendant"))
     probe = PackHealthProbe(build_pack_services(pack, {"OTEL_SDK_DISABLED": "true"}).resolve)
     assert probe.check()
 

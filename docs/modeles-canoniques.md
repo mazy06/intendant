@@ -1,6 +1,6 @@
 # Modèles canoniques des documents d'achat
 
-Format commun d'une facture, d'un avoir et d'un bon de commande, quel que soit l'ERP de l'UO (décision D8 du cadrage). L'extraction produit ces champs ; chaque connecteur les traduit vers son ERP. Source : `src/morphic/shared_kernel/documents.py` ; un type de document qui déclare `canonical` doit déclarer et rendre obligatoires tous les champs obligatoires de son modèle ([ADR-0015](adr/0015-types-de-document-declares-dans-le-pack.md)).
+Format commun d'une facture, d'un avoir et d'un bon de commande, quel que soit l'ERP de l'UO (décision D8 du cadrage). L'extraction produit ces champs ; chaque connecteur les traduit vers son ERP. Source : `src/intendant/shared_kernel/documents.py` ; un type de document qui déclare `canonical` doit déclarer et rendre obligatoires tous les champs obligatoires de son modèle ([ADR-0015](adr/0015-types-de-document-declares-dans-le-pack.md)).
 
 Conventions : montants en texte décimal à point (`"1234.50"`, jamais un flottant) ; dates ISO 8601 (`2026-03-01`) ; devise ISO 4217 (`EUR`). Les noms sont ceux de la vérité terrain du générateur de démonstration (S10).
 

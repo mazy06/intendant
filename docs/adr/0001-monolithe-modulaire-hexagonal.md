@@ -15,7 +15,7 @@ Un seul développeur, environ 10 h par semaine, 4 produits et un socle qui doive
 | **Monolithe modulaire, hexagonal par contexte** | Un seul déploiement, frontières vérifiées, adaptateurs interchangeables | Discipline d'architecture à outiller |
 
 ## Décision
-- Un paquet Python `morphic`, un sous-paquet par contexte métier (`organisation`, `documents`, `donnees`, `connaissances`, `gouvernance`), plus `shared_kernel`, `socle` et `bootstrap`.
+- Un paquet Python `intendant`, un sous-paquet par contexte métier (`organisation`, `documents`, `donnees`, `connaissances`, `gouvernance`), plus `shared_kernel`, `socle` et `bootstrap`.
 - Dans chaque contexte : `domain` (Python pur) ← `application` (cas d'usage, ports en `Protocol`) ← `infrastructure` (adaptateurs) et `entrypoints` (API, CLI). Câblage uniquement dans `bootstrap`.
 - Un contexte n'importe un autre contexte que par son module `public`.
 

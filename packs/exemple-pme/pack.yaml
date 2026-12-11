@@ -1,5 +1,5 @@
 # Pack de démonstration du profil « petite-pme » : une seule entité, sans BU.
-# Données générées par `morphic demo generate --profile petite-pme` (story S9).
+# Données générées par `intendant demo generate --profile petite-pme` (story S9).
 schema_version: 1
 directory: directory.yaml
 defaults:

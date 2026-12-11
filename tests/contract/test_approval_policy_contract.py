@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from morphic.bootstrap.services import build_pack_services
-from morphic.organisation.infrastructure.approval_policy import PackApprovalPolicy
-from morphic.socle.orchestration.public import PolicyUnavailableError
+from intendant.bootstrap.services import build_pack_services
+from intendant.organisation.infrastructure.approval_policy import PackApprovalPolicy
+from intendant.socle.orchestration.public import PolicyUnavailableError
 
 pytestmark = pytest.mark.contract
 
@@ -20,7 +20,7 @@ DEMO_PACK = Path(__file__).resolve().parents[2] / "packs" / "exemple-groupe"
 @pytest.fixture
 def pack(tmp_path: Path) -> Path:
     copy = tmp_path / "pack"
-    shutil.copytree(DEMO_PACK, copy, ignore=shutil.ignore_patterns(".morphic"))
+    shutil.copytree(DEMO_PACK, copy, ignore=shutil.ignore_patterns(".intendant"))
     return copy
 
 

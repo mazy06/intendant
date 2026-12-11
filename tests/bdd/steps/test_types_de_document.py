@@ -12,10 +12,10 @@ import yaml
 from pytest_bdd import given, parsers, scenarios, then, when
 from typer.testing import CliRunner
 
-from morphic.bootstrap.cli import app
-from morphic.bootstrap.services import build_document_catalog, build_pack_services
-from morphic.documents.public import CatalogView
-from morphic.organisation.public import ConfigViolation
+from intendant.bootstrap.cli import app
+from intendant.bootstrap.services import build_document_catalog, build_pack_services
+from intendant.documents.public import CatalogView
+from intendant.organisation.public import ConfigViolation
 
 pytestmark = pytest.mark.bdd
 

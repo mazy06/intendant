@@ -45,8 +45,8 @@ Fonctionnalité: Journal d'audit chaîné et traces des traitements
   Scénario: Les traitements sont tracés avec l'UO et le produit
     Quand on importe l'annuaire
     Et on résout la configuration de "exemple-france/bu-services" avec ses secrets
-    Alors une trace "directory.import" porte "morphic.uo" = "" et "morphic.product" = "socle"
-    Et une trace "pack.resolve" porte "morphic.uo" = "exemple-france/bu-services" et "morphic.product" = "socle"
+    Alors une trace "directory.import" porte "intendant.uo" = "" et "intendant.product" = "socle"
+    Et une trace "pack.resolve" porte "intendant.uo" = "exemple-france/bu-services" et "intendant.product" = "socle"
 
   Scénario: Ni donnée personnelle ni secret dans le journal, les traces et les logs
     Quand on importe l'annuaire

@@ -8,7 +8,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from morphic.demo.domain.identifiers import (
+from intendant.demo.domain.identifiers import (
     de_iban,
     de_vat_number,
     fr_iban,

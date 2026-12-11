@@ -11,8 +11,8 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 from typer.testing import CliRunner, Result
 
-from morphic.bootstrap.cli import app
-from morphic.bootstrap.services import build_pack_services, build_scim_source
+from intendant.bootstrap.cli import app
+from intendant.bootstrap.services import build_pack_services, build_scim_source
 
 pytestmark = pytest.mark.bdd
 
@@ -78,8 +78,8 @@ def regenerer(monde: Monde, profil: str, graine: int) -> None:
 @when(parsers.parse('on importe l\'annuaire généré dans le pack "{pack}"'))
 def importer(monde: Monde, pack: str) -> None:
     dossier = monde.racine / pack
-    shutil.copytree(PACKS / pack, dossier, ignore=shutil.ignore_patterns(".morphic"))
-    env = {"OTEL_SDK_DISABLED": "true", "MORPHIC_ACTOR": "local:test"}
+    shutil.copytree(PACKS / pack, dossier, ignore=shutil.ignore_patterns(".intendant"))
+    env = {"OTEL_SDK_DISABLED": "true", "INTENDANT_ACTOR": "local:test"}
     services = build_pack_services(dossier, env)
     services.import_directory.execute(build_scim_source(monde.sortie / "annuaire"))
     annuaire = services.read.directory.load()

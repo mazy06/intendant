@@ -13,9 +13,9 @@ from frappe.permissions import add_permission, update_permission_property
 COMPANY = "Exemple Deutschland GmbH"
 ABBR = "EDG"
 DOMAIN = "exemple-deutschland.test"
-# Clé métier de Morphic sur les documents sans identifiant naturel (ADR-0014).
+# Clé métier d'Intendant sur les documents sans identifiant naturel (ADR-0014).
 REFERENCED = ("Supplier", "Purchase Order", "Purchase Receipt")
-DRAFTS_ROLE = "Morphic Brouillons"
+DRAFTS_ROLE = "Intendant Brouillons"
 READ_ONLY = (
     "Company", "Supplier", "Item", "Item Group", "UOM", "Warehouse", "Cost Center", "Account",
     "Bank Account", "Purchase Order", "Purchase Receipt", "Purchase Taxes and Charges Template",
@@ -23,12 +23,12 @@ READ_ONLY = (
     "Address", "Contact", "Supplier Group", "Price List", "Currency", "Payment Terms Template",
 )
 ACCOUNTS = {
-    "morphic-injection": (
+    "intendant-injection": (
         ("Purchase Manager", "Purchase Master Manager", "Purchase User", "Stock Manager", "Stock User", "Item Manager",
          "Accounts Manager", "Accounts User"),
         "INJECTION",
     ),
-    "morphic-produit-a": ((DRAFTS_ROLE,), "PRODUIT_A"),
+    "intendant-produit-a": ((DRAFTS_ROLE,), "PRODUIT_A"),
 }
 
 
@@ -57,8 +57,8 @@ def setup_wizard() -> None:
 
 def reference_fields() -> None:
     field = {
-        "fieldname": "morphic_ref",
-        "label": "Référence Morphic",
+        "fieldname": "intendant_ref",
+        "label": "Référence Intendant",
         "fieldtype": "Data",
         "unique": 1,
         "no_copy": 1,
@@ -95,7 +95,7 @@ def technical_accounts() -> None:
 
 def fictitious_bank_and_suppliers() -> None:
     # Fournisseurs numérotés (SUP-…) plutôt que nommés par leur raison sociale : deux
-    # fournisseurs homonymes doivent pouvoir coexister ; la clé de Morphic est morphic_ref.
+    # fournisseurs homonymes doivent pouvoir coexister ; la clé d'Intendant est intendant_ref.
     buying = frappe.get_single("Buying Settings")
     if buying.supp_master_name != "Naming Series" or (
         frappe.defaults.get_global_default("supp_master_name") != "Naming Series"

@@ -9,7 +9,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from morphic.socle.audit.domain.journal import (
+from intendant.socle.audit.domain.journal import (
     GENESIS_HASH,
     AuditEntry,
     AuditEvent,

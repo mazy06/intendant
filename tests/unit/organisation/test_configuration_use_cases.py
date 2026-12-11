@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import pytest
 
-from morphic.organisation.application.configuration import (
+from intendant.organisation.application.configuration import (
     ResolveEffectiveConfiguration,
     ValidatePack,
 )
-from morphic.organisation.application.errors import UnknownOrgUnitError
-from morphic.organisation.domain.configuration import ConfigViolation, EffectiveConfiguration
-from morphic.organisation.domain.org_unit import OrgUnitPath
+from intendant.organisation.application.errors import UnknownOrgUnitError
+from intendant.organisation.domain.configuration import ConfigViolation, EffectiveConfiguration
+from intendant.organisation.domain.org_unit import OrgUnitPath
 from tests.builders.configuration import policy
 from tests.fakes.pack import FixedMergePolicyProvider, FixedPackSchema, InMemoryPackSource
 

@@ -1,4 +1,4 @@
-"""Commande `morphic audit verify` et audit des commandes du pack de démonstration."""
+"""Commande `intendant audit verify` et audit des commandes du pack de démonstration."""
 
 from __future__ import annotations
 
@@ -9,19 +9,19 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from morphic.bootstrap.cli import app
+from intendant.bootstrap.cli import app
 
 pytestmark = pytest.mark.unit
 
 DEMO_PACK = Path(__file__).resolve().parents[3] / "packs" / "exemple-groupe"
 runner = CliRunner()
-ENV = {"MORPHIC_ACTOR": "local:conformite"}
+ENV = {"INTENDANT_ACTOR": "local:conformite"}
 
 
 @pytest.fixture
 def pack(tmp_path: Path) -> Path:
     copy = tmp_path / "pack"
-    shutil.copytree(DEMO_PACK, copy, ignore=shutil.ignore_patterns(".morphic"))
+    shutil.copytree(DEMO_PACK, copy, ignore=shutil.ignore_patterns(".intendant"))
     return copy
 
 
@@ -47,7 +47,7 @@ def test_verify_prints_the_head_to_note(pack: Path) -> None:
 
     code, output = _verify(pack)
 
-    head = json.loads((pack / ".morphic" / "audit.jsonl").read_text().splitlines()[-1])["hash"]
+    head = json.loads((pack / ".intendant" / "audit.jsonl").read_text().splitlines()[-1])["hash"]
     assert code == 0
     assert "Journal intègre : 2 événement(s)" in output
     assert f"Tête : n°2 {head}" in output
@@ -56,7 +56,7 @@ def test_verify_prints_the_head_to_note(pack: Path) -> None:
 
 def test_tampered_log_exits_with_1_and_lists_problems(pack: Path) -> None:
     _import(pack)
-    log = pack / ".morphic" / "audit.jsonl"
+    log = pack / ".intendant" / "audit.jsonl"
     log.write_text(log.read_text().replace('"accepte"', '"refuse"'), encoding="utf-8")
 
     code, output = _verify(pack)
@@ -77,7 +77,7 @@ def test_invalid_actor_blocks_the_action_with_a_clear_message(pack: Path) -> Non
     result = runner.invoke(
         app,
         ["directory", "import", str(pack), "--scim", str(pack / "annuaire-demo")],
-        env={"MORPHIC_ACTOR": "alice.martin@exemple-industries.test"},
+        env={"INTENDANT_ACTOR": "alice.martin@exemple-industries.test"},
     )
 
     assert result.exit_code == 2
@@ -85,8 +85,8 @@ def test_invalid_actor_blocks_the_action_with_a_clear_message(pack: Path) -> Non
 
 
 def test_unwritable_audit_log_blocks_secret_resolution(pack: Path) -> None:
-    (pack / ".morphic").mkdir()
-    (pack / ".morphic" / "audit.jsonl").mkdir()
+    (pack / ".intendant").mkdir()
+    (pack / ".intendant" / "audit.jsonl").mkdir()
 
     result = runner.invoke(
         app,

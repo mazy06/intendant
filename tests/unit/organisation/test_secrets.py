@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from morphic.organisation.domain.secrets import (
+from intendant.organisation.domain.secrets import (
     InvalidSecretReferenceError,
     SecretReference,
     SecretValue,
@@ -21,8 +21,8 @@ pytestmark = pytest.mark.unit
         ("env://ODOO_FR_URL", SecretReference("env", "ODOO_FR_URL")),
         ("env://_X1", SecretReference("env", "_X1")),
         (
-            "vault://secret/morphic/fr#odoo_url",
-            SecretReference("vault", "secret/morphic/fr#odoo_url"),
+            "vault://secret/intendant/fr#odoo_url",
+            SecretReference("vault", "secret/intendant/fr#odoo_url"),
         ),
     ],
 )
@@ -60,9 +60,9 @@ def test_reference_text_round_trips() -> None:
 
 
 def test_vault_reference_splits_mount_path_and_key() -> None:
-    reference = SecretReference("vault", "secret/morphic/fr#odoo_url")
+    reference = SecretReference("vault", "secret/intendant/fr#odoo_url")
 
-    assert reference.vault_parts() == ("secret", "morphic/fr", "odoo_url")
+    assert reference.vault_parts() == ("secret", "intendant/fr", "odoo_url")
 
 
 def test_vault_parts_are_refused_for_an_environment_reference() -> None:

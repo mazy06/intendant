@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from morphic.demo.application.inject import ErpInjectionError, InjectDemoGroup
-from morphic.demo.domain.defect_rates import CATALOG
-from morphic.demo.domain.generator import generate
-from morphic.demo.domain.injection import EntityLoad, Injected, InjectionReport, entity_loads
-from morphic.demo.domain.profiles import profile
+from intendant.demo.application.inject import ErpInjectionError, InjectDemoGroup
+from intendant.demo.domain.defect_rates import CATALOG
+from intendant.demo.domain.generator import generate
+from intendant.demo.domain.injection import EntityLoad, Injected, InjectionReport, entity_loads
+from intendant.demo.domain.profiles import profile
 from tests.fakes.erp import InMemoryErp
 
 pytestmark = pytest.mark.unit
@@ -79,9 +79,9 @@ def test_an_unreachable_erp_stops_the_injection_with_its_reason() -> None:
 
 
 def test_without_erp_variables_every_entity_is_skipped(tmp_path: Path) -> None:
-    from morphic.bootstrap.services import build_demo_injector  # noqa: PLC0415 - câblage réel
-    from morphic.demo.domain.defect_rates import CATALOG as RATES  # noqa: PLC0415
-    from morphic.demo.infrastructure.files import JsonFilesDatasetWriter  # noqa: PLC0415
+    from intendant.bootstrap.services import build_demo_injector  # noqa: PLC0415 - câblage réel
+    from intendant.demo.domain.defect_rates import CATALOG as RATES  # noqa: PLC0415
+    from intendant.demo.infrastructure.files import JsonFilesDatasetWriter  # noqa: PLC0415
 
     JsonFilesDatasetWriter().write(generate(profile("eti-standard"), 42, RATES), (), tmp_path)
 

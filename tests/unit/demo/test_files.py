@@ -8,9 +8,9 @@ from typing import Any
 
 import pytest
 
-from morphic.demo.infrastructure.files import MANIFEST, JsonFilesDatasetWriter
-from morphic.demo.infrastructure.rendering import PdfDocumentRenderer
-from morphic.demo.public import (
+from intendant.demo.infrastructure.files import MANIFEST, JsonFilesDatasetWriter
+from intendant.demo.infrastructure.rendering import PdfDocumentRenderer
+from intendant.demo.public import (
     DefectKind,
     GenerateDemoGroup,
     OutputNotOwnedError,

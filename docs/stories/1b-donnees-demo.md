@@ -18,7 +18,7 @@ Stories du bloc 1b de la [roadmap](../../cadrage/10-roadmap.md). Spécification 
 **Produit / contexte :** `demo` (nouveau contexte, outillage hors cœur métier) — **Issue :** [#23](https://github.com/mazy06/morphic-ai/issues/23)
 
 ### Critères d'acceptation (validés à la DoR, 2026-12-10)
-- `morphic demo generate --seed 42 --profile eti-standard --out demo/` écrit l'annuaire (export SCIM 2.0), les référentiels (fournisseurs, clients, produits, plans de comptes groupe et local, taux de change) et la vérité terrain des droits attendus par utilisateur.
+- `intendant demo generate --seed 42 --profile eti-standard --out demo/` écrit l'annuaire (export SCIM 2.0), les référentiels (fournisseurs, clients, produits, plans de comptes groupe et local, taux de change) et la vérité terrain des droits attendus par utilisateur.
 - Profil `eti-standard` : environ 1 500 salariés (choix validé), 3 BU dans 2 pays ; profil `petite-pme` : une seule entité.
 - Les comptes de démonstration existants (alice.martin, bruno.petit, clara.weber, david.roux, emma.klein) sont conservés avec leurs rattachements, les salariés générés s'ajoutent autour (choix validé) : la démonstration S8 et le royaume Keycloak continuent de fonctionner.
 - Même graine, même profil : fichiers identiques octet pour octet ; autre graine : données différentes.
@@ -64,7 +64,7 @@ Le générateur lui-même ; packs `exemple-groupe` et `exemple-pme`.
 **Produit / contexte :** `demo` — **Issue :** [#24](https://github.com/mazy06/morphic-ai/issues/24)
 
 ### Critères d'acceptation (validés à la DoR, 2026-12-10)
-- `morphic demo generate` produit aussi les achats : commande, réception, facture et, pour environ un achat sur dix, un avoir ; le lien commande ↔ réception ↔ facture ↔ avoir est écrit dans la vérité terrain.
+- `intendant demo generate` produit aussi les achats : commande, réception, facture et, pour environ un achat sur dix, un avoir ; le lien commande ↔ réception ↔ facture ↔ avoir est écrit dans la vérité terrain.
 - Profil `eti-standard` : environ 600 documents (choix validé), dont environ 60 % pour l'entité française et 40 % pour l'entité allemande.
 - PDF en français pour la France, en allemand pour l'Allemagne, avec trois mises en page par langue ; un fournisseur garde toujours la même mise en page.
 - Factures électroniques : Factur-X (PDF avec XML CII embarqué) et CII seul pour la France, UBL et XRechnung pour l'Allemagne, au profil EN 16931. Validation XSD à chaque génération et validation complète par le validateur officiel KoSIT (schéma, Schematron EN 16931 et XRechnung) en CI (choix validé).
@@ -159,8 +159,8 @@ Profils `eti-standard` (114 documents avec défaut sur 614) et `petite-pme`.
 
 ### Critères d'acceptation (validés à la DoR, 2026-12-10)
 - `docker compose --profile erp up` démarre Odoo 19 (Exemple France, deux BU dans la même société, en comptes analytiques) et ERPNext v16 (Exemple Deutschland), images épinglées par empreinte, secrets générés.
-- `morphic demo inject --from demo/` (commande séparée, choix validé) crée fournisseurs, produits, UO, commandes et réceptions par API, de façon idempotente.
-- `docker compose up` puis `morphic demo generate` et `inject` donnent un groupe complet en moins de 15 minutes, mesuré par un workflow nocturne et manuel (choix validé), hors des PR.
+- `intendant demo inject --from demo/` (commande séparée, choix validé) crée fournisseurs, produits, UO, commandes et réceptions par API, de façon idempotente.
+- `docker compose up` puis `intendant demo generate` et `inject` donnent un groupe complet en moins de 15 minutes, mesuré par un workflow nocturne et manuel (choix validé), hors des PR.
 - Comptes techniques limités : lecture et création de brouillons seulement pour le produit A.
 
 ### Règles et exemples
@@ -171,7 +171,7 @@ Profils `eti-standard` (114 documents avec défaut sur 614) et `petite-pme`.
 | Reprise | injection interrompue après 2 commandes sur 5 | la relance crée les 3 manquantes |
 | Réception partielle | 8 reçus sur 10 commandés | réception de 8, sans reliquat dans Odoo ; commande « à recevoir et facturer » dans ERPNext |
 | Prestation | unité H | service, quantité reçue saisie sur la ligne (Odoo) ou réception sans stock (ERPNext) |
-| Homonymes | deux fournisseurs de même raison sociale | coexistent (série SUP-… dans ERPNext, clé `morphic_ref`) |
+| Homonymes | deux fournisseurs de même raison sociale | coexistent (série SUP-… dans ERPNext, clé `intendant_ref`) |
 | ERP injoignable ou clé refusée | port fermé, mauvaise clé | code 1, message qui invite à relancer |
 | Dossier non généré | pas de `MANIFEST.json` | refus, code 2 |
 | Compte du produit A | valider une facture, créer une commande | refusé par les droits de l'ERP |
@@ -180,7 +180,7 @@ Profils `eti-standard` (114 documents avec défaut sur 614) et `petite-pme`.
 Déploiement des ERP sur AWS (1e), injection des factures (créées en brouillon par le produit A), taxes sur les commandes, profil `petite-pme` (aucun ERP pour `exemple-pme`).
 
 ### Sécurité (STRIDE)
-- **Élévation de privilèges :** compte du produit A limité par l'ERP lui-même (module `morphic_brouillons` dans Odoo, rôle sans droit de validation dans ERPNext), testé sur les vrais ERP.
+- **Élévation de privilèges :** compte du produit A limité par l'ERP lui-même (module `intendant_brouillons` dans Odoo, rôle sans droit de validation dans ERPNext), testé sur les vrais ERP.
 - **Divulgation :** clés d'API générées dans le volume des secrets, jamais dans le dépôt (`*-injection.env` ignorés par Git), ports liés à 127.0.0.1.
 
 ### Données de test

@@ -10,19 +10,19 @@ from facturx import get_xml_from_pdf
 from lxml import etree
 from pypdf import PdfReader
 
-from morphic.demo.domain.defect_rates import NO_DEFECTS
-from morphic.demo.domain.documents import (
+from intendant.demo.domain.defect_rates import NO_DEFECTS
+from intendant.demo.domain.documents import (
     LAYOUTS,
     BusinessDocument,
     DocumentKind,
     ElectronicFormat,
     all_fields,
 )
-from morphic.demo.domain.generator import generate
-from morphic.demo.domain.profiles import profile
-from morphic.demo.infrastructure.einvoice import XRECHNUNG_ID, electronic_xml
-from morphic.demo.infrastructure.pdf import PAGE_HEIGHT, PAGE_WIDTH, render_pdf
-from morphic.demo.infrastructure.rendering import PdfDocumentRenderer
+from intendant.demo.domain.generator import generate
+from intendant.demo.domain.profiles import profile
+from intendant.demo.infrastructure.einvoice import XRECHNUNG_ID, electronic_xml
+from intendant.demo.infrastructure.pdf import PAGE_HEIGHT, PAGE_WIDTH, render_pdf
+from intendant.demo.infrastructure.rendering import PdfDocumentRenderer
 
 pytestmark = pytest.mark.unit
 

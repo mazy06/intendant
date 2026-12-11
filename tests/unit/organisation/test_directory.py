@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from morphic.organisation.domain.directory import (
+from intendant.organisation.domain.directory import (
     DirectoryExport,
     DirectoryGroup,
     DirectoryImportError,
@@ -15,7 +15,7 @@ from morphic.organisation.domain.directory import (
     build_directory,
     home_unit,
 )
-from morphic.organisation.domain.org_unit import OrgUnitPath
+from intendant.organisation.domain.org_unit import OrgUnitPath
 
 FR_SERVICES = OrgUnitPath("fr/services")
 FR_COMPTA = OrgUnitPath("fr/services/compta")

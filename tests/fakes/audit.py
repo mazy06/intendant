@@ -7,8 +7,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
-from morphic.socle.audit.domain.journal import next_event
-from morphic.socle.audit.public import AuditEntry, AuditEvent, AuditLogError, CorruptRecord
+from intendant.socle.audit.domain.journal import next_event
+from intendant.socle.audit.public import AuditEntry, AuditEvent, AuditLogError, CorruptRecord
 
 
 class InMemoryAuditLog:

@@ -47,12 +47,12 @@ jobs:
           for f in odoo-injection odoo-produit-a erpnext-injection erpnext-produit-a; do
             docker compose run --rm --no-deps -T secrets cat "/secrets/$f.env" > "$RUNNER_TEMP/secrets/$f.env"
           done
-          uv run --no-sync morphic demo generate --seed 42 --profile eti-standard --out "$RUNNER_TEMP/demo"
+          uv run --no-sync intendant demo generate --seed 42 --profile eti-standard --out "$RUNNER_TEMP/demo"
           set -a
           . "$RUNNER_TEMP/secrets/odoo-injection.env"
           . "$RUNNER_TEMP/secrets/erpnext-injection.env"
           set +a
-          uv run --no-sync morphic demo inject --from "$RUNNER_TEMP/demo"
+          uv run --no-sync intendant demo inject --from "$RUNNER_TEMP/demo"
 
       - name: Vérifier la durée (15 minutes au plus)
         run: |
@@ -66,21 +66,21 @@ jobs:
           . "$RUNNER_TEMP/secrets/odoo-injection.env"
           . "$RUNNER_TEMP/secrets/erpnext-injection.env"
           set +a
-          uv run --no-sync morphic demo inject --from "$RUNNER_TEMP/demo" | tee rejeu.txt
+          uv run --no-sync intendant demo inject --from "$RUNNER_TEMP/demo" | tee rejeu.txt
           test "$(grep -c 'créés rien' rejeu.txt)" -eq 2
 
       - name: Suites de contrat et de sécurité sur les vrais ERP
         run: |
           s="$RUNNER_TEMP/secrets"
-          export MORPHIC_TEST_ODOO_URL="$(. "$s/odoo-injection.env"; echo "$MORPHIC_ODOO_URL")"
-          export MORPHIC_TEST_ODOO_DATABASE="$(. "$s/odoo-injection.env"; echo "$MORPHIC_ODOO_DATABASE")"
-          export MORPHIC_TEST_ODOO_API_KEY="$(. "$s/odoo-injection.env"; echo "$MORPHIC_ODOO_API_KEY")"
-          export MORPHIC_TEST_ODOO_PRODUIT_A_API_KEY="$(. "$s/odoo-produit-a.env"; echo "$MORPHIC_ODOO_API_KEY")"
-          export MORPHIC_TEST_ERPNEXT_URL="$(. "$s/erpnext-injection.env"; echo "$MORPHIC_ERPNEXT_URL")"
-          export MORPHIC_TEST_ERPNEXT_API_KEY="$(. "$s/erpnext-injection.env"; echo "$MORPHIC_ERPNEXT_API_KEY")"
-          export MORPHIC_TEST_ERPNEXT_API_SECRET="$(. "$s/erpnext-injection.env"; echo "$MORPHIC_ERPNEXT_API_SECRET")"
-          export MORPHIC_TEST_ERPNEXT_PRODUIT_A_API_KEY="$(. "$s/erpnext-produit-a.env"; echo "$MORPHIC_ERPNEXT_API_KEY")"
-          export MORPHIC_TEST_ERPNEXT_PRODUIT_A_API_SECRET="$(. "$s/erpnext-produit-a.env"; echo "$MORPHIC_ERPNEXT_API_SECRET")"
+          export INTENDANT_TEST_ODOO_URL="$(. "$s/odoo-injection.env"; echo "$INTENDANT_ODOO_URL")"
+          export INTENDANT_TEST_ODOO_DATABASE="$(. "$s/odoo-injection.env"; echo "$INTENDANT_ODOO_DATABASE")"
+          export INTENDANT_TEST_ODOO_API_KEY="$(. "$s/odoo-injection.env"; echo "$INTENDANT_ODOO_API_KEY")"
+          export INTENDANT_TEST_ODOO_PRODUIT_A_API_KEY="$(. "$s/odoo-produit-a.env"; echo "$INTENDANT_ODOO_API_KEY")"
+          export INTENDANT_TEST_ERPNEXT_URL="$(. "$s/erpnext-injection.env"; echo "$INTENDANT_ERPNEXT_URL")"
+          export INTENDANT_TEST_ERPNEXT_API_KEY="$(. "$s/erpnext-injection.env"; echo "$INTENDANT_ERPNEXT_API_KEY")"
+          export INTENDANT_TEST_ERPNEXT_API_SECRET="$(. "$s/erpnext-injection.env"; echo "$INTENDANT_ERPNEXT_API_SECRET")"
+          export INTENDANT_TEST_ERPNEXT_PRODUIT_A_API_KEY="$(. "$s/erpnext-produit-a.env"; echo "$INTENDANT_ERPNEXT_API_KEY")"
+          export INTENDANT_TEST_ERPNEXT_PRODUIT_A_API_SECRET="$(. "$s/erpnext-produit-a.env"; echo "$INTENDANT_ERPNEXT_API_SECRET")"
           uv run --no-sync pytest -m contract -rs tests/contract/test_erp_injector_contract.py \
             tests/contract/test_odoo_accounts_security.py tests/contract/test_erpnext_accounts_security.py
 

@@ -1,4 +1,4 @@
-# Interface Morphic
+# Interface Intendant
 
 Angular 22 et Angular Material. Connexion OIDC (flux « authorization code » + PKCE) et client HTTP généré depuis le contrat de l'API ([ADR-0010](../docs/adr/0010-oidc-keycloak-et-interface-angular.md)).
 

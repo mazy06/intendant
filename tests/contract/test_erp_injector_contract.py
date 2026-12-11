@@ -1,10 +1,10 @@
 """Suite de contrat du port `ErpInjector` : l'ERP en mémoire, Odoo et ERPNext la passent.
 
-Odoo n'est testé que si `MORPHIC_TEST_ODOO_URL`, `MORPHIC_TEST_ODOO_DATABASE` et
-`MORPHIC_TEST_ODOO_API_KEY` sont définis (profil `erp` du compose, compte d'injection) :
+Odoo n'est testé que si `INTENDANT_TEST_ODOO_URL`, `INTENDANT_TEST_ODOO_DATABASE` et
+`INTENDANT_TEST_ODOO_API_KEY` sont définis (profil `erp` du compose, compte d'injection) :
     set -a; . odoo-injection.env; set +a
-    MORPHIC_TEST_ODOO_URL=$MORPHIC_ODOO_URL ... pytest tests/contract -k erp
-ERPNext de même avec `MORPHIC_TEST_ERPNEXT_URL`, `_API_KEY` et `_API_SECRET`
+    INTENDANT_TEST_ODOO_URL=$INTENDANT_ODOO_URL ... pytest tests/contract -k erp
+ERPNext de même avec `INTENDANT_TEST_ERPNEXT_URL`, `_API_KEY` et `_API_SECRET`
 (fichier `erpnext-injection.env`).
 Les clés métier portent un préfixe propre à chaque exécution : la suite n'entre pas en
 collision avec le groupe de démonstration déjà injecté ni avec une exécution précédente.
@@ -19,33 +19,33 @@ from dataclasses import replace
 
 import pytest
 
-from morphic.demo.application.inject import ErpInjectionError
-from morphic.demo.application.ports import ErpInjector
-from morphic.demo.domain.defect_rates import CATALOG
-from morphic.demo.domain.generator import generate
-from morphic.demo.domain.injection import EntityLoad, Injected, entity_loads
-from morphic.demo.domain.profiles import profile
-from morphic.demo.infrastructure.erpnext import ErpNextClient, ErpNextInjector
-from morphic.demo.infrastructure.odoo import OdooClient, OdooInjector
+from intendant.demo.application.inject import ErpInjectionError
+from intendant.demo.application.ports import ErpInjector
+from intendant.demo.domain.defect_rates import CATALOG
+from intendant.demo.domain.generator import generate
+from intendant.demo.domain.injection import EntityLoad, Injected, entity_loads
+from intendant.demo.domain.profiles import profile
+from intendant.demo.infrastructure.erpnext import ErpNextClient, ErpNextInjector
+from intendant.demo.infrastructure.odoo import OdooClient, OdooInjector
 from tests.fakes.erp import InMemoryErp
 from tests.fakes.erp_clients import FakeErpNextClient, FakeOdooClient
 
 pytestmark = pytest.mark.contract
 
 ODOO = {
-    name: os.environ.get(f"MORPHIC_TEST_ODOO_{name}") for name in ("URL", "DATABASE", "API_KEY")
+    name: os.environ.get(f"INTENDANT_TEST_ODOO_{name}") for name in ("URL", "DATABASE", "API_KEY")
 }
 odoo_only = pytest.mark.skipif(
-    not all(ODOO.values()), reason="MORPHIC_TEST_ODOO_* absents : Odoo du profil erp requis"
+    not all(ODOO.values()), reason="INTENDANT_TEST_ODOO_* absents : Odoo du profil erp requis"
 )
 
 ERPNEXT = {
-    name: os.environ.get(f"MORPHIC_TEST_ERPNEXT_{name}")
+    name: os.environ.get(f"INTENDANT_TEST_ERPNEXT_{name}")
     for name in ("URL", "API_KEY", "API_SECRET")
 }
 erpnext_only = pytest.mark.skipif(
     not all(ERPNEXT.values()),
-    reason="MORPHIC_TEST_ERPNEXT_* absents : ERPNext du profil erp requis",
+    reason="INTENDANT_TEST_ERPNEXT_* absents : ERPNext du profil erp requis",
 )
 
 

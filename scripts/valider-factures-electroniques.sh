@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Valide les factures électroniques d'un dossier généré par `morphic demo generate` avec le
+# Valide les factures électroniques d'un dossier généré par `intendant demo generate` avec le
 # validateur officiel KoSIT : schéma XSD, Schematron EN 16931 (CII, UBL) et CIUS XRechnung.
 # Le XML embarqué dans chaque Factur-X est extrait puis validé comme un CII.
 #
@@ -7,7 +7,7 @@
 # Prérequis : docker, uv. Téléchargements vérifiés par empreinte SHA-256, mis en cache.
 set -euo pipefail
 
-GENERATED="${1:?usage : $0 <dossier généré par morphic demo generate>}"
+GENERATED="${1:?usage : $0 <dossier généré par intendant demo generate>}"
 CACHE="${KOSIT_CACHE:-.cache/kosit}"
 
 VALIDATOR_VERSION="1.6.3"

@@ -8,7 +8,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from morphic.socle.llm.domain.gateway import (
+from intendant.socle.llm.domain.gateway import (
     BudgetExceededError,
     ModelSpec,
     RoutingRefusedError,

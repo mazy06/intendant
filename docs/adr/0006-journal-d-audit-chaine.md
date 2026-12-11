@@ -16,7 +16,7 @@ Le cadrage exige un journal d'audit en ajout seul, chaîné par hash, exportable
 | Appeler OpenTelemetry dans les cas d'usage | Moins de code | Couple le métier à une bibliothèque d'infrastructure |
 
 ## Décision
-- `socle.audit` est un sous-contexte hexagonal générique : un domaine pur (événement, chaînage SHA-256 sur une forme canonique, vérification en un passage), un port `AuditLog` (ajout atomique, lecture en flux), un adaptateur JSON Lines (`flock`, `O_APPEND`, `fsync`, 0600, `.gitignore`), la commande `morphic audit verify [--ancre]`.
+- `socle.audit` est un sous-contexte hexagonal générique : un domaine pur (événement, chaînage SHA-256 sur une forme canonique, vérification en un passage), un port `AuditLog` (ajout atomique, lecture en flux), un adaptateur JSON Lines (`flock`, `O_APPEND`, `fsync`, 0600, `.gitignore`), la commande `intendant audit verify [--ancre]`.
 - Le domaine n'accepte que des identifiants techniques et des compteurs : une donnée personnelle ou un texte libre ne peut pas entrer dans le journal.
 - Le contexte `organisation` déclare deux ports, `AuditTrail` et `Tracer` ; la racine de composition les branche sur `socle.audit` (avec l'acteur et le produit) et sur `socle.observabilite` (OpenTelemetry). Un contrat d'architecture interdit `opentelemetry` dans les contextes métier et tout contexte métier dans le socle.
 - L'audit n'a pas d'interrupteur : un journal indisponible fait échouer l'action, et les secrets ou les membres ne sont rendus qu'après l'écriture de l'événement.

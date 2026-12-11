@@ -7,8 +7,8 @@ from typing import Any
 
 import pytest
 
-from morphic.documents.application.einvoice import Next, ReadElectronicInvoice
-from morphic.documents.domain.einvoice import EInvoiceFormat, ElectronicInvoice, UnsafeXmlError
+from intendant.documents.application.einvoice import Next, ReadElectronicInvoice
+from intendant.documents.domain.einvoice import EInvoiceFormat, ElectronicInvoice, UnsafeXmlError
 from tests.fakes.ingestion import InMemoryStore, RecordingAudit
 
 pytestmark = pytest.mark.unit

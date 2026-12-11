@@ -1,4 +1,4 @@
-# Démonstration locale de Morphic.
+# Démonstration locale de Intendant.
 #
 #   docker compose up                     interface, API, Keycloak, Postgres + pgvector, Redis
 #   docker compose --profile langfuse up  ... et Langfuse, qui reçoit les traces de l'API
@@ -8,10 +8,10 @@
 #   docker compose run --rm secrets cat /secrets/connexion.txt
 # Tout est publié sur l'hôte local uniquement. Postgres et Redis ne sont joignables que depuis
 # le réseau de la démonstration, sans mot de passe.
-name: morphic
+name: intendant
 
 x-langfuse-env: &langfuse-env
-  DATABASE_URL: postgresql://morphic@postgres:5432/langfuse
+  DATABASE_URL: postgresql://intendant@postgres:5432/langfuse
   NEXTAUTH_URL: http://localhost:3000
   TELEMETRY_ENABLED: "false"
   CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
@@ -51,7 +51,7 @@ services:
 
   web:
     build: ./frontend
-    image: morphic-web:local
+    image: intendant-web:local
     ports: ["127.0.0.1:4200:8080"]
     depends_on:
       api: { condition: service_healthy }
@@ -59,28 +59,28 @@ services:
 
   api:
     build: .
-    image: morphic:local
+    image: intendant:local
     # Annuaire de démonstration importé à chaque démarrage (idempotent) : il donne le
     # périmètre de chaque utilisateur. Export des traces seulement si Langfuse tourne.
     entrypoint:
       - sh
       - -c
       - >-
-        morphic directory import packs/exemple-groupe --scim packs/exemple-groupe/annuaire-demo
+        intendant directory import packs/exemple-groupe --scim packs/exemple-groupe/annuaire-demo
         && { ! getent hosts langfuse-web >/dev/null || . /run/demo/langfuse-api.env; }
-        && exec morphic serve --host 0.0.0.0
+        && exec intendant serve --host 0.0.0.0
     environment:
-      MORPHIC_DATABASE_URL: postgresql://morphic@postgres:5432/morphic
-      MORPHIC_REDIS_URL: redis://redis:6379
-      MORPHIC_ACTOR: local:demo
+      INTENDANT_DATABASE_URL: postgresql://intendant@postgres:5432/intendant
+      INTENDANT_REDIS_URL: redis://redis:6379
+      INTENDANT_ACTOR: local:demo
       # Émetteur vu du navigateur ; clés lues par le réseau interne.
-      MORPHIC_OIDC_ISSUER: http://localhost:8080/realms/morphic
-      MORPHIC_OIDC_JWKS_URL: http://keycloak:8080/realms/morphic/protocol/openid-connect/certs
-      MORPHIC_OIDC_AUDIENCE: morphic-api
-      OTEL_SERVICE_NAME: morphic-api
+      INTENDANT_OIDC_ISSUER: http://localhost:8080/realms/intendant
+      INTENDANT_OIDC_JWKS_URL: http://keycloak:8080/realms/intendant/protocol/openid-connect/certs
+      INTENDANT_OIDC_AUDIENCE: intendant-api
+      OTEL_SERVICE_NAME: intendant-api
     ports: ["127.0.0.1:8000:8000"]
     volumes:
-      - morphic-etat:/app/packs/exemple-groupe/.morphic
+      - intendant-etat:/app/packs/exemple-groupe/.intendant
       - demo-secrets:/run/demo:ro
     depends_on:
       secrets: { condition: service_completed_successfully }
@@ -122,8 +122,8 @@ services:
   postgres:
     image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
     environment:
-      POSTGRES_USER: morphic
-      POSTGRES_DB: morphic
+      POSTGRES_USER: intendant
+      POSTGRES_DB: intendant
       # Réseau interne de la démonstration seulement : aucun port publié.
       POSTGRES_HOST_AUTH_METHOD: trust
       POSTGRES_INITDB_ARGS: --encoding=UTF8
@@ -131,7 +131,7 @@ services:
       - postgres-data:/var/lib/postgresql/data
       - ./deploy/compose/postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "morphic", "-d", "morphic"]
+      test: ["CMD", "pg_isready", "-U", "intendant", "-d", "intendant"]
       interval: 3s
       timeout: 3s
       retries: 20
@@ -156,11 +156,11 @@ services:
     environment:
       <<: *langfuse-env
       HOSTNAME: 0.0.0.0
-      LANGFUSE_INIT_ORG_ID: morphic
-      LANGFUSE_INIT_ORG_NAME: Morphic
-      LANGFUSE_INIT_PROJECT_ID: morphic-demo
+      LANGFUSE_INIT_ORG_ID: intendant
+      LANGFUSE_INIT_ORG_NAME: Intendant
+      LANGFUSE_INIT_PROJECT_ID: intendant-demo
       LANGFUSE_INIT_PROJECT_NAME: Démonstration
-      LANGFUSE_INIT_USER_EMAIL: admin@morphic.test
+      LANGFUSE_INIT_USER_EMAIL: admin@intendant.test
       LANGFUSE_INIT_USER_NAME: Admin démo
     ports: ["127.0.0.1:3000:3000"]
     volumes: ["demo-secrets:/run/demo:ro"]
@@ -236,14 +236,14 @@ services:
 
   # --- Profil `documents` : ingestion des documents du produit A (S14) -------------------
   # Stockage objet des documents admis, distinct de celui de Langfuse : le compte de
-  # Morphic n'a accès qu'à ses documents. Le worker démarre un traitement par document.
+  # Intendant n'a accès qu'à ses documents. Le worker démarre un traitement par document.
 
   documents-s3:
     profiles: [documents]
     image: cgr.dev/chainguard/minio@sha256:f0c756e741c11dc1f85618403c28c39915cd5618ce41437aac80dfdfc4579d6d
-    entrypoint: ["sh", "-c", ". /run/demo/documents-s3.env && mkdir -p /data/morphic-documents && exec minio server --address :9000 /data"]
+    entrypoint: ["sh", "-c", ". /run/demo/documents-s3.env && mkdir -p /data/intendant-documents && exec minio server --address :9000 /data"]
     environment:
-      MINIO_ROOT_USER: morphic-documents
+      MINIO_ROOT_USER: intendant-documents
     volumes:
       - documents-s3-data:/data
       - demo-secrets:/run/demo:ro
@@ -258,17 +258,17 @@ services:
 
   documents-worker:
     profiles: [documents]
-    image: morphic:local
-    entrypoint: ["sh", "-c", ". /run/demo/documents.env && exec morphic documents worker packs/exemple-groupe"]
+    image: intendant:local
+    entrypoint: ["sh", "-c", ". /run/demo/documents.env && exec intendant documents worker packs/exemple-groupe"]
     environment:
-      MORPHIC_DATABASE_URL: postgresql://morphic@postgres:5432/morphic
-      MORPHIC_REDIS_URL: redis://redis:6379
-      MORPHIC_S3_ENDPOINT: http://documents-s3:9000
-      MORPHIC_S3_ACCESS_KEY: morphic-documents
-      MORPHIC_S3_BUCKET: morphic-documents
-      MORPHIC_ACTOR: local:demo
+      INTENDANT_DATABASE_URL: postgresql://intendant@postgres:5432/intendant
+      INTENDANT_REDIS_URL: redis://redis:6379
+      INTENDANT_S3_ENDPOINT: http://documents-s3:9000
+      INTENDANT_S3_ACCESS_KEY: intendant-documents
+      INTENDANT_S3_BUCKET: intendant-documents
+      INTENDANT_ACTOR: local:demo
     volumes:
-      - morphic-etat:/app/packs/exemple-groupe/.morphic
+      - intendant-etat:/app/packs/exemple-groupe/.intendant
       - documents-depot:/app/packs/exemple-groupe/depot
       - demo-secrets:/run/demo:ro
     depends_on:
@@ -288,7 +288,7 @@ services:
     restart: unless-stopped
 
   # --- Profil `erp` : Odoo pour Exemple France, ERPNext pour Exemple Deutschland (S12) ---
-  # Données injectées par `morphic demo inject`, voir ADR-0014. Comptes : erp-connexion.txt.
+  # Données injectées par `intendant demo inject`, voir ADR-0014. Comptes : erp-connexion.txt.
   odoo-db:
     profiles: [erp]
     image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
@@ -440,7 +440,7 @@ services:
     restart: unless-stopped
 
 volumes:
-  morphic-etat:
+  intendant-etat:
   postgres-data:
   demo-secrets:
   clickhouse-data:

@@ -9,15 +9,15 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 
-from morphic.socle.llm.application.errors import PolicyUnavailableError, ProviderError
-from morphic.socle.llm.domain.gateway import (
+from intendant.socle.llm.application.errors import PolicyUnavailableError, ProviderError
+from intendant.socle.llm.domain.gateway import (
     ModelSpec,
     UnitLlmPolicy,
     UnknownModelError,
     check_budgets,
     price_ceiling,
 )
-from morphic.socle.llm.domain.prompt import Prompt, ProviderAnswer
+from intendant.socle.llm.domain.prompt import Prompt, ProviderAnswer
 
 
 class ScriptedProvider:

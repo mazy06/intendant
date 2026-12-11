@@ -1,4 +1,4 @@
-"""Commandes `morphic workflow`, sur une copie du pack de démonstration (base SQLite)."""
+"""Commandes `intendant workflow`, sur une copie du pack de démonstration (base SQLite)."""
 
 from __future__ import annotations
 
@@ -9,20 +9,24 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from morphic.bootstrap.cli import app
+from intendant.bootstrap.cli import app
 
 pytestmark = pytest.mark.unit
 
 DEMO_PACK = Path(__file__).resolve().parents[3] / "packs" / "exemple-groupe"
 runner = CliRunner()
-ENV = {"MORPHIC_ACTOR": "local:comptable", "OTEL_SDK_DISABLED": "true", "MORPHIC_DATABASE_URL": ""}
+ENV = {
+    "INTENDANT_ACTOR": "local:comptable",
+    "OTEL_SDK_DISABLED": "true",
+    "INTENDANT_DATABASE_URL": "",
+}
 RUN_ID = re.compile(r"approbation_depense-[0-9a-f]{32}")
 
 
 @pytest.fixture
 def pack(tmp_path: Path) -> Path:
     copy = tmp_path / "pack"
-    shutil.copytree(DEMO_PACK, copy, ignore=shutil.ignore_patterns(".morphic"))
+    shutil.copytree(DEMO_PACK, copy, ignore=shutil.ignore_patterns(".intendant"))
     return copy
 
 
@@ -114,9 +118,9 @@ def test_unknown_unit_leaves_the_run_in_failure(pack: Path) -> None:
 
 
 def test_unreachable_database_exits_with_2_without_leaking_the_url(pack: Path) -> None:
-    url = "postgresql://morphic:mot-de-passe-secret@127.0.0.1:9/morphic"
+    url = "postgresql://intendant:mot-de-passe-secret@127.0.0.1:9/intendant"
     result = runner.invoke(
-        app, ["workflow", "status", str(pack), "x"], env={**ENV, "MORPHIC_DATABASE_URL": url}
+        app, ["workflow", "status", str(pack), "x"], env={**ENV, "INTENDANT_DATABASE_URL": url}
     )
 
     assert result.exit_code == 2

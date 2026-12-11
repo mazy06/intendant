@@ -9,19 +9,19 @@ import pytest
 from PIL import Image
 from pypdf import PdfReader
 
-from morphic.demo.domain.defect_rates import NO_DEFECTS
-from morphic.demo.domain.documents import (
+from intendant.demo.domain.defect_rates import NO_DEFECTS
+from intendant.demo.domain.documents import (
     BusinessDocument,
     Defect,
     DefectKind,
     ExpectedBehavior,
     FieldPosition,
 )
-from morphic.demo.domain.generator import generate
-from morphic.demo.domain.profiles import profile
-from morphic.demo.infrastructure.pdf import PAGE_HEIGHT, PAGE_WIDTH, render_pdf
-from morphic.demo.infrastructure.rendering import PdfDocumentRenderer
-from morphic.demo.infrastructure.scan import rotated, scan
+from intendant.demo.domain.generator import generate
+from intendant.demo.domain.profiles import profile
+from intendant.demo.infrastructure.pdf import PAGE_HEIGHT, PAGE_WIDTH, render_pdf
+from intendant.demo.infrastructure.rendering import PdfDocumentRenderer
+from intendant.demo.infrastructure.scan import rotated, scan
 
 pytestmark = pytest.mark.unit
 

@@ -1,4 +1,4 @@
-# Dossier de cadrage — Morphic, plateforme d'agents IA déclinable en entreprise
+# Dossier de cadrage — Intendant, plateforme d'agents IA déclinable en entreprise
 
 > Statut : **v0.2 — restructuré en 4 produits après une revue critique**
 > Date : 2026-12-09
@@ -117,7 +117,7 @@ Construire une **plateforme d'agents IA internes** composée d'un socle commun e
 | D15 | Partenaire du pilote | Démarcher au moins 3 partenaires dès l'étape 0 ; plan B : un professionnel du métier joue le client | **Validé (2026-12-10)** |
 | D16 | Cloud de la démo en ligne | **AWS**, région Paris, Terraform ou OpenTofu, k3s sur EC2 + chart Helm ; Bedrock pour les modèles | **Validé (2026-12-10)** |
 | D17 | Stack alignée sur le marché des déploiements d'agents | Adoptés : LangGraph, Angular et TypeScript (D5), Kubernetes (k3s) + Helm, Bedrock et adaptateurs Anthropic / Mistral / compatible OpenAI, embeddings Hugging Face locaux, Langfuse auto-hébergé, source SFTP. Écartés avec raison : autres frameworks d'agents, classes de modèles LangChain, MLflow, entrepôts de données (backlog) | **Validé (2026-12-10)** |
-| D18 | Nom du projet | **Morphic** (*Enterprise AI that takes the shape of your organization*) ; dépôt GitHub et distribution PyPI : `morphic-ai` (`morphic` est pris sur PyPI et un moteur de recherche IA connu porte ce nom sur GitHub) ; paquet Python et commande : `morphic` | **Validé (2026-12-10)** |
+| D18 | Nom du projet | **Intendant** (*Des agents IA qui servent votre organisation, dans le cadre que vous fixez, et vous rendent des comptes*) ; distribution PyPI : `intendant-ai` (`intendant` est pris sur PyPI) ; paquet Python et commande : `intendant`. Remplace « Morphic », déjà exploité par morphic.io ([ADR-0018](../docs/adr/0018-renommage-en-intendant.md)) | **Validé (2026-12-11)** |
 
 ## 8. Points encore ouverts (à traiter à l'étape 0)
 - Date du jalon v1 (le principe est validé, voir D14).

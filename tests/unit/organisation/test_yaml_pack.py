@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from morphic.organisation.application.errors import PackUnreadableError
-from morphic.organisation.domain.configuration import MergeStrategy
-from morphic.organisation.domain.org_unit import OrgUnitPath
-from morphic.organisation.infrastructure.yaml_pack import YamlMergePolicyProvider, YamlPackSource
+from intendant.organisation.application.errors import PackUnreadableError
+from intendant.organisation.domain.configuration import MergeStrategy
+from intendant.organisation.domain.org_unit import OrgUnitPath
+from intendant.organisation.infrastructure.yaml_pack import YamlMergePolicyProvider, YamlPackSource
 
 pytestmark = pytest.mark.unit
 

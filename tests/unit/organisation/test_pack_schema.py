@@ -8,15 +8,15 @@ from pathlib import Path
 import pytest
 import yaml
 
-from morphic.organisation.domain.configuration import PackFile
-from morphic.organisation.infrastructure.json_schema import JsonSchemaPackChecker
+from intendant.organisation.domain.configuration import PackFile
+from intendant.organisation.infrastructure.json_schema import JsonSchemaPackChecker
 
 pytestmark = pytest.mark.unit
 
 DATA = (
     Path(__file__).resolve().parents[3]
     / "src"
-    / "morphic"
+    / "intendant"
     / "organisation"
     / "infrastructure"
     / "data"
@@ -94,7 +94,9 @@ def test_schema_defaults_match_product_defaults() -> None:
 
 def test_schema_merge_rules_match_merge_policy() -> None:
     policy = yaml.safe_load((DATA / "merge_policy.yaml").read_text(encoding="utf-8"))["strategies"]
-    declared = {p: s["x-morphic-fusion"] for p, s in PARAMETERS.items() if "x-morphic-fusion" in s}
+    declared = {
+        p: s["x-intendant-fusion"] for p, s in PARAMETERS.items() if "x-intendant-fusion" in s
+    }
 
     assert declared == policy
 
@@ -226,4 +228,4 @@ def test_missing_required_parameter_is_reported_with_its_path() -> None:
 
 
 def test_required_fields_of_a_type_are_a_growing_set() -> None:
-    assert PARAMETERS[f"{TYPES}*.fields.required"]["x-morphic-fusion"] == "ensemble_croissant"
+    assert PARAMETERS[f"{TYPES}*.fields.required"]["x-intendant-fusion"] == "ensemble_croissant"

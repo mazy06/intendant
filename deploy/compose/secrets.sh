@@ -21,14 +21,14 @@ export DB_ROOT_PASSWORD=$erpnext_db ADMIN_PASSWORD=$erpnext_admin
 export INJECTION_KEY=$injection_key INJECTION_SECRET=$injection_secret
 export PRODUIT_A_KEY=$produit_key PRODUIT_A_SECRET=$produit_secret
 FIN
-  # À charger sur l'hôte avant `morphic demo inject` (compte d'injection) ou pour le produit A.
+  # À charger sur l'hôte avant `intendant demo inject` (compte d'injection) ou pour le produit A.
   cat > erpnext-injection.env <<FIN
-export MORPHIC_ERPNEXT_URL=http://localhost:8090
-export MORPHIC_ERPNEXT_API_KEY=$injection_key MORPHIC_ERPNEXT_API_SECRET=$injection_secret
+export INTENDANT_ERPNEXT_URL=http://localhost:8090
+export INTENDANT_ERPNEXT_API_KEY=$injection_key INTENDANT_ERPNEXT_API_SECRET=$injection_secret
 FIN
   cat > erpnext-produit-a.env <<FIN
-export MORPHIC_ERPNEXT_URL=http://localhost:8090
-export MORPHIC_ERPNEXT_API_KEY=$produit_key MORPHIC_ERPNEXT_API_SECRET=$produit_secret
+export INTENDANT_ERPNEXT_URL=http://localhost:8090
+export INTENDANT_ERPNEXT_API_KEY=$produit_key INTENDANT_ERPNEXT_API_SECRET=$produit_secret
 FIN
   cat > erp-connexion.txt <<FIN
 Odoo (Exemple France) : http://localhost:8069  compte admin / $odoo_admin
@@ -42,7 +42,7 @@ fi
 if [ ! -f documents.env ]; then
   documents_s3=$(hex 24)
   echo "export MINIO_ROOT_PASSWORD=$documents_s3" > documents-s3.env
-  echo "export MORPHIC_S3_SECRET_KEY=$documents_s3" > documents.env
+  echo "export INTENDANT_S3_SECRET_KEY=$documents_s3" > documents.env
   chown 65532 documents-s3.env; chown 10001 documents.env
   chmod 0400 documents-s3.env documents.env
 fi
@@ -52,7 +52,7 @@ fi
 # Keycloak : administrateur et mot de passe commun des comptes de démonstration.
 admin=$(hex 16); demo=$(hex 8)
 cat > keycloak.env <<FIN
-export KC_BOOTSTRAP_ADMIN_PASSWORD=$admin MORPHIC_DEMO_PASSWORD=$demo
+export KC_BOOTSTRAP_ADMIN_PASSWORD=$admin INTENDANT_DEMO_PASSWORD=$demo
 FIN
 
 # Langfuse (profil `langfuse`).
@@ -74,15 +74,15 @@ echo "export REDIS_AUTH=$redis" > redis.env
 cat > langfuse-api.env <<FIN
 export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://langfuse-web:3000/api/public/otel/v1/traces
 export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Basic%20$basic"
-export MORPHIC_LANGFUSE_URL=http://langfuse-web:3000
+export INTENDANT_LANGFUSE_URL=http://langfuse-web:3000
 FIN
 
 cat > connexion.txt <<FIN
-Interface Morphic : http://localhost:4200
+Interface Intendant : http://localhost:4200
   Comptes : alice.martin, bruno.petit, clara.weber, invite (@exemple-industries.test)
   Mot de passe commun : $demo
 Keycloak (administration) : http://localhost:8080/admin  compte admin / $admin
-Langfuse (profil langfuse) : http://localhost:3000  compte admin@morphic.test / $password
+Langfuse (profil langfuse) : http://localhost:3000  compte admin@intendant.test / $password
 FIN
 
 chown 1000 keycloak.env; chown 1001 langfuse.env; chown 101 clickhouse.env

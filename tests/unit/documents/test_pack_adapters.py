@@ -1,4 +1,4 @@
-"""Adaptateurs du pack : types effectifs d'une UO et règle de `morphic pack validate`."""
+"""Adaptateurs du pack : types effectifs d'une UO et règle de `intendant pack validate`."""
 
 from __future__ import annotations
 
@@ -6,11 +6,11 @@ from typing import Any
 
 import pytest
 
-from morphic.documents.application.catalog import DocumentTypeCatalog
-from morphic.documents.application.errors import DocumentsError
-from morphic.documents.infrastructure.fields_schema import JsonSchemaFieldsChecker
-from morphic.documents.infrastructure.pack import DocumentTypesPackRule, PackDocumentTypes
-from morphic.organisation.public import ResolveEffectiveConfiguration, ValidatePack
+from intendant.documents.application.catalog import DocumentTypeCatalog
+from intendant.documents.application.errors import DocumentsError
+from intendant.documents.infrastructure.fields_schema import JsonSchemaFieldsChecker
+from intendant.documents.infrastructure.pack import DocumentTypesPackRule, PackDocumentTypes
+from intendant.organisation.public import ResolveEffectiveConfiguration, ValidatePack
 from tests.builders.configuration import policy
 from tests.fakes.pack import FixedMergePolicyProvider, FixedPackSchema, InMemoryPackSource
 

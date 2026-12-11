@@ -6,8 +6,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from morphic.documents.application.ingestion import IngestionConfig, IngestionJob
-from morphic.documents.domain.ingestion import IncomingFile, SourceConfig
+from intendant.documents.application.ingestion import IngestionConfig, IngestionJob
+from intendant.documents.domain.ingestion import IncomingFile, SourceConfig
 
 
 class InMemorySource:

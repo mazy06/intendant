@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from morphic.socle.audit.domain.journal import verify_chain
-from morphic.socle.audit.infrastructure.jsonl_log import JsonlAuditLog, SystemClock
-from morphic.socle.audit.public import (
+from intendant.socle.audit.domain.journal import verify_chain
+from intendant.socle.audit.infrastructure.jsonl_log import JsonlAuditLog, SystemClock
+from intendant.socle.audit.public import (
     GENESIS_HASH,
     AuditEntry,
     AuditLog,
@@ -31,7 +31,7 @@ ENTRY = AuditEntry("local:conformite", "exemple-france", "socle", "directory.imp
 def log(request: pytest.FixtureRequest, tmp_path: Path) -> AuditLog:
     if request.param == "memoire":
         return InMemoryAuditLog()
-    return JsonlAuditLog(tmp_path / ".morphic" / "audit.jsonl")
+    return JsonlAuditLog(tmp_path / ".intendant" / "audit.jsonl")
 
 
 def test_appended_events_are_chained_and_read_back_in_order(log: AuditLog) -> None:
@@ -62,7 +62,7 @@ def test_written_chain_verifies(log: AuditLog) -> None:
 
 @pytest.fixture
 def path(tmp_path: Path) -> Path:
-    return tmp_path / "pack" / ".morphic" / "audit.jsonl"
+    return tmp_path / "pack" / ".intendant" / "audit.jsonl"
 
 
 def test_file_is_private_and_excluded_from_git(path: Path) -> None:

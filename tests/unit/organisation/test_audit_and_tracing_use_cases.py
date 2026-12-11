@@ -4,22 +4,22 @@ from __future__ import annotations
 
 import pytest
 
-from morphic.organisation.application.configuration import (
+from intendant.organisation.application.configuration import (
     ResolveEffectiveConfiguration,
     ResolveRuntimeConfiguration,
     ValidatePack,
 )
-from morphic.organisation.application.directory import DirectoryQueries, ImportDirectory
-from morphic.organisation.application.errors import (
+from intendant.organisation.application.directory import DirectoryQueries, ImportDirectory
+from intendant.organisation.application.errors import (
     AuditUnavailableError,
     DirectoryNotImportedError,
     MissingSecretsError,
     PackUnreadableError,
     UnknownMemberError,
 )
-from morphic.organisation.application.ports import NO_TRACING
-from morphic.organisation.domain.configuration import MergePolicy
-from morphic.organisation.domain.directory import (
+from intendant.organisation.application.ports import NO_TRACING
+from intendant.organisation.domain.configuration import MergePolicy
+from intendant.organisation.domain.directory import (
     DirectoryExport,
     DirectoryGroup,
     DirectoryImportError,
@@ -27,7 +27,7 @@ from morphic.organisation.domain.directory import (
     GroupMapping,
     build_directory,
 )
-from morphic.organisation.domain.org_unit import OrgUnitPath
+from intendant.organisation.domain.org_unit import OrgUnitPath
 from tests.fakes.audit import Recorded, RecordingAuditTrail, RecordingTracer
 from tests.fakes.pack import (
     FixedMergePolicyProvider,

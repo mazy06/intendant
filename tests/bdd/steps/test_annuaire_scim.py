@@ -9,8 +9,8 @@ import pytest
 import yaml
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from morphic.bootstrap.services import build_pack_services, build_scim_source
-from morphic.organisation.public import (
+from intendant.bootstrap.services import build_pack_services, build_scim_source
+from intendant.organisation.public import (
     ConfigViolation,
     DirectoryImportError,
     ImportReport,
@@ -22,7 +22,7 @@ from morphic.organisation.public import (
 pytestmark = pytest.mark.bdd
 
 DEMO_PACK = Path(__file__).resolve().parents[3] / "packs" / "exemple-groupe"
-SNAPSHOT = Path(".morphic") / "annuaire.json"
+SNAPSHOT = Path(".intendant") / "annuaire.json"
 
 scenarios("annuaire_scim.feature")
 

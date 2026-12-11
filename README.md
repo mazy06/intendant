@@ -1,10 +1,10 @@
-# Morphic
+# Intendant
 
-> *Enterprise AI that takes the shape of your organization.*
+> *Des agents IA qui servent votre organisation, dans le cadre que vous fixez, et vous rendent des comptes.*
 
 Infrastructure d'agents IA qui s'adapte à chaque organisation.
 
-Dépôt et distribution : `morphic-ai` ; paquet Python et commande : `morphic`.
+Dépôt et distribution : `intendant` ; paquet Python et commande : `intendant`.
 
 Socle commun et 4 produits métier (Documents, Données, Connaissances et demandes, Gouvernance), déclinés chez chaque client et dans chaque BU par **configuration héritée**, sans modifier le cœur du code. Le dossier de cadrage complet est dans [`cadrage/`](cadrage/README.md).
 
@@ -52,10 +52,10 @@ docker compose --profile langfuse up
 Groupe fictif complet et reproductible (1 500 salariés, fournisseurs FR / DE, référentiels, vérité terrain), voir [ADR-0011](docs/adr/0011-generateur-de-donnees-de-demonstration.md). Il comprend environ 600 documents d'achat (commandes, factures, avoirs en PDF français et allemands ; Factur-X, CII, UBL et XRechnung), la position de chaque champ (`verite-terrain/documents.jsonl`) et le jeu d'évaluation du produit A (`evaluation/produit-a.jsonl`), voir [ADR-0012](docs/adr/0012-documents-d-achat-et-factures-electroniques.md). Environ 38 % des documents reçus portent un défaut volontaire annoté avec le comportement attendu (scans de travers et tamponnés, lots de factures, doublons, erreurs de totaux, changement d'IBAN, instructions cachées, fournisseur inconnu, mélange de langues) ; les instructions cachées forment la suite d'injection `evaluation/injection-produit-a.jsonl`, voir [ADR-0013](docs/adr/0013-defauts-volontaires-des-documents-de-demonstration.md) :
 
 ```bash
-uv run morphic demo generate --seed 42 --profile eti-standard --out demo
-uv run morphic demo generate --out demo-propre --sans-defauts            # jeu sans défaut
-uv run morphic demo generate --out demo-scans --defauts defauts.json     # ex. {"scan": 30}
-uv run morphic directory import packs/exemple-groupe --scim demo/annuaire
+uv run intendant demo generate --seed 42 --profile eti-standard --out demo
+uv run intendant demo generate --out demo-propre --sans-defauts            # jeu sans défaut
+uv run intendant demo generate --out demo-scans --defauts defauts.json     # ex. {"scan": 30}
+uv run intendant directory import packs/exemple-groupe --scim demo/annuaire
 make einvoices   # validation KoSIT (EN 16931, XRechnung) des factures électroniques, docker requis
 ```
 
@@ -66,36 +66,36 @@ docker compose --profile erp up -d --wait odoo erpnext-frontend erpnext-worker
 docker compose run --rm --no-deps secrets cat /secrets/erp-connexion.txt   # comptes administrateur
 for f in odoo-injection erpnext-injection; do docker compose run --rm --no-deps -T secrets cat /secrets/$f.env > $f.env; done
 set -a; . ./odoo-injection.env; . ./erpnext-injection.env; set +a
-uv run morphic demo inject --from demo
+uv run intendant demo inject --from demo
 ```
 
-Chaque ERP a deux comptes techniques à clé d'API : `morphic-injection`, et `morphic-produit-a`, limité à la lecture et aux brouillons de facture (jamais de validation). Le workflow `Démo ERP` refait tout chaque nuit et échoue au-delà de 15 minutes.
+Chaque ERP a deux comptes techniques à clé d'API : `intendant-injection`, et `intendant-produit-a`, limité à la lecture et aux brouillons de facture (jamais de validation). Le workflow `Démo ERP` refait tout chaque nuit et échoue au-delà de 15 minutes.
 
 Sans Docker, avec la CLI :
 
 ```bash
 uv sync
-uv run morphic pack validate packs/exemple-groupe
-uv run morphic pack resolve packs/exemple-groupe --ou exemple-deutschland/bu-equipements
-uv run morphic documents types packs/exemple-groupe --ou exemple-france/bu-services
-uv run morphic documents check packs/exemple-groupe note.json --type note_de_frais --ou exemple-france/bu-services
-uv run morphic directory import packs/exemple-groupe --scim packs/exemple-groupe/annuaire-demo
-uv run morphic audit verify packs/exemple-groupe
-echo "Facture 118" | MORPHIC_LLM_SIMULATION=1 uv run morphic llm complete packs/exemple-groupe \
+uv run intendant pack validate packs/exemple-groupe
+uv run intendant pack resolve packs/exemple-groupe --ou exemple-deutschland/bu-equipements
+uv run intendant documents types packs/exemple-groupe --ou exemple-france/bu-services
+uv run intendant documents check packs/exemple-groupe note.json --type note_de_frais --ou exemple-france/bu-services
+uv run intendant directory import packs/exemple-groupe --scim packs/exemple-groupe/annuaire-demo
+uv run intendant audit verify packs/exemple-groupe
+echo "Facture 118" | INTENDANT_LLM_SIMULATION=1 uv run intendant llm complete packs/exemple-groupe \
   --uo exemple-deutschland/bu-equipements --produit documents --tache extraction \
   --instructions "Extrais le montant." --sensible
-uv run morphic llm spend packs/exemple-groupe
-uv run morphic workflow start packs/exemple-groupe approbation_depense \
+uv run intendant llm spend packs/exemple-groupe
+uv run intendant workflow start packs/exemple-groupe approbation_depense \
   --uo exemple-deutschland/bu-equipements --entree reference=R-42 --entree montant=3000
-uv run morphic workflow decide packs/exemple-groupe <identifiant> --uo exemple-deutschland --decision approuve
-uv run morphic serve   # API sur http://127.0.0.1:8000
+uv run intendant workflow decide packs/exemple-groupe <identifiant> --uo exemple-deutschland --decision approuve
+uv run intendant serve   # API sur http://127.0.0.1:8000
 ```
 
 `resolve` affiche chaque paramètre effectif et le fichier qui l'a fixé ; avec `--secrets`, il résout les références de secrets (`env://`, `vault://`) et les affiche masquées. `validate` refuse (code de sortie 1) un pack qui ne respecte pas son JSON Schema, contient une référence de secret mal formée, ou dont une BU assouplit une règle de sécurité du groupe ou modifie une valeur verrouillée. `directory import` lit un export d'annuaire SCIM 2.0 : les UO et les utilisateurs suivent alors la structure réelle du client, et une surcharge qui vise une UO absente de l'annuaire rend le pack invalide.
 
 Les types de document du produit A (facture, avoir, bon de commande, et ceux qu'ajoute le client) se déclarent dans le pack, sous `products.documents.types` : champs en JSON Schema, contrôles du catalogue, seuil de confiance, plafond, action et circuit de validation par paliers de montant ([ADR-0015](docs/adr/0015-types-de-document-declares-dans-le-pack.md), [modèles canoniques](docs/modeles-canoniques.md)). `documents types` affiche les types effectifs d'une UO et l'origine de chaque valeur ; `documents check` vérifie un document JSON contre son type. `pack validate` refuse une UO qui abaisse un seuil, relève un plafond, retire un contrôle ou une revue humaine obligatoire, et tout type, groupe compris, qui laisserait passer un changement d'IBAN sans humain.
 
-Chaque UO déclare ses sources de documents dans le pack, sous `products.documents.sources` : un dossier surveillé ou une boîte IMAP, dont le mot de passe est une référence de secret ([ADR-0016](docs/adr/0016-ingestion-des-documents.md)). `documents ingest <pack> --ou <UO>` relève une fois chaque source : un document est reconnu à son contenu (PDF, XML, PNG, JPEG, TIFF), borné en taille et en pages, admis une seule fois par UO (empreinte SHA-256), dans la limite d'un quota horaire par source et par UO, au-delà duquel il attend dans sa source. Chaque document admis est stocké sous le préfixe de son UO et démarre un traitement `document_recu`. Une facture électronique (Factur-X, CII, UBL, XRechnung) y est lue sans LLM et passe en attente de contrôles ; une Factur-X dont le PDF visible diffère du XML impose une revue humaine ; les autres documents attendent leur extraction ([ADR-0017](docs/adr/0017-lecture-des-factures-electroniques.md)). Sans Redis ni S3, tout reste dans le pack (`.morphic/`) ; avec `MORPHIC_REDIS_URL` et `MORPHIC_S3_*`, la file Arq est traitée par `documents worker`. Démonstration :
+Chaque UO déclare ses sources de documents dans le pack, sous `products.documents.sources` : un dossier surveillé ou une boîte IMAP, dont le mot de passe est une référence de secret ([ADR-0016](docs/adr/0016-ingestion-des-documents.md)). `documents ingest <pack> --ou <UO>` relève une fois chaque source : un document est reconnu à son contenu (PDF, XML, PNG, JPEG, TIFF), borné en taille et en pages, admis une seule fois par UO (empreinte SHA-256), dans la limite d'un quota horaire par source et par UO, au-delà duquel il attend dans sa source. Chaque document admis est stocké sous le préfixe de son UO et démarre un traitement `document_recu`. Une facture électronique (Factur-X, CII, UBL, XRechnung) y est lue sans LLM et passe en attente de contrôles ; une Factur-X dont le PDF visible diffère du XML impose une revue humaine ; les autres documents attendent leur extraction ([ADR-0017](docs/adr/0017-lecture-des-factures-electroniques.md)). Sans Redis ni S3, tout reste dans le pack (`.intendant/`) ; avec `INTENDANT_REDIS_URL` et `INTENDANT_S3_*`, la file Arq est traitée par `documents worker`. Démonstration :
 
 ```bash
 docker compose --profile documents up -d
@@ -106,14 +106,14 @@ docker compose cp facture.pdf documents-worker:/app/packs/exemple-groupe/depot/e
 ```
 
 ```bash
-docker compose exec documents-worker sh -c '. /run/demo/documents.env && morphic documents ingest packs/exemple-groupe --ou exemple-france/bu-services'
+docker compose exec documents-worker sh -c '. /run/demo/documents.env && intendant documents ingest packs/exemple-groupe --ou exemple-france/bu-services'
 ```
 
-Les actions sensibles (import de l'annuaire, consultation d'un membre, résolution des secrets) sont inscrites dans un journal d'audit chaîné par hash, `<pack>/.morphic/audit.jsonl`, hors Git. `audit verify` détecte toute modification, suppression ou insertion ; notez la tête qu'il affiche hors du journal et repassez-la avec `--ancre` pour détecter aussi une troncature ([ADR-0006](docs/adr/0006-journal-d-audit-chaine.md)). L'acteur vient de `MORPHIC_ACTOR` (par exemple `oidc:<sujet>`), sinon du compte système (`local:<compte>`). Les traitements sont tracés en OpenTelemetry avec `morphic.uo` et `morphic.product` : définissez `OTEL_EXPORTER_OTLP_ENDPOINT` (par exemple `http://localhost:4318`) pour les exporter en OTLP.
+Les actions sensibles (import de l'annuaire, consultation d'un membre, résolution des secrets) sont inscrites dans un journal d'audit chaîné par hash, `<pack>/.intendant/audit.jsonl`, hors Git. `audit verify` détecte toute modification, suppression ou insertion ; notez la tête qu'il affiche hors du journal et repassez-la avec `--ancre` pour détecter aussi une troncature ([ADR-0006](docs/adr/0006-journal-d-audit-chaine.md)). L'acteur vient de `INTENDANT_ACTOR` (par exemple `oidc:<sujet>`), sinon du compte système (`local:<compte>`). Les traitements sont tracés en OpenTelemetry avec `intendant.uo` et `intendant.product` : définissez `OTEL_EXPORTER_OTLP_ENDPOINT` (par exemple `http://localhost:4318`) pour les exporter en OTLP.
 
-Tout appel à un modèle passe par la passerelle `morphic llm` ([ADR-0007](docs/adr/0007-passerelle-llm.md)) : le modèle vient de la configuration de l'UO, une tâche `--sensible` part vers le modèle imposé par `llm.sensitive_tasks` (ou est refusée), et le coût est réservé avant l'envoi sur le budget mensuel de l'UO et de ses ancêtres (code de sortie 1 en cas de refus). Les dépenses sont dans `<pack>/.morphic/couts-AAAA-MM.jsonl`, hors Git. Sans `MORPHIC_LLM_SIMULATION=1`, les modèles Anthropic utilisent `ANTHROPIC_API_KEY` (ou un profil `ant auth login`), et le modèle allemand `MORPHIC_LLM_LOCAL_DE_URL`.
+Tout appel à un modèle passe par la passerelle `intendant llm` ([ADR-0007](docs/adr/0007-passerelle-llm.md)) : le modèle vient de la configuration de l'UO, une tâche `--sensible` part vers le modèle imposé par `llm.sensitive_tasks` (ou est refusée), et le coût est réservé avant l'envoi sur le budget mensuel de l'UO et de ses ancêtres (code de sortie 1 en cas de refus). Les dépenses sont dans `<pack>/.intendant/couts-AAAA-MM.jsonl`, hors Git. Sans `INTENDANT_LLM_SIMULATION=1`, les modèles Anthropic utilisent `ANTHROPIC_API_KEY` (ou un profil `ant auth login`), et le modèle allemand `INTENDANT_LLM_LOCAL_DE_URL`.
 
-Les traitements en étapes sont des graphes LangGraph ([ADR-0008](docs/adr/0008-orchestration-workflowrunner.md)) : `workflow start` lance un traitement jusqu'à sa fin ou sa pause pour validation humaine, `workflow decide` le reprend, même après un redémarrage, si la décision vient de l'UO du traitement ou d'un de ses ancêtres. L'état est persisté dans Postgres si `MORPHIC_DATABASE_URL` est défini (base en UTF8), sinon dans `<pack>/.morphic/traitements.sqlite`. Chaque étape est tracée et auditée avec l'UO.
+Les traitements en étapes sont des graphes LangGraph ([ADR-0008](docs/adr/0008-orchestration-workflowrunner.md)) : `workflow start` lance un traitement jusqu'à sa fin ou sa pause pour validation humaine, `workflow decide` le reprend, même après un redémarrage, si la décision vient de l'UO du traitement ou d'un de ses ancêtres. L'état est persisté dans Postgres si `INTENDANT_DATABASE_URL` est défini (base en UTF8), sinon dans `<pack>/.intendant/traitements.sqlite`. Chaque étape est tracée et auditée avec l'UO.
 
 ## Qualité
 
@@ -125,10 +125,10 @@ Les règles de développement (DoR, BDD, TDD, architecture hexagonale, contrôle
 
 ## Architecture
 
-Monolithe modulaire, hexagonal par contexte métier ([ADR-0001](docs/adr/0001-monolithe-modulaire-hexagonal.md)) ; orchestration LangGraph cantonnée à l'infrastructure ([ADR-0002](docs/adr/0002-langgraph-pour-l-orchestration.md)) ; règles de fusion de la configuration déclarées ([ADR-0003](docs/adr/0003-politique-de-fusion-declarative.md)) ; secrets passés par référence ([ADR-0004](docs/adr/0004-secrets-par-reference.md)) ; annuaire importé en instantané local ([ADR-0005](docs/adr/0005-annuaire-importe-en-instantane.md)) ; journal d'audit chaîné et traces OpenTelemetry derrière des ports ([ADR-0006](docs/adr/0006-journal-d-audit-chaine.md)) ; passerelle LLM avec réservation du coût ([ADR-0007](docs/adr/0007-passerelle-llm.md)) ; traitements en étapes avec pause humaine ([ADR-0008](docs/adr/0008-orchestration-workflowrunner.md)) ; API FastAPI et démonstration `docker compose` ([ADR-0009](docs/adr/0009-api-et-demonstration-compose.md)) ; authentification OIDC, périmètre de lecture et interface Angular ([ADR-0010](docs/adr/0010-oidc-keycloak-et-interface-angular.md)) ; générateur de données de démonstration déterministe ([ADR-0011](docs/adr/0011-generateur-de-donnees-de-demonstration.md)) ; documents d'achat positionnés et factures électroniques validées par KoSIT ([ADR-0012](docs/adr/0012-documents-d-achat-et-factures-electroniques.md)) ; types de document déclarés dans le pack ([ADR-0015](docs/adr/0015-types-de-document-declares-dans-le-pack.md)) ; ingestion des documents par sources du pack, stockage objet et file Arq ([ADR-0016](docs/adr/0016-ingestion-des-documents.md)) ; lecture sans LLM des factures électroniques ([ADR-0017](docs/adr/0017-lecture-des-factures-electroniques.md)).
+Monolithe modulaire, hexagonal par contexte métier ([ADR-0001](docs/adr/0001-monolithe-modulaire-hexagonal.md)) ; orchestration LangGraph cantonnée à l'infrastructure ([ADR-0002](docs/adr/0002-langgraph-pour-l-orchestration.md)) ; règles de fusion de la configuration déclarées ([ADR-0003](docs/adr/0003-politique-de-fusion-declarative.md)) ; secrets passés par référence ([ADR-0004](docs/adr/0004-secrets-par-reference.md)) ; annuaire importé en instantané local ([ADR-0005](docs/adr/0005-annuaire-importe-en-instantane.md)) ; journal d'audit chaîné et traces OpenTelemetry derrière des ports ([ADR-0006](docs/adr/0006-journal-d-audit-chaine.md)) ; passerelle LLM avec réservation du coût ([ADR-0007](docs/adr/0007-passerelle-llm.md)) ; traitements en étapes avec pause humaine ([ADR-0008](docs/adr/0008-orchestration-workflowrunner.md)) ; API FastAPI et démonstration `docker compose` ([ADR-0009](docs/adr/0009-api-et-demonstration-compose.md)) ; authentification OIDC, périmètre de lecture et interface Angular ([ADR-0010](docs/adr/0010-oidc-keycloak-et-interface-angular.md)) ; générateur de données de démonstration déterministe ([ADR-0011](docs/adr/0011-generateur-de-donnees-de-demonstration.md)) ; documents d'achat positionnés et factures électroniques validées par KoSIT ([ADR-0012](docs/adr/0012-documents-d-achat-et-factures-electroniques.md)) ; types de document déclarés dans le pack ([ADR-0015](docs/adr/0015-types-de-document-declares-dans-le-pack.md)) ; ingestion des documents par sources du pack, stockage objet et file Arq ([ADR-0016](docs/adr/0016-ingestion-des-documents.md)) ; lecture sans LLM des factures électroniques ([ADR-0017](docs/adr/0017-lecture-des-factures-electroniques.md)) ; nom du projet ([ADR-0018](docs/adr/0018-renommage-en-intendant.md)).
 
 ```
-src/morphic/
+src/intendant/
 ├── shared_kernel/   bootstrap/
 ├── socle/           # audit, llm (passerelle), orchestration (LangGraph), sante, observabilite
 ├── organisation/    # UO, configuration hiérarchique (domain, application, infrastructure, entrypoints)

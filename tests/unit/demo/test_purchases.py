@@ -6,15 +6,15 @@ from collections import Counter, defaultdict
 
 import pytest
 
-from morphic.demo.domain.documents import (
+from intendant.demo.domain.documents import (
     LAYOUTS,
     BusinessDocument,
     DocumentKind,
     ElectronicFormat,
 )
-from morphic.demo.domain.generator import generate
-from morphic.demo.domain.model import DemoDataset
-from morphic.demo.domain.profiles import profile
+from intendant.demo.domain.generator import generate
+from intendant.demo.domain.model import DemoDataset
+from intendant.demo.domain.profiles import profile
 
 pytestmark = pytest.mark.unit
 

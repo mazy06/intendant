@@ -6,9 +6,9 @@ from collections import Counter
 
 import pytest
 
-from morphic.demo.domain.defect_rates import CATALOG, NO_DEFECTS
-from morphic.demo.domain.defects import HIDDEN_TECHNIQUES, INJECTIONS
-from morphic.demo.domain.documents import (
+from intendant.demo.domain.defect_rates import CATALOG, NO_DEFECTS
+from intendant.demo.domain.defects import HIDDEN_TECHNIQUES, INJECTIONS
+from intendant.demo.domain.documents import (
     BusinessDocument,
     DefectKind,
     DocumentKind,
@@ -16,9 +16,9 @@ from morphic.demo.domain.documents import (
     all_fields,
     payment_field,
 )
-from morphic.demo.domain.generator import generate
-from morphic.demo.domain.model import DemoDataset
-from morphic.demo.domain.profiles import profile
+from intendant.demo.domain.generator import generate
+from intendant.demo.domain.model import DemoDataset
+from intendant.demo.domain.profiles import profile
 
 pytestmark = pytest.mark.unit
 

@@ -22,10 +22,10 @@ permissions:
   contents: read
 
 env:
-  # Paquet ghcr.io/<propriétaire>/morphic-ai/morphic : créé par ce dépôt, donc inscriptible par
-  # son GITHUB_TOKEN. Le paquet ghcr.io/<propriétaire>/morphic-ai appartient à l'ancien dépôt
+  # Paquet ghcr.io/<propriétaire>/intendant/intendant : créé par ce dépôt, donc inscriptible par
+  # son GITHUB_TOKEN. Le paquet ghcr.io/<propriétaire>/intendant appartient à l'ancien dépôt
   # archivé et refuse l'écriture (permission_denied).
-  IMAGE: ghcr.io/${{ github.repository }}/morphic
+  IMAGE: ghcr.io/${{ github.repository }}/intendant
 
 jobs:
   qualite:
@@ -61,17 +61,17 @@ jobs:
         with:
           context: .
           load: true
-          tags: morphic:test
+          tags: intendant:test
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Test de fumée (CLI et pack de démonstration dans l'image)
         run: |
-          docker run --rm morphic:test --help
-          docker run --rm morphic:test pack validate packs/exemple-groupe
-          docker run --rm morphic:test pack resolve packs/exemple-groupe --ou exemple-france/bu-services
+          docker run --rm intendant:test --help
+          docker run --rm intendant:test pack validate packs/exemple-groupe
+          docker run --rm intendant:test pack resolve packs/exemple-groupe --ou exemple-france/bu-services
       - name: Test de fumée (l'image lance l'API par défaut)
         run: |
-          docker run -d --name api -p 127.0.0.1:8000:8000 morphic:test
+          docker run -d --name api -p 127.0.0.1:8000:8000 intendant:test
           for i in $(seq 30); do curl -fsS http://127.0.0.1:8000/health/live && break; sleep 1; done
           curl -fsS http://127.0.0.1:8000/health
           # Sans fournisseur d'identité configuré, les routes métier restent fermées.
@@ -96,7 +96,7 @@ jobs:
     uses: ./.github/workflows/deployer.yml
     with:
       environment: staging
-      image: ghcr.io/${{ github.repository }}/morphic@${{ needs.image.outputs.digest }}
+      image: ghcr.io/${{ github.repository }}/intendant@${{ needs.image.outputs.digest }}
     secrets: inherit
 
   production:
@@ -108,5 +108,5 @@ jobs:
     uses: ./.github/workflows/deployer.yml
     with:
       environment: production
-      image: ghcr.io/${{ github.repository }}/morphic@${{ needs.image.outputs.digest }}
+      image: ghcr.io/${{ github.repository }}/intendant@${{ needs.image.outputs.digest }}
     secrets: inherit

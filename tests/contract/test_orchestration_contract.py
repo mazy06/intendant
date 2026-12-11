@@ -1,5 +1,5 @@
 """Exécuteur LangGraph et persistance des traitements : SQLite toujours, Postgres si
-`MORPHIC_TEST_DATABASE_URL` est défini (service Postgres de la CI)."""
+`INTENDANT_TEST_DATABASE_URL` est défini (service Postgres de la CI)."""
 
 from __future__ import annotations
 
@@ -15,10 +15,10 @@ from pathlib import Path
 import psycopg
 import pytest
 
-from morphic.socle.audit.public import AuditEvent, AuditRecorder
-from morphic.socle.orchestration.application.errors import PolicyUnavailableError
-from morphic.socle.orchestration.application.use_cases import StepJournal
-from morphic.socle.orchestration.domain.run import (
+from intendant.socle.audit.public import AuditEvent, AuditRecorder
+from intendant.socle.orchestration.application.errors import PolicyUnavailableError
+from intendant.socle.orchestration.application.use_cases import StepJournal
+from intendant.socle.orchestration.domain.run import (
     Decision,
     DecisionRefusedError,
     InvalidRunRequestError,
@@ -26,18 +26,18 @@ from morphic.socle.orchestration.domain.run import (
     RunStatus,
     UnknownRunError,
 )
-from morphic.socle.orchestration.infrastructure.approbation_graph import (
+from intendant.socle.orchestration.infrastructure.approbation_graph import (
     WORKFLOW,
     approbation_definition,
 )
-from morphic.socle.orchestration.infrastructure.checkpointers import (
+from intendant.socle.orchestration.infrastructure.checkpointers import (
     CheckpointStore,
     CheckpointStoreError,
     postgres_store,
     sqlite_store,
 )
-from morphic.socle.orchestration.infrastructure.runner import LangGraphRunner, UuidRunIds
-from morphic.socle.orchestration.infrastructure.waiting_graph import (
+from intendant.socle.orchestration.infrastructure.runner import LangGraphRunner, UuidRunIds
+from intendant.socle.orchestration.infrastructure.waiting_graph import (
     ProductStep,
     StepResult,
     waiting_definition,
@@ -47,7 +47,7 @@ from tests.fakes.llm import RecordingLlmTracer
 
 pytestmark = pytest.mark.contract
 
-DATABASE_URL = os.environ.get("MORPHIC_TEST_DATABASE_URL")
+DATABASE_URL = os.environ.get("INTENDANT_TEST_DATABASE_URL")
 WAITING = "en_attente_de_suite"
 CEILINGS = {"fr": Decimal(5000), "de": Decimal(2000), "de/equipements": Decimal(2000)}
 
@@ -123,7 +123,7 @@ class Harness:
 def harness(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Harness]:
     if request.param == "postgres":
         if not DATABASE_URL:
-            pytest.skip("MORPHIC_TEST_DATABASE_URL absent : Postgres testé en CI")
+            pytest.skip("INTENDANT_TEST_DATABASE_URL absent : Postgres testé en CI")
         url = DATABASE_URL
 
         def open_store() -> CheckpointStore:
@@ -131,7 +131,7 @@ def harness(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Harness]
     else:
 
         def open_store() -> CheckpointStore:
-            return sqlite_store(tmp_path / ".morphic" / "traitements.sqlite")
+            return sqlite_store(tmp_path / ".intendant" / "traitements.sqlite")
 
     world = Harness(open_store, InMemoryAuditLog())
     yield world
@@ -229,7 +229,7 @@ def test_each_step_is_traced_with_the_unit(harness: Harness) -> None:
     run_id = _start(harness, "de", "3000")
     harness.runner.resume(run_id, Decision.APPROUVE)
 
-    assert [(s[0], s[1], s[3]["morphic.step"]) for s in harness.tracer.spans] == [
+    assert [(s[0], s[1], s[3]["intendant.step"]) for s in harness.tracer.spans] == [
         ("workflow.step", "de", "controle_plafond"),
         ("workflow.step", "de", "validation_humaine"),
         ("workflow.step", "de", "enregistrement"),
@@ -237,7 +237,7 @@ def test_each_step_is_traced_with_the_unit(harness: Harness) -> None:
 
 
 def test_sqlite_store_is_private_and_excluded_from_git(tmp_path: Path) -> None:
-    path = tmp_path / ".morphic" / "traitements.sqlite"
+    path = tmp_path / ".intendant" / "traitements.sqlite"
     sqlite_store(path).close()
 
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
@@ -245,7 +245,7 @@ def test_sqlite_store_is_private_and_excluded_from_git(tmp_path: Path) -> None:
 
 
 def test_sqlite_store_refuses_a_symlink(tmp_path: Path) -> None:
-    folder = tmp_path / ".morphic"
+    folder = tmp_path / ".intendant"
     folder.mkdir()
     target = tmp_path / "ailleurs.sqlite"
     sqlite3.connect(target).close()
@@ -256,7 +256,7 @@ def test_sqlite_store_refuses_a_symlink(tmp_path: Path) -> None:
 
 
 def test_unreachable_postgres_does_not_leak_the_url() -> None:
-    url = "postgresql://morphic:mot-de-passe-secret@127.0.0.1:9/morphic"
+    url = "postgresql://intendant:mot-de-passe-secret@127.0.0.1:9/intendant"
 
     with pytest.raises(CheckpointStoreError) as error:
         postgres_store(url)
@@ -265,16 +265,16 @@ def test_unreachable_postgres_does_not_leak_the_url() -> None:
     assert error.value.__cause__ is None
 
 
-@pytest.mark.skipif(not DATABASE_URL, reason="MORPHIC_TEST_DATABASE_URL absent")
+@pytest.mark.skipif(not DATABASE_URL, reason="INTENDANT_TEST_DATABASE_URL absent")
 def test_postgres_database_not_in_utf8_is_refused() -> None:
     """En SQL_ASCII, le checkpointer perd les reprises sans erreur : la base est refusée."""
     assert DATABASE_URL is not None
     admin = psycopg.Connection.connect(DATABASE_URL, autocommit=True)
     with admin:
-        exists = admin.execute("SELECT 1 FROM pg_database WHERE datname = 'morphic_ascii'")
+        exists = admin.execute("SELECT 1 FROM pg_database WHERE datname = 'intendant_ascii'")
         if exists.fetchone() is None:
-            admin.execute("CREATE DATABASE morphic_ascii ENCODING 'SQL_ASCII' TEMPLATE template0")
-    url = DATABASE_URL.rsplit("/", 1)[0] + "/morphic_ascii"
+            admin.execute("CREATE DATABASE intendant_ascii ENCODING 'SQL_ASCII' TEMPLATE template0")
+    url = DATABASE_URL.rsplit("/", 1)[0] + "/intendant_ascii"
 
     with pytest.raises(CheckpointStoreError, match="UTF8"):
         postgres_store(url)

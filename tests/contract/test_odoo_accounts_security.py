@@ -1,8 +1,8 @@
 """Le compte technique du produit A dans Odoo lit et crée des brouillons de facture, sans
 jamais valider une pièce ni écrire dans les achats ou les référentiels (S12, fiche produit A).
 
-Lancé seulement si `MORPHIC_TEST_ODOO_URL`, `MORPHIC_TEST_ODOO_DATABASE` et
-`MORPHIC_TEST_ODOO_PRODUIT_A_API_KEY` sont définis (fichier `odoo-produit-a.env` du profil erp).
+Lancé seulement si `INTENDANT_TEST_ODOO_URL`, `INTENDANT_TEST_ODOO_DATABASE` et
+`INTENDANT_TEST_ODOO_PRODUIT_A_API_KEY` sont définis (fichier `odoo-produit-a.env` du profil erp).
 """
 
 from __future__ import annotations
@@ -11,12 +11,12 @@ import os
 
 import pytest
 
-from morphic.demo.application.inject import ErpInjectionError
-from morphic.demo.infrastructure.odoo import OdooClient
+from intendant.demo.application.inject import ErpInjectionError
+from intendant.demo.infrastructure.odoo import OdooClient
 
-URL = os.environ.get("MORPHIC_TEST_ODOO_URL")
-DATABASE = os.environ.get("MORPHIC_TEST_ODOO_DATABASE")
-KEY = os.environ.get("MORPHIC_TEST_ODOO_PRODUIT_A_API_KEY")
+URL = os.environ.get("INTENDANT_TEST_ODOO_URL")
+DATABASE = os.environ.get("INTENDANT_TEST_ODOO_DATABASE")
+KEY = os.environ.get("INTENDANT_TEST_ODOO_PRODUIT_A_API_KEY")
 
 pytestmark = [
     pytest.mark.contract,

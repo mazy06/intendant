@@ -8,16 +8,16 @@ from decimal import Decimal
 
 import pytest
 
-from morphic.socle.audit.public import AuditRecorder
-from morphic.socle.llm.application.errors import PolicyUnavailableError, ProviderError
-from morphic.socle.llm.application.gateway import CompletionRequest, LlmGateway
-from morphic.socle.llm.domain.gateway import (
+from intendant.socle.audit.public import AuditRecorder
+from intendant.socle.llm.application.errors import PolicyUnavailableError, ProviderError
+from intendant.socle.llm.application.gateway import CompletionRequest, LlmGateway
+from intendant.socle.llm.domain.gateway import (
     BudgetExceededError,
     ModelSpec,
     RoutingRefusedError,
     UnitLlmPolicy,
 )
-from morphic.socle.llm.domain.prompt import Prompt, ProviderAnswer
+from intendant.socle.llm.domain.prompt import Prompt, ProviderAnswer
 from tests.fakes.audit import InMemoryAuditLog
 from tests.fakes.llm import (
     FixedCatalog,
@@ -178,7 +178,7 @@ def test_call_is_traced_with_unit_product_and_task() -> None:
     world.gateway.complete(_request())
 
     assert world.tracer.spans == [
-        ("llm.complete", "fr/services", "documents", {"morphic.task": "extraction_facture"})
+        ("llm.complete", "fr/services", "documents", {"intendant.task": "extraction_facture"})
     ]
 
 

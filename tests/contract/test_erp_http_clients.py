@@ -9,9 +9,9 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from morphic.demo.application.inject import ErpInjectionError
-from morphic.demo.infrastructure.erpnext import ErpNextClient
-from morphic.demo.infrastructure.odoo import OdooClient
+from intendant.demo.application.inject import ErpInjectionError
+from intendant.demo.infrastructure.erpnext import ErpNextClient
+from intendant.demo.infrastructure.odoo import OdooClient
 from tests.fakes.http import CannedServer, canned_http_server
 
 pytestmark = pytest.mark.contract
@@ -63,14 +63,14 @@ def test_erpnext_authenticates_with_key_and_secret_and_reads_data(server: Canned
     server.body = json.dumps({"data": [{"name": "SUP-1"}]}).encode()
 
     rows = ErpNextClient(server.url, "cle", "secret").find(
-        "Supplier", [["morphic_ref", "in", ["F1"]]], ["name"]
+        "Supplier", [["intendant_ref", "in", ["F1"]]], ["name"]
     )
 
     assert rows == [{"name": "SUP-1"}]
     [request] = server.requests
     url = urlsplit(request.path)
     assert url.path == "/api/resource/Supplier"
-    assert json.loads(parse_qs(url.query)["filters"][0]) == [["morphic_ref", "in", ["F1"]]]
+    assert json.loads(parse_qs(url.query)["filters"][0]) == [["intendant_ref", "in", ["F1"]]]
     assert request.headers["Authorization"] == "token cle:secret"
 
 

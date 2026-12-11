@@ -1,4 +1,4 @@
-"""Commande `morphic pack` sur le pack de démonstration (tranche complète)."""
+"""Commande `intendant pack` sur le pack de démonstration (tranche complète)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from morphic.bootstrap.cli import app
+from intendant.bootstrap.cli import app
 
 pytestmark = pytest.mark.unit
 
@@ -100,7 +100,7 @@ def test_resolve_shows_secret_references_as_written() -> None:
 def demo_copy(tmp_path: Path) -> Path:
     """Copie du pack : résoudre des secrets écrit au journal d'audit du pack (S4)."""
     pack = tmp_path / "pack"
-    shutil.copytree(DEMO_PACK, pack, ignore=shutil.ignore_patterns(".morphic"))
+    shutil.copytree(DEMO_PACK, pack, ignore=shutil.ignore_patterns(".intendant"))
     return pack
 
 

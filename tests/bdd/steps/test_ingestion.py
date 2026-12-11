@@ -17,9 +17,9 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from reportlab.pdfgen.canvas import Canvas
 from typer.testing import CliRunner
 
-from morphic.bootstrap.cli import app
-from morphic.socle.audit.infrastructure.jsonl_log import JsonlAuditLog
-from morphic.socle.audit.public import AuditEvent
+from intendant.bootstrap.cli import app
+from intendant.socle.audit.infrastructure.jsonl_log import JsonlAuditLog
+from intendant.socle.audit.public import AuditEvent
 
 pytestmark = pytest.mark.bdd
 
@@ -40,7 +40,7 @@ class Monde:
 
 @pytest.fixture
 def monde(monkeypatch: pytest.MonkeyPatch) -> Monde:
-    for name in ("MORPHIC_REDIS_URL", "MORPHIC_S3_ENDPOINT", "MORPHIC_DATABASE_URL"):
+    for name in ("INTENDANT_REDIS_URL", "INTENDANT_S3_ENDPOINT", "INTENDANT_DATABASE_URL"):
         monkeypatch.delenv(name, raising=False)
     return Monde()
 
@@ -78,7 +78,7 @@ def _drop(
 
 
 def _events(monde: Monde) -> list[AuditEvent]:
-    log = JsonlAuditLog(monde.pack_dir / ".morphic" / "audit.jsonl")
+    log = JsonlAuditLog(monde.pack_dir / ".intendant" / "audit.jsonl")
     return [event for event in log.records() if isinstance(event, AuditEvent)]
 
 
@@ -88,7 +88,7 @@ def _events(monde: Monde) -> list[AuditEvent]:
 @given("le pack du groupe Exemple Industries")
 def pack_du_groupe(monde: Monde, tmp_path: Path) -> None:
     monde.pack_dir = tmp_path / "exemple-groupe"
-    shutil.copytree(DEMO_PACK, monde.pack_dir, ignore=shutil.ignore_patterns(".morphic"))
+    shutil.copytree(DEMO_PACK, monde.pack_dir, ignore=shutil.ignore_patterns(".intendant"))
 
 
 @given(parsers.parse('le dossier surveillé de "{org_unit}"'))
@@ -226,7 +226,7 @@ def aucun_traitement(monde: Monde, workflow: str) -> None:
 
 @then(parsers.parse('le document est stocké sous le préfixe de "{org_unit}"'))
 def stocke(monde: Monde, org_unit: str) -> None:
-    stored = list((monde.pack_dir / ".morphic" / "documents" / org_unit).iterdir())
+    stored = list((monde.pack_dir / ".intendant" / "documents" / org_unit).iterdir())
     assert [path.read_bytes() for path in stored] == [monde.last_pdf]
 
 

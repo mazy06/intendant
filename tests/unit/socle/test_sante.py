@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from morphic.socle.sante.public import (
+from intendant.socle.sante.public import (
     CheckReadiness,
     DependencyHealth,
     DependencyStatus,

@@ -1,0 +1,584 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mazy06/morphic-ai/schemas/pack-v1.schema.json",
+  "title": "Pack client Intendant, version 1",
+  "description": "Valide pack.yaml ; chaque surcharge d'UO est validée contre $defs/parametres. Règles de fusion : x-intendant-fusion (ADR-0003). Références de secrets : env://NOM, vault://<montage>/<chemin>#<clé>.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "defaults"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "description": "Version du schéma du pack."
+    },
+    "directory": {
+      "type": "string",
+      "description": "Fichier de correspondance annuaire → UO (story S3).",
+      "minLength": 1
+    },
+    "defaults": {
+      "$ref": "#/$defs/parametres"
+    }
+  },
+  "$defs": {
+    "parametres": {
+      "type": "object",
+      "description": "Paramètres d'une couche de configuration : défauts du produit, section defaults du groupe ou surcharge d'UO.",
+      "additionalProperties": false,
+      "properties": {
+        "locale": {
+          "type": "object",
+          "description": "Langue, devise et fuseau de l'UO.",
+          "additionalProperties": false,
+          "properties": {
+            "language": {
+              "type": "string",
+              "description": "Langue des réponses et des documents produits.",
+              "enum": [
+                "fr",
+                "de",
+                "en",
+                "it",
+                "es",
+                "nl"
+              ],
+              "default": "fr"
+            },
+            "currency": {
+              "type": "string",
+              "description": "Devise des montants (code ISO 4217).",
+              "pattern": "^[A-Z]{3}$",
+              "default": "EUR"
+            },
+            "timezone": {
+              "type": "string",
+              "description": "Fuseau horaire IANA.",
+              "pattern": "^[A-Za-z_]+(/[A-Za-z_+-]+)*$",
+              "default": "Europe/Paris"
+            }
+          }
+        },
+        "llm": {
+          "type": "object",
+          "description": "Choix des modèles, appliqué par la passerelle LLM (story S5).",
+          "additionalProperties": false,
+          "properties": {
+            "default": {
+              "type": "string",
+              "description": "Modèle par défaut.",
+              "minLength": 1,
+              "default": "claude-sonnet-5-5"
+            },
+            "sensitive_tasks": {
+              "type": "string",
+              "description": "Modèle imposé pour les tâches sensibles (données personnelles, contraintes de localisation).",
+              "minLength": 1
+            }
+          }
+        },
+        "security": {
+          "type": "object",
+          "description": "Règles de sécurité : une surcharge peut les durcir, jamais les assouplir.",
+          "additionalProperties": false,
+          "properties": {
+            "audit": {
+              "type": "boolean",
+              "description": "Journal d'audit des actions. Verrouillé par le produit : ne se désactive pas.",
+              "default": true
+            },
+            "pii_masking": {
+              "description": "Catégories de données personnelles masquées avant tout envoi à un modèle.",
+              "default": [
+                "iban"
+              ],
+              "x-intendant-fusion": "ensemble_croissant",
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "uniqueItems": true
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "$replace": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      },
+                      "uniqueItems": true
+                    }
+                  },
+                  "required": [
+                    "$replace"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "budgets": {
+          "type": "object",
+          "description": "Budgets mensuels ; celui d'une UO ne dépasse pas celui de son parent.",
+          "additionalProperties": false,
+          "properties": {
+            "llm_monthly_eur": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Budget mensuel des appels LLM, en euros.",
+              "default": 0,
+              "x-intendant-fusion": "budget"
+            }
+          }
+        },
+        "connectors": {
+          "type": "object",
+          "description": "Systèmes du client. Les adresses et identifiants sensibles sont des références de secrets (env://, vault://).",
+          "additionalProperties": false,
+          "properties": {
+            "erp": {
+              "type": "object",
+              "description": "ERP de l'entité.",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "description": "Type d'ERP.",
+                  "enum": [
+                    "odoo",
+                    "erpnext"
+                  ]
+                },
+                "endpoint": {
+                  "type": "string",
+                  "description": "Adresse de l'API de l'ERP, ou référence de secret.",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "type",
+                "endpoint"
+              ]
+            }
+          }
+        },
+        "products": {
+          "type": "object",
+          "description": "Réglages par produit.",
+          "additionalProperties": false,
+          "properties": {
+            "documents": {
+              "type": "object",
+              "description": "Produit A, documents et factures.",
+              "additionalProperties": false,
+              "properties": {
+                "auto_validate_threshold": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Confiance minimale pour valider un document sans humain.",
+                  "default": 1.0,
+                  "x-intendant-fusion": "plancher"
+                },
+                "max_auto_amount": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Montant maximal validable sans humain, en devise de l'UO.",
+                  "default": 0,
+                  "x-intendant-fusion": "plafond"
+                },
+                "einvoice_formats": {
+                  "description": "Formats de facture électronique acceptés.",
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "facturx",
+                          "xrechnung",
+                          "zugferd",
+                          "ubl",
+                          "cii"
+                        ]
+                      },
+                      "uniqueItems": true
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "$replace": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "facturx",
+                              "xrechnung",
+                              "zugferd",
+                              "ubl",
+                              "cii"
+                            ]
+                          },
+                          "uniqueItems": true
+                        }
+                      },
+                      "required": [
+                        "$replace"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "approval_chain": {
+                  "description": "Rôles qui valident, dans l'ordre.",
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      },
+                      "uniqueItems": true
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "$replace": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]*$"
+                          },
+                          "uniqueItems": true
+                        }
+                      },
+                      "required": [
+                        "$replace"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "types": {
+                  "type": "object",
+                  "description": "Types de document, par nom (snake_case).",
+                  "propertyNames": {
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/type_document"
+                  }
+                },
+                "ingestion": {
+                  "type": "object",
+                  "description": "Bornes de l'ingestion des documents reçus (S14).",
+                  "additionalProperties": false,
+                  "properties": {
+                    "max_size_mb": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 100,
+                      "description": "Taille maximale d'un document, en Mio.",
+                      "default": 20,
+                      "x-intendant-fusion": "plafond"
+                    },
+                    "max_pages": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000,
+                      "description": "Nombre maximal de pages d'un PDF.",
+                      "default": 50,
+                      "x-intendant-fusion": "plafond"
+                    },
+                    "quota_per_hour": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Documents admis par heure pour l'UO, toutes sources confondues ; au-delà, ils attendent dans leur source.",
+                      "default": 200,
+                      "x-intendant-fusion": "plafond"
+                    }
+                  }
+                },
+                "sources": {
+                  "type": "object",
+                  "description": "Sources relevées pour l'UO : dossier surveillé ou boîte IMAP, par nom.",
+                  "propertyNames": {
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/source_document"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "locked": {
+          "type": "array",
+          "description": "Chemins verrouillés, relatifs à la section qui les déclare : aucune couche inférieure ne peut les modifier.",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z_]+(\\.[a-z_]+)*$"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "type_document": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Type de document : champs, contrôles, seuils, action cible et circuit de validation.",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Nom du type affiché aux utilisateurs."
+        },
+        "canonical": {
+          "enum": [
+            "facture",
+            "avoir",
+            "bon_de_commande"
+          ],
+          "description": "Modèle canonique visé : ses champs obligatoires doivent figurer dans `fields`."
+        },
+        "fields": {
+          "type": "object",
+          "description": "Champs du document, en JSON Schema (draft 2020-12) ; noms de champs en snake_case, aucune référence externe.",
+          "properties": {
+            "required": {
+              "description": "Champs obligatoires ; une UO peut en ajouter, jamais en retirer.",
+              "x-intendant-fusion": "ensemble_croissant",
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "uniqueItems": true
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "$replace": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      },
+                      "uniqueItems": true
+                    }
+                  },
+                  "required": [
+                    "$replace"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "controls": {
+          "description": "Contrôles déterministes du catalogue du produit ; une UO peut en ajouter, jamais en retirer.",
+          "x-intendant-fusion": "ensemble_croissant",
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "totaux_coherents",
+                  "format_siren",
+                  "format_tva_intracom",
+                  "format_iban",
+                  "date_valide",
+                  "doublon"
+                ]
+              },
+              "uniqueItems": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$replace": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "totaux_coherents",
+                      "format_siren",
+                      "format_tva_intracom",
+                      "format_iban",
+                      "date_valide",
+                      "doublon"
+                    ]
+                  },
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "$replace"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "human_review_always": {
+          "description": "Situations qui passent toujours par un humain ; `changement_iban` est une règle fixe du produit.",
+          "x-intendant-fusion": "ensemble_croissant",
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "changement_iban",
+                  "fournisseur_inconnu",
+                  "doublon_probable"
+                ]
+              },
+              "uniqueItems": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$replace": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "changement_iban",
+                      "fournisseur_inconnu",
+                      "doublon_probable"
+                    ]
+                  },
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "$replace"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "auto_validate_threshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Confiance minimale pour valider ce type sans humain.",
+          "x-intendant-fusion": "plancher"
+        },
+        "max_auto_amount": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Montant maximal de ce type validable sans humain, en devise de l'UO.",
+          "x-intendant-fusion": "plafond"
+        },
+        "action": {
+          "enum": [
+            "brouillon_erp",
+            "export_csv",
+            "aucune"
+          ],
+          "description": "Action dans le système cible une fois le document validé."
+        },
+        "approval": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Circuit de validation en paliers par montant croissant : jusqu'à `up_to`, les rôles valident dans l'ordre ; le dernier palier n'a pas de limite.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "roles"
+            ],
+            "properties": {
+              "up_to": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "roles": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "source_document": {
+      "type": "object",
+      "description": "Source de documents. Le mot de passe d'une boîte est une référence de secret.",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "dossier",
+            "imap"
+          ],
+          "description": "Type de source."
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Dossier surveillé ; relatif au pack s'il n'est pas absolu."
+        },
+        "host": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Serveur IMAP."
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "Port IMAP (993 en TLS implicite, 143 sinon)."
+        },
+        "tls": {
+          "type": "string",
+          "enum": [
+            "implicite",
+            "starttls"
+          ],
+          "default": "implicite",
+          "description": "Chiffrement de la connexion IMAP ; jamais en clair."
+        },
+        "user": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Compte de la boîte."
+        },
+        "password": {
+          "type": "string",
+          "pattern": "^(env|vault)://",
+          "description": "Référence de secret du mot de passe, jamais le mot de passe."
+        },
+        "mailbox": {
+          "type": "string",
+          "minLength": 1,
+          "default": "INBOX",
+          "description": "Dossier IMAP relevé."
+        },
+        "quota_per_hour": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 100,
+          "description": "Documents admis par heure pour cette source.",
+          "x-intendant-fusion": "plafond"
+        }
+      }
+    }
+  }
+}

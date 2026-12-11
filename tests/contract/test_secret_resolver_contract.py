@@ -15,10 +15,10 @@ from typing import ClassVar
 
 import pytest
 
-from morphic.organisation.application.errors import SecretNotFoundError
-from morphic.organisation.application.ports import SecretResolver
-from morphic.organisation.domain.secrets import SecretReference
-from morphic.organisation.infrastructure.secrets import (
+from intendant.organisation.application.errors import SecretNotFoundError
+from intendant.organisation.application.ports import SecretResolver
+from intendant.organisation.domain.secrets import SecretReference
+from intendant.organisation.infrastructure.secrets import (
     EnvSecretResolver,
     SchemeSecretResolver,
     UnconfiguredSecretResolver,
@@ -36,7 +36,7 @@ class FakeVault(BaseHTTPRequestHandler):
     """KV v2 : GET /v1/<montage>/data/<chemin>. Jeton exigé ; état de classe réglable par test."""
 
     secrets: ClassVar[dict[str, dict[str, str]]] = {
-        "/v1/secret/data/morphic/fr": {"odoo_url": VALUE}
+        "/v1/secret/data/intendant/fr": {"odoo_url": VALUE}
     }
     status_override: ClassVar[int | None] = None
     seen_tokens: ClassVar[list[str | None]] = []
@@ -89,8 +89,8 @@ class Case:
 @pytest.fixture(params=["memoire", "env", "vault", "schemes"])
 def case(request: pytest.FixtureRequest, vault_address: str) -> Case:
     env_ref, env_missing = SecretReference("env", "ODOO_FR_URL"), SecretReference("env", "ABSENT")
-    vault_ref = SecretReference("vault", "secret/morphic/fr#odoo_url")
-    vault_missing = SecretReference("vault", "secret/morphic/fr#absent")
+    vault_ref = SecretReference("vault", "secret/intendant/fr#odoo_url")
+    vault_missing = SecretReference("vault", "secret/intendant/fr#absent")
     match request.param:
         case "memoire":
             return Case(InMemorySecretResolver({str(env_ref): VALUE}), env_ref, env_missing)
@@ -127,16 +127,16 @@ def test_empty_environment_variable_counts_as_missing() -> None:
 
 def test_vault_sends_the_token_in_a_header(vault_address: str) -> None:
     VaultSecretResolver(vault_address, TOKEN).resolve(
-        SecretReference("vault", "secret/morphic/fr#odoo_url")
+        SecretReference("vault", "secret/intendant/fr#odoo_url")
     )
 
     assert FakeVault.seen_tokens == [TOKEN]
 
 
 def test_vault_refused_token_is_reported_as_missing_secret(vault_address: str) -> None:
-    with pytest.raises(SecretNotFoundError, match="secret/morphic/fr#odoo_url"):
+    with pytest.raises(SecretNotFoundError, match="secret/intendant/fr#odoo_url"):
         VaultSecretResolver(vault_address, "mauvais").resolve(
-            SecretReference("vault", "secret/morphic/fr#odoo_url")
+            SecretReference("vault", "secret/intendant/fr#odoo_url")
         )
 
 
@@ -145,7 +145,7 @@ def test_vault_server_error_never_copies_the_response_body(vault_address: str) -
 
     with pytest.raises(SecretNotFoundError) as raised:
         VaultSecretResolver(vault_address, TOKEN).resolve(
-            SecretReference("vault", "secret/morphic/fr#odoo_url")
+            SecretReference("vault", "secret/intendant/fr#odoo_url")
         )
 
     assert "HTTP 500" in str(raised.value)
@@ -156,7 +156,7 @@ def test_unreachable_vault_is_reported_without_crashing() -> None:
     resolver = VaultSecretResolver("http://127.0.0.1:9", TOKEN, timeout=0.5)
 
     with pytest.raises(SecretNotFoundError, match="injoignable"):
-        resolver.resolve(SecretReference("vault", "secret/morphic/fr#odoo_url"))
+        resolver.resolve(SecretReference("vault", "secret/intendant/fr#odoo_url"))
 
 
 @pytest.mark.parametrize("address", ["file:///etc/passwd", "ftp://vault", "vault.local:8200"])
