@@ -87,8 +87,16 @@ def _violations(source: str, error: ValidationError) -> Iterator[ConfigViolation
         for key in _as_list(error.validator_value):
             if key not in instance:
                 yield ConfigViolation(source, f"{prefix}{key}", "paramètre obligatoire")
+    elif error.validator == "oneOf" and (inner := _value_error(error)) is not None:
+        # Liste ou {$replace: [...]} bien formée, mais un élément hors des valeurs permises.
+        yield ConfigViolation(source, parent, _reason(str(inner.validator), inner.validator_value))
     else:
         yield ConfigViolation(source, parent, _reason(str(error.validator), error.validator_value))
+
+
+def _value_error(error: ValidationError) -> ValidationError | None:
+    """Erreur sur la valeur d'un élément dans une branche de `oneOf` dont la forme convient."""
+    return next((e for e in error.context or () if e.validator == "enum"), None)
 
 
 _FIXED_REASONS = {

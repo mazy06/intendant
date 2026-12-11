@@ -6,7 +6,13 @@ from collections.abc import Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from typing import Protocol
 
-from morphic.organisation.domain.configuration import ConfigViolation, Layer, MergePolicy, PackFile
+from morphic.organisation.domain.configuration import (
+    ConfigViolation,
+    EffectiveConfiguration,
+    Layer,
+    MergePolicy,
+    PackFile,
+)
 from morphic.organisation.domain.directory import Directory, DirectoryExport, GroupMapping
 from morphic.organisation.domain.org_unit import OrgUnitPath
 from morphic.organisation.domain.secrets import SecretReference
@@ -65,6 +71,16 @@ class PackSchema(Protocol):
 
     def check(self, files: Sequence[PackFile]) -> tuple[ConfigViolation, ...]:
         """Violations du schéma : fichier, chemin du paramètre, règle violée."""
+        ...
+
+
+class PackRule(Protocol):
+    """Règle d'un produit sur la configuration effective d'une UO, que la politique de
+    fusion ne sait pas exprimer (règle fixe, cohérence entre paramètres). Branchée par la
+    racine de composition ; `morphic pack validate` l'applique à chaque UO, groupe compris."""
+
+    def check(self, configuration: EffectiveConfiguration) -> tuple[ConfigViolation, ...]:
+        """Violations : fichier qui a fixé la valeur fautive, chemin et raison."""
         ...
 
 

@@ -266,6 +266,16 @@
                       "additionalProperties": false
                     }
                   ]
+                },
+                "types": {
+                  "type": "object",
+                  "description": "Types de document, par nom (snake_case).",
+                  "propertyNames": {
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/type_document"
+                  }
                 }
               }
             }
@@ -279,6 +289,158 @@
             "pattern": "^[a-z_]+(\\.[a-z_]+)*$"
           },
           "uniqueItems": true
+        }
+      }
+    },
+    "type_document": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Type de document : champs, contrôles, seuils, action cible et circuit de validation.",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Nom du type affiché aux utilisateurs."
+        },
+        "canonical": {
+          "enum": [
+            "facture",
+            "avoir",
+            "bon_de_commande"
+          ],
+          "description": "Modèle canonique visé : ses champs obligatoires doivent figurer dans `fields`."
+        },
+        "fields": {
+          "type": "object",
+          "description": "Champs du document, en JSON Schema (draft 2020-12) ; noms de champs en snake_case, aucune référence externe."
+        },
+        "controls": {
+          "description": "Contrôles déterministes du catalogue du produit ; une UO peut en ajouter, jamais en retirer.",
+          "x-morphic-fusion": "ensemble_croissant",
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "totaux_coherents",
+                  "format_siren",
+                  "format_tva_intracom",
+                  "format_iban",
+                  "date_valide",
+                  "doublon"
+                ]
+              },
+              "uniqueItems": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$replace": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "totaux_coherents",
+                      "format_siren",
+                      "format_tva_intracom",
+                      "format_iban",
+                      "date_valide",
+                      "doublon"
+                    ]
+                  },
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "$replace"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "human_review_always": {
+          "description": "Situations qui passent toujours par un humain ; `changement_iban` est une règle fixe du produit.",
+          "x-morphic-fusion": "ensemble_croissant",
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "changement_iban",
+                  "fournisseur_inconnu",
+                  "doublon_probable"
+                ]
+              },
+              "uniqueItems": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "$replace": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "changement_iban",
+                      "fournisseur_inconnu",
+                      "doublon_probable"
+                    ]
+                  },
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "$replace"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "auto_validate_threshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Confiance minimale pour valider ce type sans humain.",
+          "x-morphic-fusion": "plancher"
+        },
+        "max_auto_amount": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Montant maximal de ce type validable sans humain, en devise de l'UO.",
+          "x-morphic-fusion": "plafond"
+        },
+        "action": {
+          "enum": [
+            "brouillon_erp",
+            "export_csv",
+            "aucune"
+          ],
+          "description": "Action dans le système cible une fois le document validé."
+        },
+        "approval": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Circuit de validation en paliers par montant croissant : jusqu'à `up_to`, les rôles valident dans l'ordre ; le dernier palier n'a pas de limite.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "roles"
+            ],
+            "properties": {
+              "up_to": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "roles": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                }
+              }
+            }
+          }
         }
       }
     }

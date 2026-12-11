@@ -25,19 +25,29 @@ SCHEMA = json.loads((DATA / "schemas" / "pack-v1.schema.json").read_text(encodin
 checker = JsonSchemaPackChecker(DATA / "schemas")
 
 
+def _resolved(node: dict[str, object]) -> dict[str, object]:
+    ref = node.get("$ref")
+    return SCHEMA["$defs"][str(ref).rsplit("/", 1)[-1]] if ref else node  # type: ignore[no-any-return]
+
+
 def _leaves(node: dict[str, object], prefix: str = "") -> dict[str, dict[str, object]]:
-    """Paramètres feuilles du schéma : chemin → définition."""
+    """Paramètres feuilles du schéma : chemin → définition ; `*` pour une clé libre (un type
+    de document)."""
     found: dict[str, dict[str, object]] = {}
     for key, child in node.get("properties", {}).items():  # type: ignore[attr-defined]
         path = f"{prefix}{key}"
+        entries = child.get("additionalProperties")
         if child.get("type") == "object" and "properties" in child:
             found |= _leaves(child, f"{path}.")
+        elif isinstance(entries, dict):
+            found |= _leaves(_resolved(entries), f"{path}.*.")
         else:
             found[path] = child
     return found
 
 
 PARAMETERS = _leaves(SCHEMA["$defs"]["parametres"])
+TYPES = "products.documents.types."
 
 
 def _flat(document: dict[str, object], prefix: str = "") -> dict[str, object]:
@@ -73,7 +83,11 @@ def test_every_parameter_is_documented() -> None:
 
 def test_schema_defaults_match_product_defaults() -> None:
     defaults = yaml.safe_load((DATA / "defaults.yaml").read_text(encoding="utf-8"))
-    product = {k: v for k, v in _flat(defaults).items() if k != "locked"}
+    # Les types de document livrés sont du contenu du produit, pas des valeurs par défaut
+    # d'un paramètre : leur validité est vérifiée par test_product_defaults_are_valid.
+    product = {
+        k: v for k, v in _flat(defaults).items() if k != "locked" and not k.startswith(TYPES)
+    }
 
     assert {path: PARAMETERS[path].get("default") for path in product} == product
 
@@ -150,6 +164,18 @@ def test_unknown_value_lists_allowed_values() -> None:
     assert found == [
         ("overlays/fr.yaml", "connectors.erp.type", "valeur non autorisée, attendu : erpnext, odoo")
     ]
+
+
+@pytest.mark.parametrize(
+    "controls", [["doublon", "verifier_tout"], {"$replace": ["verifier_tout"]}]
+)
+def test_unknown_item_of_a_list_lists_allowed_values(controls: object) -> None:
+    types = {"types": {"facture": {"controls": controls}}}
+
+    [(source, path, reason)] = _found(_pack(), _overlay(products={"documents": types}))
+
+    assert (source, path) == ("overlays/fr.yaml", "products.documents.types.facture.controls")
+    assert reason.startswith("valeur non autorisée, attendu : date_valide, doublon")
 
 
 def test_list_replacement_with_an_extra_key_is_rejected() -> None:

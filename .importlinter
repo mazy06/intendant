@@ -18,6 +18,7 @@ layers =
     domain
 containers =
     morphic.demo
+    morphic.documents
     morphic.organisation
     morphic.socle.audit
     morphic.socle.llm
@@ -30,6 +31,7 @@ name = Les entrypoints reçoivent les adaptateurs par injection, sans importer l
 type = forbidden
 source_modules =
     morphic.demo.entrypoints
+    morphic.documents.entrypoints
     morphic.organisation.entrypoints
     morphic.socle.audit.entrypoints
     morphic.socle.llm.entrypoints
@@ -38,6 +40,7 @@ source_modules =
     morphic.socle.identite.entrypoints
 forbidden_modules =
     morphic.demo.infrastructure
+    morphic.documents.infrastructure
     morphic.organisation.infrastructure
     morphic.socle.audit.infrastructure
     morphic.socle.llm.infrastructure
@@ -51,6 +54,7 @@ name = Le domaine ne dépend d'aucun framework ni du socle technique
 type = forbidden
 source_modules =
     morphic.demo.domain
+    morphic.documents.domain
     morphic.organisation.domain
     morphic.shared_kernel
 forbidden_modules =
@@ -75,6 +79,7 @@ name = La couche application ne dépend pas des frameworks d'infrastructure
 type = forbidden
 source_modules =
     morphic.demo.application
+    morphic.documents.application
     morphic.organisation.application
 forbidden_modules =
     morphic.socle
@@ -98,6 +103,7 @@ source_modules =
     morphic.shared_kernel
 forbidden_modules =
     morphic.organisation
+    morphic.documents
     morphic.socle
     morphic.bootstrap
 
@@ -106,6 +112,7 @@ name = Personne n'importe la racine de composition
 type = forbidden
 source_modules =
     morphic.demo
+    morphic.documents
     morphic.organisation
     morphic.socle
 forbidden_modules =
@@ -138,6 +145,7 @@ type = forbidden
 source_modules =
     morphic.socle
 forbidden_modules =
+    morphic.documents
     morphic.organisation
 
 [importlinter:contract:audit-domaine-pur]
@@ -159,6 +167,7 @@ forbidden_modules =
 name = Les contextes métier tracent via le port Tracer, sans importer OpenTelemetry
 type = forbidden
 source_modules =
+    morphic.documents
     morphic.organisation
 forbidden_modules =
     opentelemetry
@@ -267,6 +276,7 @@ allow_indirect_imports = True
 name = Le générateur de démonstration est un outil : ni les contextes métier ni le socle ne l'importent
 type = forbidden
 source_modules =
+    morphic.documents
     morphic.organisation
     morphic.socle
     morphic.shared_kernel

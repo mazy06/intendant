@@ -137,7 +137,7 @@ def test_unreadable_pack_makes_the_api_not_ready(pack: Path) -> None:
 def test_invalid_pack_reports_forbidden_overrides(imported: Path, provider: FakeProvider) -> None:
     file = imported / "overlays" / "exemple-deutschland" / "_entite.yaml"
     text = file.read_text(encoding="utf-8").replace(
-        "max_auto_amount: 2000", "max_auto_amount: 9000"
+        "max_auto_amount: 2000", "max_auto_amount: 9000", 1
     )
     file.write_text(text, encoding="utf-8")
 

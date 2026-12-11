@@ -19,6 +19,7 @@ from morphic.organisation.application.ports import (
     AuditTrail,
     DirectoryRepository,
     MergePolicyProvider,
+    PackRule,
     PackSchema,
     PackSource,
     SecretResolver,
@@ -104,6 +105,7 @@ class ValidatePack:
     schema: PackSchema
     directory: DirectoryRepository | None = None
     tracer: Tracer = NO_TRACING
+    rules: Sequence[PackRule] = ()
 
     def execute(self) -> tuple[ConfigViolation, ...]:
         """Toutes les erreurs du pack, sans doublon, triées par fichier puis par paramètre.
@@ -113,6 +115,7 @@ class ValidatePack:
            fusionner un pack mal typé produirait des erreurs en double et trompeuses.
         2. Surcharges interdites : chaque UO est résolue, groupe compris ; une violation
            d'une entité apparaît chez tous ses descendants, d'où la déduplication.
+        3. Règles des produits (`rules`) sur la configuration effective de chaque UO.
 
         Ne contacte aucun coffre : la CI valide un pack sans en connaître les secrets.
         Complexité : O(F + U x P) pour F paramètres écrits, U UO et P profondeur de l'arbre.
@@ -145,13 +148,13 @@ class ValidatePack:
         policy = self.policies.load()
         base = self.pack.base_layer()
         units = [OrgUnitPath(""), *self.pack.org_units()]
-        return {
-            violation
-            for unit in units
-            for violation in resolve_effective_configuration(
-                base, self.pack.layers_for(unit), policy
-            ).violations
-        }
+        found: set[ConfigViolation] = set()
+        for unit in units:
+            resolution = resolve_effective_configuration(base, self.pack.layers_for(unit), policy)
+            found.update(resolution.violations)
+            for rule in self.rules:
+                found.update(rule.check(resolution.configuration))
+        return found
 
 
 @dataclass(frozen=True, slots=True)

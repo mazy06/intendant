@@ -10,3 +10,7 @@ products:
   documents:
     einvoice_formats: [xrechnung, zugferd]
     max_auto_amount: 2000   # plus restrictif que le groupe : autorisé
+    types:
+      facture:
+        max_auto_amount: 2000          # plafond par type, plus strict : autorisé
+        controls: [format_iban]        # contrôle ajouté ; aucun ne peut être retiré

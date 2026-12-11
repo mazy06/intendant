@@ -27,12 +27,35 @@ class MergeStrategy(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class MergePolicy:
-    """Stratégie de fusion par chemin de paramètre ; `plus_bas_l_emporte` par défaut."""
+    """Stratégie de fusion par chemin de paramètre ; `plus_bas_l_emporte` par défaut.
+
+    Un segment `*` remplace exactement un segment du chemin (un type de document, par
+    exemple) ; un chemin exact l'emporte sur un joker. Complexité : O(J) pour J jokers.
+    """
 
     strategies: Mapping[str, MergeStrategy] = field(default_factory=dict)
 
     def strategy_for(self, path: str) -> MergeStrategy:
-        return self.strategies.get(path, MergeStrategy.LOWEST_WINS)
+        if path in self.strategies:
+            return self.strategies[path]
+        segments = path.split(".")
+        return next(
+            (
+                strategy
+                for pattern, strategy in self.strategies.items()
+                if WILDCARD in pattern and _matches(pattern.split("."), segments)
+            ),
+            MergeStrategy.LOWEST_WINS,
+        )
+
+
+WILDCARD = "*"
+
+
+def _matches(pattern: Sequence[str], segments: Sequence[str]) -> bool:
+    return len(pattern) == len(segments) and all(
+        expected in {WILDCARD, actual} for expected, actual in zip(pattern, segments, strict=True)
+    )
 
 
 PackFileKind = Literal["pack", "overlay"]
@@ -75,6 +98,7 @@ class EffectiveConfiguration:
     values: Mapping[str, ConfigValue]
     origins: Mapping[str, str]
     locks: Mapping[str, str] = field(default_factory=dict)
+    sources: tuple[str, ...] = ()  # fichiers fusionnés, de la base du produit vers la feuille
 
     def value(self, path: str) -> ConfigValue:
         """Valeur feuille, ou sous-arbre reconstitué pour une section. `KeyError` si absent."""
@@ -87,7 +111,16 @@ class EffectiveConfiguration:
         return _unflatten(subtree)
 
     def origin(self, path: str) -> str:
-        return self.origins[path]
+        """Fichier qui a fixé une valeur ; pour une section, le plus bas des fichiers qui y ont
+        fixé une valeur (c'est là qu'il faudrait la modifier). `KeyError` si absent."""
+        if path in self.origins:
+            return self.origins[path]
+        prefix = f"{path}."
+        found = {source for leaf, source in self.origins.items() if leaf.startswith(prefix)}
+        if not found:
+            raise KeyError(path)
+        rank = {source: index for index, source in enumerate(self.sources)}
+        return max(sorted(found), key=lambda source: rank.get(source, -1))
 
     def locked_by(self, path: str) -> str | None:
         """Fichier qui verrouille `path`, directement ou par une section parente."""
@@ -246,8 +279,10 @@ class _Merger:
         self._locks: dict[str, str] = {}
         self._violations: list[ConfigViolation] = []
         self._free_sources: set[str] = set()
+        self._sources: list[str] = []
 
     def apply(self, layer: Layer, *, enforce: bool) -> None:
+        self._sources.append(layer.source)
         leaves, locks, sections = _flatten(layer.values)
         for path, proposed in leaves:
             try:
@@ -297,6 +332,6 @@ class _Merger:
 
     def result(self) -> Resolution:
         configuration = EffectiveConfiguration(
-            dict(self._values), dict(self._origins), dict(self._locks)
+            dict(self._values), dict(self._origins), dict(self._locks), tuple(self._sources)
         )
         return Resolution(configuration, tuple(self._violations))
