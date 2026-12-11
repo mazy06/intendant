@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Set
 from contextlib import AbstractContextManager
+from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
@@ -16,6 +17,7 @@ from intendant.documents.domain.ingestion import (
     IngestionJob,
     SourceConfig,
 )
+from intendant.documents.domain.supplier_memory import ApprovedSupplierExample, SupplierHint
 
 if TYPE_CHECKING:
     from intendant.documents.application.extraction import ExtractionReply
@@ -165,6 +167,16 @@ class PositionedReader(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True)
+class ExtractionContext:
+    known_fields: tuple[str, ...] | None = None
+    first_page: int | None = None
+    supplier_hints: tuple[SupplierHint, ...] = ()
+
+
+DEFAULT_EXTRACTION_CONTEXT = ExtractionContext()
+
+
 class DocumentExtractionModel(Protocol):
     """Appels bornés de classification et d'extraction, via la passerelle du socle."""
 
@@ -178,6 +190,13 @@ class DocumentExtractionModel(Protocol):
         pages: tuple[str, ...],
         document_type: DocumentType,
         *,
-        known_fields: tuple[str, ...] | None = None,
-        first_page: int | None = None,
+        context: ExtractionContext = DEFAULT_EXTRACTION_CONTEXT,
     ) -> ExtractionReply: ...
+
+
+class SupplierMemory(Protocol):
+    def approved_examples(
+        self, org_unit: str, vat: str, document_type: str, fields: Set[str]
+    ) -> tuple[ApprovedSupplierExample, ...]:
+        """Repères approuvés pour cette UO exacte et ce type. Vide si indisponible."""
+        ...

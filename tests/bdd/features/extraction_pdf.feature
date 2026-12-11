@@ -177,3 +177,50 @@ Fonctionnalité: Extraire les données d'une pièce reçue
     Quand deux travailleurs traitent simultanément le même lot
     Alors le traitement du document est en attente de contrôles
     Et les deux pièces et la page de garde gardent leur position dans le PDF original
+
+  Scénario: Un repère approuvé de la même unité aide à compléter une Factur-X
+    Étant donné une route sensible pour le traitement des factures
+    Et une Factur-X incomplète du fournisseur de démonstration déposée dans "exemple-france/bu-services"
+    Et une réponse rejouée qui complète la TVA mais propose aussi le total du PDF
+    Quand on relève les sources de "exemple-france/bu-services"
+    Alors le traitement du document est en attente de contrôles
+    Et seul le repère approuvé de cette unité est transmis et sa référence est conservée
+
+  Scénario: Une unité sœur ne reçoit aucun exemple pour le même fournisseur
+    Étant donné le dossier surveillé de "exemple-france/bu-equipements"
+    Et une route sensible pour le traitement des factures dans "exemple-france/bu-equipements"
+    Et une Factur-X incomplète du fournisseur de démonstration déposée dans "exemple-france/bu-equipements"
+    Et une réponse rejouée qui complète la TVA mais propose aussi le total du PDF
+    Quand on relève les sources de "exemple-france/bu-equipements"
+    Alors le traitement du document est en attente de contrôles
+    Et aucun exemple de mémoire n'accompagne l'extraction
+
+  Plan du scénario: L'extraction se poursuit sans mémoire si la source ne permet pas de la consulter
+    Étant donné une route sensible pour le traitement des factures
+    Et une Factur-X incomplète du fournisseur de démonstration déposée dans "exemple-france/bu-services"
+    Et la mémoire ne peut pas être consultée car "<condition>"
+    Et une réponse rejouée qui complète la TVA mais propose aussi le total du PDF
+    Quand on relève les sources de "exemple-france/bu-services"
+    Alors le traitement du document est en attente de contrôles
+    Et aucun exemple de mémoire n'accompagne l'extraction
+
+    Exemples:
+      | condition                               |
+      | un fournisseur non confirmé sur le PDF |
+      | un fournisseur XML ambigu               |
+      | un instantané de mémoire illisible      |
+
+  Scénario: Une route sensible refusée empêche tout envoi d'exemple
+    Étant donné une Factur-X incomplète du fournisseur de démonstration déposée dans "exemple-france/bu-services"
+    Quand on relève les sources de "exemple-france/bu-services"
+    Alors le document est signalé pour le motif "routage_refuse"
+    Et aucun appel n'est envoyé au fournisseur
+    Et aucune utilisation de la mémoire n'est enregistrée
+
+  Scénario: Un repère de la mémoire ne justifie pas une TVA absente de la pièce
+    Étant donné une route sensible pour le traitement des factures
+    Et une Factur-X incomplète du fournisseur de démonstration déposée dans "exemple-france/bu-services"
+    Et une réponse rejouée dont la TVA ne correspond pas au PDF
+    Quand on relève les sources de "exemple-france/bu-services"
+    Alors le document est signalé pour le motif "champs_invalides"
+    Et seul le repère approuvé de cette unité est transmis et sa référence est conservée

@@ -87,5 +87,7 @@ class ReadElectronicInvoice:
         missing = missing_fields(invoice)
         if missing:
             data["manquants"] = list(missing)
+            if invoice.format is EInvoiceFormat.FACTUR_X and invoice.supplier_vat:
+                data["fournisseur_tva_xml"] = invoice.supplier_vat
         outcome = "incoherente" if mismatches else "incomplete" if missing else "lue"
         return Reading(outcome, Next.EXTRACTION if missing else Next.CONTROLS, data)

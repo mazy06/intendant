@@ -35,6 +35,7 @@ from intendant.documents.infrastructure.pack_ingestion import PackIngestionConfi
 from intendant.documents.infrastructure.pages import PdfiumPageCounter, PdfiumText
 from intendant.documents.infrastructure.sources import PackSourceReaders
 from intendant.documents.infrastructure.storage import FileSystemDocumentStore
+from intendant.documents.infrastructure.supplier_memory import PackSupplierMemory
 from intendant.documents.public import (
     ExtractDocument,
     IngestSources,
@@ -153,6 +154,7 @@ def build_document_extraction(pack_dir: Path, env: Mapping[str, str]) -> Extract
         build_document_catalog(pack_dir, env),
         GatewayExtractionModel(lambda: services.build_llm_gateway(pack_dir, env)),
         documents_audit(pack_dir, env),
+        PackSupplierMemory(pack_dir / "memoire-fournisseurs"),
     )
 
 

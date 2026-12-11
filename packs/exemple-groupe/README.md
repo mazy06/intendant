@@ -30,6 +30,8 @@ L'instantané est écrit dans `.intendant/annuaire.json` (droits 0600, jamais ve
 
 Le groupe ajuste les types du produit (seuil de confiance et plafond de la facture et de l'avoir, circuit de la facture par paliers) et ajoute un type sans code, `note_de_frais`. L'entité allemande durcit le plafond de la facture (2 000 €) ; la BU Services France a son propre circuit pour les notes de frais.
 
+La BU Services France dispose d'un [instantané fictif de mémoire fournisseur](memoire-fournisseurs/exemple-france/bu-services/exemples.json). Pour le fournisseur fictif `FR15000000001`, le repère approuvé invite l'extracteur à chercher la TVA dans les totaux d'une facture. Le numéro de TVA du fournisseur doit figurer dans le XML et dans le PDF de la Factur-X incomplète. Les scénarios BDD de S16 utilisent cette configuration via la relève des documents.
+
 ```bash
 uv run intendant documents types packs/exemple-groupe --ou exemple-deutschland/bu-equipements
 ```
