@@ -6,12 +6,12 @@ import dataclasses
 
 import pytest
 
-from morphic.documents.application.ingestion import (
+from intendant.documents.application.ingestion import (
     IngestionConfig,
     IngestSources,
     ProcessIngestionJob,
 )
-from morphic.documents.domain.ingestion import (
+from intendant.documents.domain.ingestion import (
     MIN_USEFUL_BYTES,
     IncomingFile,
     IngestionLimits,

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from morphic.demo.domain.defect_rates import CATALOG, NO_DEFECTS, InvalidDefectRatesError
-from morphic.demo.domain.documents import DefectKind
+from intendant.demo.domain.defect_rates import CATALOG, NO_DEFECTS, InvalidDefectRatesError
+from intendant.demo.domain.documents import DefectKind
 
 pytestmark = pytest.mark.unit
 

@@ -7,8 +7,8 @@ from typing import Any
 
 import pytest
 
-from morphic.documents.application.catalog import DeclaredTypes, DocumentTypeCatalog
-from morphic.documents.application.errors import (
+from intendant.documents.application.catalog import DeclaredTypes, DocumentTypeCatalog
+from intendant.documents.application.errors import (
     InvalidDocumentTypesError,
     UnknownDocumentTypeError,
 )

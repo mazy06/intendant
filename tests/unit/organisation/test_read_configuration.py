@@ -5,14 +5,14 @@ from __future__ import annotations
 
 import pytest
 
-from morphic.organisation.application.configuration import (
+from intendant.organisation.application.configuration import (
     READ_ACTION,
     ReadEffectiveConfiguration,
     ResolveEffectiveConfiguration,
 )
-from morphic.organisation.application.errors import AccessDeniedError
-from morphic.organisation.domain.directory import Directory, Member
-from morphic.organisation.domain.org_unit import OrgUnitPath
+from intendant.organisation.application.errors import AccessDeniedError
+from intendant.organisation.domain.directory import Directory, Member
+from intendant.organisation.domain.org_unit import OrgUnitPath
 from tests.builders.configuration import policy
 from tests.fakes.audit import Recorded, RecordingAuditTrail
 from tests.fakes.pack import (

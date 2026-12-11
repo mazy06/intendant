@@ -15,14 +15,14 @@ import pypdf
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from morphic.bootstrap.services import (
+from intendant.bootstrap.services import (
     WORKFLOW_STORE,
     build_demo_generator,
     build_workflow_services,
 )
-from morphic.demo.domain.documents import DefectKind
-from morphic.socle.orchestration.domain.run import RunStatus
-from morphic.socle.orchestration.infrastructure.checkpointers import sqlite_store
+from intendant.demo.domain.documents import DefectKind
+from intendant.socle.orchestration.domain.run import RunStatus
+from intendant.socle.orchestration.infrastructure.checkpointers import sqlite_store
 from tests.bdd.steps import test_ingestion as ingestion
 from tests.bdd.steps.test_ingestion import Monde, _drop, _events
 
@@ -146,5 +146,5 @@ def revue_humaine(monde: Monde, revue: str) -> None:
 
 @then(parsers.parse('l\'audit ne contient pas "{texte}"'))
 def audit_sans(monde: Monde, texte: str) -> None:
-    log = (monde.pack_dir / ".morphic" / "audit.jsonl").read_text(encoding="utf-8")
+    log = (monde.pack_dir / ".intendant" / "audit.jsonl").read_text(encoding="utf-8")
     assert texte not in log

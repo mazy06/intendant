@@ -16,7 +16,7 @@ from pypdf import PdfReader
 from pytest_bdd import parsers, scenarios, then, when
 from typer.testing import CliRunner, Result
 
-from morphic.bootstrap.cli import app
+from intendant.bootstrap.cli import app
 from tests.bdd.steps.conftest import Groupe
 
 pytestmark = pytest.mark.bdd

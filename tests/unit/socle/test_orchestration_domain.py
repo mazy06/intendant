@@ -6,8 +6,8 @@ from decimal import Decimal
 
 import pytest
 
-from morphic.socle.orchestration.domain.approbation import ExpenseRequest, needs_human_approval
-from morphic.socle.orchestration.domain.run import (
+from intendant.socle.orchestration.domain.approbation import ExpenseRequest, needs_human_approval
+from intendant.socle.orchestration.domain.run import (
     Decision,
     DecisionRefusedError,
     InvalidRunRequestError,

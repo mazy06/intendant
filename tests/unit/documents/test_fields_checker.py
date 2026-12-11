@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from morphic.documents.infrastructure.fields_schema import JsonSchemaFieldsChecker
+from intendant.documents.infrastructure.fields_schema import JsonSchemaFieldsChecker
 
 pytestmark = pytest.mark.unit
 

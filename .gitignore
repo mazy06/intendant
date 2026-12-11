@@ -20,9 +20,9 @@ skills-packages/
 prive/
 
 # Instantanés locaux (annuaire importé : données personnelles)
-.morphic/
+.intendant/
 
-# Sorties du générateur de démonstration (morphic demo generate)
+# Sorties du générateur de démonstration (intendant demo generate)
 /demo/
 /demo-*/
 /.cache/

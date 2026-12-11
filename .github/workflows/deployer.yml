@@ -3,7 +3,7 @@
 #
 # Prérequis (bloc 1e) par environnement :
 #   variables AWS_ROLE_ARN, AWS_REGION (eu-west-3), CLUSTER_NAME ; secret KUBECONFIG_B64
-#   chart Helm dans deploy/helm/morphic
+#   chart Helm dans deploy/helm/intendant
 # Authentification AWS par OIDC : aucune clé d'accès longue durée dans GitHub.
 name: Déployer
 
@@ -44,8 +44,8 @@ jobs:
           IMAGE: ${{ inputs.image }}
           ENVIRONMENT: ${{ inputs.environment }}
         run: |
-          helm upgrade --install morphic deploy/helm/morphic \
-            --namespace "morphic-$ENVIRONMENT" --create-namespace \
+          helm upgrade --install intendant deploy/helm/intendant \
+            --namespace "intendant-$ENVIRONMENT" --create-namespace \
             --set image.reference="$IMAGE" \
-            --values "deploy/helm/morphic/values-$ENVIRONMENT.yaml" \
+            --values "deploy/helm/intendant/values-$ENVIRONMENT.yaml" \
             --atomic --wait --timeout 10m

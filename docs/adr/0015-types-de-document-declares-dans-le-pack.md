@@ -26,7 +26,7 @@ Le produit A applique une seule mécanique à plusieurs types de document : fact
 - Le modèle canonique des documents d'achat vit dans le noyau partagé ([modèles canoniques](../modeles-canoniques.md)) : mêmes noms de champs que la vérité terrain du générateur (S10).
 
 ## Conséquences
-- Positives : un type de document est une donnée du pack, vérifiée par `morphic pack validate` en CI ; `morphic documents types` montre le type effectif et l'origine de chaque valeur.
+- Positives : un type de document est une donnée du pack, vérifiée par `intendant pack validate` en CI ; `intendant documents types` montre le type effectif et l'origine de chaque valeur.
 - Négatives : un contrôle vraiment nouveau demande du code ; les champs d'un type fusionnent feuille par feuille, ce qui impose des noms de champs sans point. Hormis les champs obligatoires, une UO peut modifier la forme d'un champ (motif, longueur) : c'est une décision de format, pas de sécurité, et les champs canoniques restent obligatoires.
 - Dette : les paramètres `products.documents.auto_validate_threshold`, `max_auto_amount` et `approval_chain` de S1 et S6 coexistent avec ceux des types ; l'orchestration lira ceux du type à partir de S18.
 

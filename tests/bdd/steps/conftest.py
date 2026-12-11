@@ -12,7 +12,7 @@ import pytest
 from pytest_bdd import given, parsers
 from typer.testing import CliRunner
 
-from morphic.bootstrap.cli import app
+from intendant.bootstrap.cli import app
 
 _GENERATIONS: dict[tuple[str, int], Path] = {}
 

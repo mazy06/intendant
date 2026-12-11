@@ -9,15 +9,15 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 from typer.testing import CliRunner, Result
 
-from morphic.demo.application.inject import ErpInjectionError
-from morphic.demo.domain.defect_rates import CATALOG
-from morphic.demo.domain.generator import generate
-from morphic.demo.domain.injection import EntityLoad, InjectionReport, entity_loads
-from morphic.demo.domain.profiles import profile
-from morphic.demo.entrypoints.cli import build_demo_cli
-from morphic.demo.infrastructure.dataset_reader import JsonFilesDatasetReader
-from morphic.demo.infrastructure.files import JsonFilesDatasetWriter
-from morphic.demo.public import ErpInjector, GenerateDemoGroup, InjectDemoGroup
+from intendant.demo.application.inject import ErpInjectionError
+from intendant.demo.domain.defect_rates import CATALOG
+from intendant.demo.domain.generator import generate
+from intendant.demo.domain.injection import EntityLoad, InjectionReport, entity_loads
+from intendant.demo.domain.profiles import profile
+from intendant.demo.entrypoints.cli import build_demo_cli
+from intendant.demo.infrastructure.dataset_reader import JsonFilesDatasetReader
+from intendant.demo.infrastructure.files import JsonFilesDatasetWriter
+from intendant.demo.public import ErpInjector, GenerateDemoGroup, InjectDemoGroup
 from tests.fakes.erp import InMemoryErp
 
 pytestmark = pytest.mark.bdd

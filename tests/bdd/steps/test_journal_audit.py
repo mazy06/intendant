@@ -17,17 +17,17 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from morphic.bootstrap.services import AUDIT_LOG, build_audit_verifier, build_pack_services
-from morphic.organisation.infrastructure.directory import ScimExportReader
-from morphic.organisation.public import (
+from intendant.bootstrap.services import AUDIT_LOG, build_audit_verifier, build_pack_services
+from intendant.organisation.infrastructure.directory import ScimExportReader
+from intendant.organisation.public import (
     DirectoryImportError,
     OrgUnitPath,
     PackServices,
     UnknownMemberError,
 )
-from morphic.socle.audit.domain.journal import next_event
-from morphic.socle.audit.infrastructure.jsonl_log import JsonlAuditLog
-from morphic.socle.audit.public import AuditEntry, AuditEvent, ChainReport
+from intendant.socle.audit.domain.journal import next_event
+from intendant.socle.audit.infrastructure.jsonl_log import JsonlAuditLog
+from intendant.socle.audit.public import AuditEntry, AuditEvent, ChainReport
 
 pytestmark = pytest.mark.bdd
 
@@ -80,12 +80,12 @@ def monde() -> Iterator[Monde]:
 @given("le pack du groupe Exemple Industries et son export SCIM de démonstration")
 def pack_et_export(monde: Monde, tmp_path: Path) -> None:
     monde.pack_dir = tmp_path / "exemple-groupe"
-    shutil.copytree(DEMO_PACK, monde.pack_dir, ignore=shutil.ignore_patterns(".morphic"))
+    shutil.copytree(DEMO_PACK, monde.pack_dir, ignore=shutil.ignore_patterns(".intendant"))
 
 
 @given(parsers.parse('l\'acteur "{actor}"'))
 def acteur(monde: Monde, actor: str) -> None:
-    monde.env["MORPHIC_ACTOR"] = actor
+    monde.env["INTENDANT_ACTOR"] = actor
 
 
 @given("un export SCIM dont un groupe cite un membre inconnu")
@@ -214,13 +214,13 @@ def altere(monde: Monde) -> None:
 
 @then(
     parsers.re(
-        r"une trace \"(?P<name>[^\"]+)\" porte \"morphic.uo\" = \"(?P<org_unit>[^\"]*)\" "
-        r"et \"morphic.product\" = \"(?P<product>[^\"]+)\""
+        r"une trace \"(?P<name>[^\"]+)\" porte \"intendant.uo\" = \"(?P<org_unit>[^\"]*)\" "
+        r"et \"intendant.product\" = \"(?P<product>[^\"]+)\""
     )
 )
 def trace(monde: Monde, name: str, org_unit: str, product: str) -> None:
     attributes = [dict(s.attributes or {}) for s in monde.spans() if s.name == name]
-    assert {"morphic.uo": org_unit, "morphic.product": product} in attributes, attributes
+    assert {"intendant.uo": org_unit, "intendant.product": product} in attributes, attributes
 
 
 @then(

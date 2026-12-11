@@ -44,5 +44,5 @@ Fonctionnalité: Passerelle LLM : routage, coût et budget par UO
     Quand "exemple-france/bu-services" appelle la passerelle pour le produit "documents"
     Et "exemple-france/bu-services" appelle la passerelle pour une tâche sensible
     Alors le journal d'audit contient un appel "accepte" et un appel "refuse_routage" pour l'UO "exemple-france/bu-services"
-    Et une trace "llm.complete" porte "morphic.uo" = "exemple-france/bu-services" et "morphic.product" = "documents"
+    Et une trace "llm.complete" porte "intendant.uo" = "exemple-france/bu-services" et "intendant.product" = "documents"
     Et ni les instructions ni les données de l'appel n'apparaissent dans le journal, les traces et les logs

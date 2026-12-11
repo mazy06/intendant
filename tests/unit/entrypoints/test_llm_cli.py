@@ -1,4 +1,4 @@
-"""Commandes `morphic llm complete` et `morphic llm spend`, simulées : aucun appel réel."""
+"""Commandes `intendant llm complete` et `intendant llm spend`, simulées : aucun appel réel."""
 
 from __future__ import annotations
 
@@ -9,15 +9,15 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from morphic.bootstrap.cli import app
+from intendant.bootstrap.cli import app
 
 pytestmark = pytest.mark.unit
 
 DEMO_PACK = Path(__file__).resolve().parents[3] / "packs" / "exemple-groupe"
 runner = CliRunner()
 ENV = {
-    "MORPHIC_ACTOR": "local:conformite",
-    "MORPHIC_LLM_SIMULATION": "1",
+    "INTENDANT_ACTOR": "local:conformite",
+    "INTENDANT_LLM_SIMULATION": "1",
     "OTEL_SDK_DISABLED": "true",
 }
 
@@ -25,7 +25,7 @@ ENV = {
 @pytest.fixture
 def pack(tmp_path: Path) -> Path:
     copy = tmp_path / "pack"
-    shutil.copytree(DEMO_PACK, copy, ignore=shutil.ignore_patterns(".morphic"))
+    shutil.copytree(DEMO_PACK, copy, ignore=shutil.ignore_patterns(".intendant"))
     return copy
 
 

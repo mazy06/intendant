@@ -1,4 +1,4 @@
-"""Options de défauts de `morphic demo generate`."""
+"""Options de défauts de `intendant demo generate`."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from morphic.bootstrap.cli import app
+from intendant.bootstrap.cli import app
 
 pytestmark = pytest.mark.unit
 

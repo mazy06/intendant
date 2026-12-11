@@ -17,8 +17,8 @@ import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 from jwt.algorithms import RSAAlgorithm
 
-ISSUER = "http://localhost:8080/realms/morphic"
-AUDIENCE = "morphic-api"
+ISSUER = "http://localhost:8080/realms/intendant"
+AUDIENCE = "intendant-api"
 KEY_ID = "cle-de-test"
 
 
@@ -88,7 +88,7 @@ def fake_provider() -> Iterator[FakeProvider]:
 
 def oidc_env(provider: FakeProvider) -> dict[str, str]:
     return {
-        "MORPHIC_OIDC_ISSUER": ISSUER,
-        "MORPHIC_OIDC_JWKS_URL": provider.jwks_url,
-        "MORPHIC_OIDC_AUDIENCE": AUDIENCE,
+        "INTENDANT_OIDC_ISSUER": ISSUER,
+        "INTENDANT_OIDC_JWKS_URL": provider.jwks_url,
+        "INTENDANT_OIDC_AUDIENCE": AUDIENCE,
     }

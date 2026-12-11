@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from morphic.demo.domain.documents import BusinessDocument, RenderedDocument
-from morphic.demo.domain.model import DemoDataset
-from morphic.demo.public import (
+from intendant.demo.domain.documents import BusinessDocument, RenderedDocument
+from intendant.demo.domain.model import DemoDataset
+from intendant.demo.public import (
     DefectKind,
     GenerateDemoGroup,
     InvalidDefectRatesError,

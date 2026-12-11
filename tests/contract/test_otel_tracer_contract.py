@@ -9,7 +9,7 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
 
-from morphic.socle.observabilite.tracing import OtelTracer, configure_tracing
+from intendant.socle.observabilite.tracing import OtelTracer, configure_tracing
 
 pytestmark = pytest.mark.contract
 
@@ -35,8 +35,8 @@ def test_span_carries_org_unit_and_product(
     (span,) = exporter.get_finished_spans()
     assert span.name == "pack.resolve"
     assert dict(span.attributes or {}) == {
-        "morphic.uo": "exemple-france/bu-services",
-        "morphic.product": "socle",
+        "intendant.uo": "exemple-france/bu-services",
+        "intendant.product": "socle",
     }
     assert span.status.status_code is StatusCode.UNSET
 
@@ -51,7 +51,7 @@ def test_failure_marks_the_span_without_recording_the_message(
     assert span.status.status_code is StatusCode.ERROR
     assert span.status.description is None
     assert span.attributes is not None
-    assert span.attributes["morphic.error.type"] == "ValueError"
+    assert span.attributes["intendant.error.type"] == "ValueError"
     assert span.events == ()
 
 
@@ -105,12 +105,12 @@ def test_sdk_can_be_disabled() -> None:
 def test_caller_can_set_the_product_and_technical_attributes(
     tracer: OtelTracer, exporter: InMemorySpanExporter
 ) -> None:
-    with tracer.span("llm.complete", "fr", "documents", {"morphic.task": "extraction"}):
+    with tracer.span("llm.complete", "fr", "documents", {"intendant.task": "extraction"}):
         pass
 
     (span,) = exporter.get_finished_spans()
     assert dict(span.attributes or {}) == {
-        "morphic.uo": "fr",
-        "morphic.product": "documents",
-        "morphic.task": "extraction",
+        "intendant.uo": "fr",
+        "intendant.product": "documents",
+        "intendant.task": "extraction",
     }

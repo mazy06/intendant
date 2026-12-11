@@ -1,7 +1,7 @@
 """Adaptateurs de l'ingestion : dossier, comptage des pages, stockage, registre et boîte IMAP.
 
 Disque et SQLite toujours ; Redis, S3 (MinIO) et IMAP (GreenMail) si leurs variables
-`MORPHIC_TEST_*` sont définies (CI, ou profil compose `documents`).
+`INTENDANT_TEST_*` sont définies (CI, ou profil compose `documents`).
 """
 
 from __future__ import annotations
@@ -23,32 +23,39 @@ import redis
 from minio import Minio
 from reportlab.pdfgen.canvas import Canvas
 
-from morphic.documents.application.ingestion import ProcessIngestionJob
-from morphic.documents.application.ports import IngestionLedger
-from morphic.documents.domain.ingestion import IncomingFile, IngestionJob, SourceConfig, SourceKind
-from morphic.documents.infrastructure.ledger import RedisIngestionLedger, SqliteIngestionLedger
-from morphic.documents.infrastructure.pages import PdfiumPageCounter
-from morphic.documents.infrastructure.runtime import ArqIngestionQueue, arq_worker
-from morphic.documents.infrastructure.sources import (
+from intendant.documents.application.ingestion import ProcessIngestionJob
+from intendant.documents.application.ports import IngestionLedger
+from intendant.documents.domain.ingestion import (
+    IncomingFile,
+    IngestionJob,
+    SourceConfig,
+    SourceKind,
+)
+from intendant.documents.infrastructure.ledger import RedisIngestionLedger, SqliteIngestionLedger
+from intendant.documents.infrastructure.pages import PdfiumPageCounter
+from intendant.documents.infrastructure.runtime import ArqIngestionQueue, arq_worker
+from intendant.documents.infrastructure.sources import (
     REFUSED_KEYWORD,
     FolderSource,
     ImapSource,
     PackSourceReaders,
 )
-from morphic.documents.infrastructure.storage import FileSystemDocumentStore, S3DocumentStore
+from intendant.documents.infrastructure.storage import FileSystemDocumentStore, S3DocumentStore
 from tests.fakes.ingestion import RecordingAudit
 
 pytestmark = pytest.mark.contract
 
-REDIS_URL = os.environ.get("MORPHIC_TEST_REDIS_URL")
+REDIS_URL = os.environ.get("INTENDANT_TEST_REDIS_URL")
 S3 = {
-    name: os.environ.get(f"MORPHIC_TEST_S3_{name}")
+    name: os.environ.get(f"INTENDANT_TEST_S3_{name}")
     for name in ("ENDPOINT", "ACCESS_KEY", "SECRET_KEY")
 }
-IMAP = {name: os.environ.get(f"MORPHIC_TEST_IMAP_{name}") for name in ("HOST", "PORT", "SMTP_PORT")}
-redis_only = pytest.mark.skipif(not REDIS_URL, reason="MORPHIC_TEST_REDIS_URL absent")
-s3_only = pytest.mark.skipif(not all(S3.values()), reason="MORPHIC_TEST_S3_* absents")
-imap_only = pytest.mark.skipif(not all(IMAP.values()), reason="MORPHIC_TEST_IMAP_* absents")
+IMAP = {
+    name: os.environ.get(f"INTENDANT_TEST_IMAP_{name}") for name in ("HOST", "PORT", "SMTP_PORT")
+}
+redis_only = pytest.mark.skipif(not REDIS_URL, reason="INTENDANT_TEST_REDIS_URL absent")
+s3_only = pytest.mark.skipif(not all(S3.values()), reason="INTENDANT_TEST_S3_* absents")
+imap_only = pytest.mark.skipif(not all(IMAP.values()), reason="INTENDANT_TEST_IMAP_* absents")
 UO = "exemple-france/bu-services"
 
 
@@ -223,7 +230,7 @@ def test_s3_store_puts_the_object_under_its_unit_prefix() -> None:
         secret_key=S3["SECRET_KEY"],
         secure=endpoint.startswith("https://"),
     )
-    bucket = f"morphic-test-{uuid.uuid4().hex[:8]}"
+    bucket = f"intendant-test-{uuid.uuid4().hex[:8]}"
     client.make_bucket(bucket)
     try:
         store = S3DocumentStore(client, bucket)
@@ -261,7 +268,7 @@ def open_ledger(
 ) -> Iterator[Callable[[], IngestionLedger]]:
     """Ouvre une nouvelle connexion au même registre (une « autre relève »)."""
     if request.param == "redis":
-        prefix = f"morphic-test:{uuid.uuid4().hex}"
+        prefix = f"intendant-test:{uuid.uuid4().hex}"
         clients: list[Any] = []
 
         def open_redis() -> IngestionLedger:

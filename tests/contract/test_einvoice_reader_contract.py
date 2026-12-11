@@ -10,10 +10,10 @@ from typing import Any
 import pypdf
 import pytest
 
-from morphic.bootstrap.services import build_demo_generator
-from morphic.demo.domain.documents import DefectKind
-from morphic.documents.domain.einvoice import EInvoiceFormat, UnsafeXmlError
-from morphic.documents.infrastructure.einvoice import MAX_XML_BYTES, XmlElectronicInvoiceReader
+from intendant.bootstrap.services import build_demo_generator
+from intendant.demo.domain.documents import DefectKind
+from intendant.documents.domain.einvoice import EInvoiceFormat, UnsafeXmlError
+from intendant.documents.infrastructure.einvoice import MAX_XML_BYTES, XmlElectronicInvoiceReader
 
 pytestmark = pytest.mark.contract
 

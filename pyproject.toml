@@ -1,7 +1,7 @@
 [project]
-name = "morphic-ai"
+name = "intendant-ai"
 version = "0.1.0"
-description = "Enterprise AI that takes the shape of your organization: shared core, 4 products, multi-BU configuration"
+description = "Des agents IA qui servent votre organisation et vous rendent des comptes : socle commun, produits métier, configuration multi-BU"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 dependencies = [
@@ -28,7 +28,7 @@ dependencies = [
 ]
 
 [project.scripts]
-morphic = "morphic.bootstrap.cli:app"
+intendant = "intendant.bootstrap.cli:app"
 
 [dependency-groups]
 dev = [
@@ -54,7 +54,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/morphic"]
+packages = ["src/intendant"]
 
 
 [tool.ruff]
@@ -100,7 +100,7 @@ max-statements = 30
 # paramètre, valeur héritée) ; le cadrage exige « un message précis » quand un pack est refusé.
 "src/**" = ["TRY003"]
 # Commandes Typer : chaque option de la ligne de commande est un paramètre de la fonction.
-"src/morphic/**/entrypoints/cli.py" = ["TRY003", "PLR0913", "PLR0917"]
+"src/intendant/**/entrypoints/cli.py" = ["TRY003", "PLR0913", "PLR0917"]
 # Scripts de CI : leur sortie standard est le message lu dans l'onglet Checks de la PR.
 "scripts/**" = ["T201"]
 "tests/**" = ["TRY003", "S101", "PLR2004", "ARG001", "FBT001", "FBT003"]
@@ -150,8 +150,8 @@ bdd_features_base_dir = "tests/bdd/features"
 
 [tool.coverage.run]
 branch = true
-source = ["src/morphic"]
-omit = ["src/morphic/bootstrap/*"]
+source = ["src/intendant"]
+omit = ["src/intendant/bootstrap/*"]
 
 [tool.coverage.report]
 fail_under = 85

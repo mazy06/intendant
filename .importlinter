@@ -3,7 +3,7 @@
 ; Vérifier la syntaxe avec la version d'import-linter installée : `lint-imports --help`.
 
 [importlinter]
-root_package = morphic
+root_package = intendant
 include_external_packages = True
 
 ; Si une couche n'existe pas encore dans un contexte, la déclarer optionnelle
@@ -17,49 +17,49 @@ layers =
     application
     domain
 containers =
-    morphic.demo
-    morphic.documents
-    morphic.organisation
-    morphic.socle.audit
-    morphic.socle.llm
-    morphic.socle.orchestration
-    morphic.socle.sante
-    morphic.socle.identite
+    intendant.demo
+    intendant.documents
+    intendant.organisation
+    intendant.socle.audit
+    intendant.socle.llm
+    intendant.socle.orchestration
+    intendant.socle.sante
+    intendant.socle.identite
 
 [importlinter:contract:entrypoints-sans-infrastructure]
 name = Les entrypoints reçoivent les adaptateurs par injection, sans importer l'infrastructure
 type = forbidden
 source_modules =
-    morphic.demo.entrypoints
-    morphic.documents.entrypoints
-    morphic.organisation.entrypoints
-    morphic.socle.audit.entrypoints
-    morphic.socle.llm.entrypoints
-    morphic.socle.orchestration.entrypoints
-    morphic.socle.sante.entrypoints
-    morphic.socle.identite.entrypoints
+    intendant.demo.entrypoints
+    intendant.documents.entrypoints
+    intendant.organisation.entrypoints
+    intendant.socle.audit.entrypoints
+    intendant.socle.llm.entrypoints
+    intendant.socle.orchestration.entrypoints
+    intendant.socle.sante.entrypoints
+    intendant.socle.identite.entrypoints
 forbidden_modules =
-    morphic.demo.infrastructure
-    morphic.documents.infrastructure
-    morphic.organisation.infrastructure
-    morphic.socle.audit.infrastructure
-    morphic.socle.llm.infrastructure
-    morphic.socle.orchestration.infrastructure
-    morphic.socle.sante.infrastructure
-    morphic.socle.identite.infrastructure
-    morphic.socle.observabilite
+    intendant.demo.infrastructure
+    intendant.documents.infrastructure
+    intendant.organisation.infrastructure
+    intendant.socle.audit.infrastructure
+    intendant.socle.llm.infrastructure
+    intendant.socle.orchestration.infrastructure
+    intendant.socle.sante.infrastructure
+    intendant.socle.identite.infrastructure
+    intendant.socle.observabilite
 
 [importlinter:contract:domaine-pur]
 name = Le domaine ne dépend d'aucun framework ni du socle technique
 type = forbidden
 source_modules =
-    morphic.demo.domain
-    morphic.documents.domain
-    morphic.organisation.domain
-    morphic.shared_kernel
+    intendant.demo.domain
+    intendant.documents.domain
+    intendant.organisation.domain
+    intendant.shared_kernel
 forbidden_modules =
-    morphic.socle
-    morphic.bootstrap
+    intendant.socle
+    intendant.bootstrap
     fastapi
     starlette
     sqlalchemy
@@ -78,12 +78,12 @@ forbidden_modules =
 name = La couche application ne dépend pas des frameworks d'infrastructure
 type = forbidden
 source_modules =
-    morphic.demo.application
-    morphic.documents.application
-    morphic.organisation.application
+    intendant.demo.application
+    intendant.documents.application
+    intendant.organisation.application
 forbidden_modules =
-    morphic.socle
-    morphic.bootstrap
+    intendant.socle
+    intendant.bootstrap
     fastapi
     starlette
     sqlalchemy
@@ -100,29 +100,29 @@ forbidden_modules =
 name = Le noyau partagé n'importe rien du reste de la plateforme
 type = forbidden
 source_modules =
-    morphic.shared_kernel
+    intendant.shared_kernel
 forbidden_modules =
-    morphic.organisation
-    morphic.documents
-    morphic.socle
-    morphic.bootstrap
+    intendant.organisation
+    intendant.documents
+    intendant.socle
+    intendant.bootstrap
 
 [importlinter:contract:bootstrap-en-dernier]
 name = Personne n'importe la racine de composition
 type = forbidden
 source_modules =
-    morphic.demo
-    morphic.documents
-    morphic.organisation
-    morphic.socle
+    intendant.demo
+    intendant.documents
+    intendant.organisation
+    intendant.socle
 forbidden_modules =
-    morphic.bootstrap
+    intendant.bootstrap
 
 [importlinter:contract:entrypoints-sans-langgraph]
 name = Les entrypoints pilotent les graphes via le port WorkflowRunner, sans importer LangGraph
 type = forbidden
 source_modules =
-    morphic.organisation.entrypoints
+    intendant.organisation.entrypoints
 forbidden_modules =
     langgraph
     langchain_core
@@ -131,7 +131,7 @@ forbidden_modules =
 name = Les appels aux modèles passent par la passerelle LLM, jamais par les classes de modèles de LangChain
 type = forbidden
 source_modules =
-    morphic
+    intendant
 forbidden_modules =
     langchain_openai
     langchain_anthropic
@@ -143,20 +143,20 @@ forbidden_modules =
 name = Le socle est générique : il ne connaît aucun contexte métier
 type = forbidden
 source_modules =
-    morphic.socle
+    intendant.socle
 forbidden_modules =
-    morphic.documents
-    morphic.organisation
+    intendant.documents
+    intendant.organisation
 
 [importlinter:contract:audit-domaine-pur]
 name = Le domaine de l'audit ne dépend d'aucun framework
 type = forbidden
 source_modules =
-    morphic.socle.audit.domain
+    intendant.socle.audit.domain
 forbidden_modules =
-    morphic.socle.audit.application
-    morphic.socle.observabilite
-    morphic.bootstrap
+    intendant.socle.audit.application
+    intendant.socle.observabilite
+    intendant.bootstrap
     opentelemetry
     typer
     fastapi
@@ -167,39 +167,39 @@ forbidden_modules =
 name = Les contextes métier tracent via le port Tracer, sans importer OpenTelemetry
 type = forbidden
 source_modules =
-    morphic.documents
-    morphic.organisation
+    intendant.documents
+    intendant.organisation
 forbidden_modules =
     opentelemetry
-    morphic.socle.observabilite
+    intendant.socle.observabilite
 
 [importlinter:contract:llm-coeur-sans-fournisseur]
 name = Le domaine et l'application de la passerelle LLM ne connaissent aucun fournisseur
 type = forbidden
 source_modules =
-    morphic.socle.llm.domain
-    morphic.socle.llm.application
+    intendant.socle.llm.domain
+    intendant.socle.llm.application
 forbidden_modules =
     anthropic
     openai
     httpx
     urllib
     opentelemetry
-    morphic.socle.observabilite
-    morphic.socle.audit
-    morphic.bootstrap
+    intendant.socle.observabilite
+    intendant.socle.audit
+    intendant.bootstrap
 
 [importlinter:contract:sdk-confines-a-la-passerelle]
 name = Seuls les adaptateurs de la passerelle LLM importent les SDK des fournisseurs
 type = forbidden
 source_modules =
-    morphic.organisation
-    morphic.socle.audit
-    morphic.socle.observabilite
-    morphic.socle.llm.domain
-    morphic.socle.llm.application
-    morphic.socle.llm.entrypoints
-    morphic.bootstrap
+    intendant.organisation
+    intendant.socle.audit
+    intendant.socle.observabilite
+    intendant.socle.llm.domain
+    intendant.socle.llm.application
+    intendant.socle.llm.entrypoints
+    intendant.bootstrap
 forbidden_modules =
     anthropic
     openai
@@ -210,18 +210,18 @@ allow_indirect_imports = True
 name = LangGraph et le pilote Postgres ne sont importés que par l'infrastructure (orchestration, sonde de santé)
 type = forbidden
 source_modules =
-    morphic.organisation
-    morphic.shared_kernel
-    morphic.socle.audit
-    morphic.socle.llm
-    morphic.socle.observabilite
-    morphic.socle.orchestration.domain
-    morphic.socle.orchestration.application
-    morphic.socle.orchestration.entrypoints
-    morphic.socle.sante.domain
-    morphic.socle.sante.application
-    morphic.socle.sante.entrypoints
-    morphic.bootstrap
+    intendant.organisation
+    intendant.shared_kernel
+    intendant.socle.audit
+    intendant.socle.llm
+    intendant.socle.observabilite
+    intendant.socle.orchestration.domain
+    intendant.socle.orchestration.application
+    intendant.socle.orchestration.entrypoints
+    intendant.socle.sante.domain
+    intendant.socle.sante.application
+    intendant.socle.sante.entrypoints
+    intendant.bootstrap
 forbidden_modules =
     langgraph
     langchain_core
@@ -233,20 +233,20 @@ allow_indirect_imports = True
 name = FastAPI et le serveur HTTP ne sont importés que par les entrypoints et la racine de composition
 type = forbidden
 source_modules =
-    morphic.organisation.domain
-    morphic.organisation.application
-    morphic.organisation.infrastructure
-    morphic.shared_kernel
-    morphic.socle.audit
-    morphic.socle.llm
-    morphic.socle.observabilite
-    morphic.socle.orchestration
-    morphic.socle.sante.domain
-    morphic.socle.sante.application
-    morphic.socle.sante.infrastructure
-    morphic.socle.identite.domain
-    morphic.socle.identite.application
-    morphic.socle.identite.infrastructure
+    intendant.organisation.domain
+    intendant.organisation.application
+    intendant.organisation.infrastructure
+    intendant.shared_kernel
+    intendant.socle.audit
+    intendant.socle.llm
+    intendant.socle.observabilite
+    intendant.socle.orchestration
+    intendant.socle.sante.domain
+    intendant.socle.sante.application
+    intendant.socle.sante.infrastructure
+    intendant.socle.identite.domain
+    intendant.socle.identite.application
+    intendant.socle.identite.infrastructure
 forbidden_modules =
     fastapi
     starlette
@@ -256,17 +256,17 @@ forbidden_modules =
 name = Les jetons ne sont décodés que par l'infrastructure d'identité
 type = forbidden
 source_modules =
-    morphic.organisation
-    morphic.shared_kernel
-    morphic.socle.audit
-    morphic.socle.llm
-    morphic.socle.observabilite
-    morphic.socle.orchestration
-    morphic.socle.sante
-    morphic.socle.identite.domain
-    morphic.socle.identite.application
-    morphic.socle.identite.entrypoints
-    morphic.bootstrap
+    intendant.organisation
+    intendant.shared_kernel
+    intendant.socle.audit
+    intendant.socle.llm
+    intendant.socle.observabilite
+    intendant.socle.orchestration
+    intendant.socle.sante
+    intendant.socle.identite.domain
+    intendant.socle.identite.application
+    intendant.socle.identite.entrypoints
+    intendant.bootstrap
 forbidden_modules =
     jwt
 ; La racine de composition instancie l'adaptateur : seul l'import direct est interdit.
@@ -276,9 +276,9 @@ allow_indirect_imports = True
 name = Le générateur de démonstration est un outil : ni les contextes métier ni le socle ne l'importent
 type = forbidden
 source_modules =
-    morphic.documents
-    morphic.organisation
-    morphic.socle
-    morphic.shared_kernel
+    intendant.documents
+    intendant.organisation
+    intendant.socle
+    intendant.shared_kernel
 forbidden_modules =
-    morphic.demo
+    intendant.demo

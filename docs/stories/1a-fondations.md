@@ -36,8 +36,8 @@ Total ≈ 20 jours de travail, cohérent avec 3,5 semaines.
 - Un paramètre de sécurité : une surcharge peut le durcir, jamais l'assouplir. Une surcharge qui assouplit rend le pack **invalide**, avec un message qui nomme le fichier, le paramètre et la valeur héritée.
 - Un paramètre verrouillé ne peut pas être modifié plus bas ; toute tentative rend le pack invalide.
 - Un budget d'UO ne dépasse pas celui de son parent.
-- `morphic pack validate <pack>` sort en code 0 si le pack est valide, en code 1 avec la liste des erreurs sinon.
-- `morphic pack resolve <pack> --ou exemple-france/bu-services` affiche la configuration effective et l'origine de chaque valeur.
+- `intendant pack validate <pack>` sort en code 0 si le pack est valide, en code 1 avec la liste des erreurs sinon.
+- `intendant pack resolve <pack> --ou exemple-france/bu-services` affiche la configuration effective et l'origine de chaque valeur.
 
 ### Règles et exemples (example mapping)
 | Règle | Exemple | Résultat |
@@ -94,7 +94,7 @@ Pack `packs/exemple-groupe/` reprenant l'exemple du cadrage ([11](../../cadrage/
 - Un paramètre inconnu est refusé (pas de faute de frappe silencieuse).
 - Une valeur `env://NOM` ou `vault://chemin#clé` est une référence de secret ; une référence mal formée rend le pack invalide.
 - À l'exécution, les références sont résolues par un port `SecretResolver` (variables d'environnement, Vault KV v2). Un secret introuvable rend la configuration inutilisable : le message cite la référence, jamais une valeur.
-- `morphic pack resolve` affiche les références telles quelles ; avec `--secrets`, il vérifie qu'elles se résolvent et affiche `***`.
+- `intendant pack resolve` affiche les références telles quelles ; avec `--secrets`, il vérifie qu'elles se résolvent et affiche `***`.
 - Le schéma documente chaque paramètre : description, valeur par défaut du produit et règle de fusion ; un test garantit sa cohérence avec `defaults.yaml` et `merge_policy.yaml`.
 
 ### Règles et exemples
@@ -134,11 +134,11 @@ Rotation des secrets ; autres coffres (AWS Secrets Manager : extension) ; résol
 **Produit / contexte :** socle / `organisation` — **Issue :** [#4](https://github.com/mazy06/morphic-ai/issues/4)
 
 ### Critères d'acceptation
-- `morphic directory import <pack> --scim <export>` lit un export SCIM 2.0 (`Users.json`, `Groups.json`, au format `ListResponse`) par le port `DirectorySource`. `directory.yaml` associe un groupe SCIM (son `displayName`) à une UO ; l'annuaire de l'organisation est l'ensemble des UO associées et de leurs ancêtres.
+- `intendant directory import <pack> --scim <export>` lit un export SCIM 2.0 (`Users.json`, `Groups.json`, au format `ListResponse`) par le port `DirectorySource`. `directory.yaml` associe un groupe SCIM (son `displayName`) à une UO ; l'annuaire de l'organisation est l'ensemble des UO associées et de leurs ancêtres.
 - Un utilisateur actif appartient aux UO de tous ses groupes associés. Son UO de rattachement est déterministe : la plus profonde, puis la première dans l'ordre alphabétique.
-- Le résultat est un instantané enregistré de façon atomique (`<pack>/.morphic/annuaire.json`, hors Git, droits 0600). Rejouer le même import ne le modifie pas. Un export incohérent (groupe associé absent, membre inconnu, identifiant en double) fait échouer l'import sans toucher à l'instantané précédent, et liste toutes les erreurs.
+- Le résultat est un instantané enregistré de façon atomique (`<pack>/.intendant/annuaire.json`, hors Git, droits 0600). Rejouer le même import ne le modifie pas. Un export incohérent (groupe associé absent, membre inconnu, identifiant en double) fait échouer l'import sans toucher à l'instantané précédent, et liste toutes les erreurs.
 - Une fois l'annuaire importé, `pack validate` refuse une surcharge qui vise une UO absente de l'annuaire. Une UO de l'annuaire sans fichier de surcharge hérite de son parent (`pack resolve` l'accepte).
-- `morphic directory user <pack> <userName>` affiche les UO d'un utilisateur et son UO de rattachement.
+- `intendant directory user <pack> <userName>` affiche les UO d'un utilisateur et son UO de rattachement.
 
 ### Règles et exemples
 | Règle | Exemple | Résultat |
@@ -156,7 +156,7 @@ Rotation des secrets ; autres coffres (AWS Secrets Manager : extension) ; résol
 Synchronisation SCIM en temps réel (push) ; connecteurs Entra ID / Okta ; groupes imbriqués ; droits par rôle (S5).
 
 ### Sécurité (STRIDE)
-- **Divulgation :** l'annuaire contient des données personnelles. Contrôles : minimisation (seuls `id`, `userName` et les appartenances sont gardés : pas de nom, téléphone ni adresse) ; instantané hors Git (`.morphic/` avec son propre `.gitignore`), droits 0600 ; les erreurs citent les identifiants SCIM, pas les noms.
+- **Divulgation :** l'annuaire contient des données personnelles. Contrôles : minimisation (seuls `id`, `userName` et les appartenances sont gardés : pas de nom, téléphone ni adresse) ; instantané hors Git (`.intendant/` avec son propre `.gitignore`), droits 0600 ; les erreurs citent les identifiants SCIM, pas les noms.
 - **Altération / déni de service :** l'export est une entrée non fiable. Contrôles : taille maximale par fichier (50 Mo), validation stricte des types, identifiants uniques.
 - **Altération de l'état :** un import interrompu laisserait un annuaire à moitié écrit. Contrôle : écriture dans un fichier temporaire puis renommage atomique.
 
@@ -184,8 +184,8 @@ Export fictif `packs/exemple-groupe/annuaire-demo/` (domaine `exemple-industries
 ### Critères d'acceptation
 - Chaque événement d'audit porte le numéro d'ordre, l'horodatage UTC, l'acteur, l'UO (vide pour le groupe), le produit, l'action, le résultat, des compteurs, le hash de l'événement précédent et son propre hash (SHA-256 de tous les champs).
 - Actions auditées : import de l'annuaire (accepté ou refusé), consultation d'un membre de l'annuaire, résolution des secrets d'une UO (acceptée ou refusée). Si le journal refuse l'écriture, l'action échoue : aucun secret ni membre n'est rendu.
-- `morphic audit verify <pack>` sort en code 0 si la chaîne est intègre et affiche sa tête ; en code 1 en cas de modification, suppression ou insertion d'un événement, ou de ligne illisible. `--ancre <hash>` vérifie qu'une tête notée ailleurs est toujours dans la chaîne : seule cette ancre révèle une troncature ou une réécriture complète de la fin.
-- `pack validate`, `pack resolve` (avec ou sans secrets), `directory import` et `directory user` sont tracés en OpenTelemetry avec `morphic.uo` et `morphic.product` en attributs. L'export OTLP (HTTP) suit les variables standard `OTEL_EXPORTER_OTLP_ENDPOINT` ou `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` ; sans elles, aucune trace ne sort du processus.
+- `intendant audit verify <pack>` sort en code 0 si la chaîne est intègre et affiche sa tête ; en code 1 en cas de modification, suppression ou insertion d'un événement, ou de ligne illisible. `--ancre <hash>` vérifie qu'une tête notée ailleurs est toujours dans la chaîne : seule cette ancre révèle une troncature ou une réécriture complète de la fin.
+- `pack validate`, `pack resolve` (avec ou sans secrets), `directory import` et `directory user` sont tracés en OpenTelemetry avec `intendant.uo` et `intendant.product` en attributs. L'export OTLP (HTTP) suit les variables standard `OTEL_EXPORTER_OTLP_ENDPOINT` ou `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` ; sans elles, aucune trace ne sort du processus.
 - Aucune donnée personnelle ni secret dans le journal, les traces et les logs : le domaine de l'audit refuse tout champ hors format d'identifiant (pas d'adresse e-mail, d'espace ni de texte libre) ; les traces n'enregistrent ni message d'exception ni entrée ; un scénario de sécurité le vérifie sur le pack de démonstration.
 
 ### Règles et exemples
@@ -197,7 +197,7 @@ Export fictif `packs/exemple-groupe/annuaire-demo/` (domaine `exemple-industries
 | Insertion | événement forgé, hash valide, inséré après le 1 | numérotation rompue |
 | Troncature | dernier événement supprimé, tête notée | `tête notée absente` |
 | Réécriture de la fin | événements 2 et 3 recalculés | intègre sans ancre, altéré avec l'ancre |
-| Acteur | `MORPHIC_ACTOR=alice@exemple.test` | action refusée : un acteur est un identifiant (`oidc:<sujet>`, `local:<compte>`) |
+| Acteur | `INTENDANT_ACTOR=alice@exemple.test` | action refusée : un acteur est un identifiant (`oidc:<sujet>`, `local:<compte>`) |
 | Consultation | `directory user … alice.martin@…` | événement avec l'UO de rattachement, sans l'identifiant demandé |
 
 ### Hors périmètre
@@ -215,9 +215,9 @@ Pack et export SCIM de démonstration de S3 ; secret fictif passé par l'environ
 2 jours.
 
 ### Hypothèses prises (à confirmer)
-1. L'acteur est `MORPHIC_ACTOR` (identifiant OIDC à venir avec S8) ou, à défaut, `local:<compte système>`.
+1. L'acteur est `INTENDANT_ACTOR` (identifiant OIDC à venir avec S8) ou, à défaut, `local:<compte système>`.
 2. La consultation d'un membre est auditée avec son UO de rattachement mais sans son identifiant de connexion (donnée personnelle) : l'audit dit qui a consulté l'annuaire, pas qui a été consulté.
-3. Le journal est propre à chaque pack (`<pack>/.morphic/audit.jsonl`), comme l'annuaire importé.
+3. Le journal est propre à chaque pack (`<pack>/.intendant/audit.jsonl`), comme l'annuaire importé.
 4. Le paramètre `security.audit` du pack ne désactive pas l'audit : l'audit ne peut pas être désactivé depuis l'application.
 
 ## [S5] Passerelle LLM : routage, coût et budget par UO
@@ -268,7 +268,7 @@ Pack de démonstration ; fournisseur simulé ; serveur HTTP local qui imite les 
 2. Une UO sans `budgets.llm_monthly_eur` hérite du budget de son parent ; sans aucun budget (valeur produit 0 €), seuls les modèles gratuits passent.
 3. La réservation avant l'envoi est un pire cas : prix du repli le plus cher du fournisseur, entrée bornée par la taille du prompt en octets, sortie au maximum demandé (`--max-jetons`, 4 000 par défaut en CLI).
 4. Une tâche sensible est déclarée par le produit appelant (`--sensible`) ; la passerelle ne classe pas les données elle-même.
-5. L'acteur imputé est celui de l'audit (`MORPHIC_ACTOR` ou `local:<compte>`).
+5. L'acteur imputé est celui de l'audit (`INTENDANT_ACTOR` ou `local:<compte>`).
 
 ## [S6] Traitement en étapes avec pause humaine et reprise (LangGraph)
 
@@ -361,7 +361,7 @@ Pack de démonstration ; faux Redis local (serveur TCP) ; Postgres éphémère e
 
 ### Hypothèses prises (à confirmer)
 1. La lecture de la configuration effective n'est pas auditée (comme `pack resolve`) : elle ne révèle aucun secret.
-2. Les commandes lancées dans le conteneur (`docker compose exec api morphic …`) n'exportent pas leurs traces vers Langfuse ; seul le processus de l'API le fait.
+2. Les commandes lancées dans le conteneur (`docker compose exec api intendant …`) n'exportent pas leurs traces vers Langfuse ; seul le processus de l'API le fait.
 
 
 ## [S8] Squelette Angular : connexion OIDC + PKCE, client généré, écran « configuration effective d'une UO »
@@ -383,7 +383,7 @@ Pack de démonstration ; faux Redis local (serveur TCP) ; Postgres éphémère e
 | Règle | Exemple | Résultat |
 |---|---|---|
 | Sans jeton | `GET /v1/unites-organisationnelles` | 401 |
-| Fournisseur non configuré | API sans `MORPHIC_OIDC_ISSUER` | 503, routes métier fermées |
+| Fournisseur non configuré | API sans `INTENDANT_OIDC_ISSUER` | 503, routes métier fermées |
 | Périmètre | bruno.petit (services et équipements France) | 3 UO françaises, aucune allemande |
 | Descendantes | bruno.petit lit `exemple-france/bu-services/comptabilite` | 200 |
 | Hors périmètre | bruno.petit lit `exemple-deutschland` | 403, refus audité avec `oidc:<sub>` |

@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from morphic.demo.domain.defect_rates import CATALOG
-from morphic.demo.domain.generator import generate
-from morphic.demo.domain.injection import Injected, InjectionReport, entity_loads
-from morphic.demo.domain.model import DemoDataset
-from morphic.demo.domain.profiles import profile
+from intendant.demo.domain.defect_rates import CATALOG
+from intendant.demo.domain.generator import generate
+from intendant.demo.domain.injection import Injected, InjectionReport, entity_loads
+from intendant.demo.domain.model import DemoDataset
+from intendant.demo.domain.profiles import profile
 
 pytestmark = pytest.mark.unit
 

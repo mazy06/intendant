@@ -1,4 +1,4 @@
-"""Commande `morphic directory` sur le pack et l'export SCIM de démonstration."""
+"""Commande `intendant directory` sur le pack et l'export SCIM de démonstration."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from morphic.bootstrap.cli import app
+from intendant.bootstrap.cli import app
 
 pytestmark = pytest.mark.unit
 
@@ -19,7 +19,7 @@ runner = CliRunner()
 @pytest.fixture
 def pack(tmp_path: Path) -> Path:
     copy = tmp_path / "pack"
-    shutil.copytree(DEMO_PACK, copy, ignore=shutil.ignore_patterns(".morphic"))
+    shutil.copytree(DEMO_PACK, copy, ignore=shutil.ignore_patterns(".intendant"))
     return copy
 
 
@@ -37,7 +37,7 @@ def test_import_reports_counts_and_never_prints_personal_data(pack: Path) -> Non
     assert "6 UO, 3 utilisateurs" in output
     assert "1 inactif(s) et 1 sans groupe associé non importés" in output
     assert "exemple-industries.test" not in output
-    assert ".morphic/annuaire.json" in output
+    assert ".intendant/annuaire.json" in output
 
 
 def test_second_import_says_unchanged(pack: Path) -> None:
@@ -83,7 +83,7 @@ def test_user_before_import_exits_with_2(pack: Path) -> None:
     result = runner.invoke(app, ["directory", "user", str(pack), "x@exemple.test"])
 
     assert result.exit_code == 2
-    assert "morphic directory import" in result.output
+    assert "intendant directory import" in result.output
 
 
 def test_validate_says_when_unit_coherence_was_not_checked(pack: Path) -> None:

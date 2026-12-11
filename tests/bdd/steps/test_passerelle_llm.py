@@ -16,11 +16,11 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from morphic.bootstrap.services import AUDIT_LOG, COST_LEDGER, build_llm_gateway
-from morphic.socle.audit.infrastructure.jsonl_log import JsonlAuditLog
-from morphic.socle.audit.public import AuditEvent
-from morphic.socle.llm.infrastructure.ledger import JsonlCostLedger
-from morphic.socle.llm.public import (
+from intendant.bootstrap.services import AUDIT_LOG, COST_LEDGER, build_llm_gateway
+from intendant.socle.audit.infrastructure.jsonl_log import JsonlAuditLog
+from intendant.socle.audit.public import AuditEvent
+from intendant.socle.llm.infrastructure.ledger import JsonlCostLedger
+from intendant.socle.llm.public import (
     BudgetExceededError,
     Completion,
     CompletionRequest,
@@ -79,7 +79,7 @@ def monde() -> Iterator[Monde]:
 @given("le pack du groupe Exemple Industries")
 def pack(monde: Monde, tmp_path: Path) -> None:
     monde.pack_dir = tmp_path / "exemple-groupe"
-    shutil.copytree(DEMO_PACK, monde.pack_dir, ignore=shutil.ignore_patterns(".morphic"))
+    shutil.copytree(DEMO_PACK, monde.pack_dir, ignore=shutil.ignore_patterns(".intendant"))
 
 
 @given(
@@ -94,7 +94,7 @@ def fournisseur(monde: Monde, entree: int, sortie: int) -> None:
 
 @given(parsers.parse('l\'acteur "{actor}"'))
 def acteur(monde: Monde, actor: str) -> None:
-    monde.env["MORPHIC_ACTOR"] = actor
+    monde.env["INTENDANT_ACTOR"] = actor
 
 
 @given(parsers.parse('"{org_unit}" a déjà dépensé {montant} € ce mois-ci'))
@@ -164,15 +164,16 @@ def audit(monde: Monde, first: str, second: str, org_unit: str) -> None:
 
 @then(
     parsers.parse(
-        'une trace "{name}" porte "morphic.uo" = "{org_unit}" et "morphic.product" = "{product}"'
+        'une trace "{name}" porte "intendant.uo" = "{org_unit}" '
+        'et "intendant.product" = "{product}"'
     )
 )
 def trace(monde: Monde, name: str, org_unit: str, product: str) -> None:
     spans = [s for s in monde.exporter.get_finished_spans() if s.name == name]
     assert spans
     attributes = dict(spans[0].attributes or {})
-    assert attributes["morphic.uo"] == org_unit
-    assert attributes["morphic.product"] == product
+    assert attributes["intendant.uo"] == org_unit
+    assert attributes["intendant.product"] == product
 
 
 @then(

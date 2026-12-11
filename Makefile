@@ -42,7 +42,7 @@ bench:
 # Factures électroniques du groupe fictif validées par KoSIT (EN 16931, XRechnung) ; docker requis.
 einvoices:
 	rm -rf .cache/demo-kosit
-	uv run morphic demo generate --profile eti-standard --seed 42 --out .cache/demo-kosit
+	uv run intendant demo generate --profile eti-standard --seed 42 --out .cache/demo-kosit
 	scripts/valider-factures-electroniques.sh .cache/demo-kosit
 
 reports:
@@ -59,7 +59,7 @@ sonar: reports
 
 # Contrat OpenAPI versionné dans le dépôt ; un test échoue s'il diffère de l'API.
 openapi:
-	uv run python -m morphic.bootstrap.export_openapi > docs/api/openapi.json
+	uv run python -m intendant.bootstrap.export_openapi > docs/api/openapi.json
 
 # Démonstration locale (voir compose.yaml)
 up:

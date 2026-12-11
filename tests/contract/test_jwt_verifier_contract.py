@@ -9,8 +9,8 @@ from collections.abc import Iterator
 import jwt
 import pytest
 
-from morphic.socle.identite.infrastructure.jwt_verifier import JwtTokenVerifier
-from morphic.socle.identite.public import (
+from intendant.socle.identite.infrastructure.jwt_verifier import JwtTokenVerifier
+from intendant.socle.identite.public import (
     AuthenticationError,
     Identity,
     IdentityProviderUnavailableError,
@@ -43,7 +43,7 @@ def test_valid_token_gives_the_identity(provider: FakeProvider) -> None:
     "overrides",
     [
         {"aud": "autre-service"},
-        {"iss": "http://pirate.test/realms/morphic"},
+        {"iss": "http://pirate.test/realms/intendant"},
         {"exp": int(time.time()) - 120},
         {"exp": None},
         {"sub": None},

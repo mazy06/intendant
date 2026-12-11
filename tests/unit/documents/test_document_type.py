@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from morphic.documents.domain.document_type import (
+from intendant.documents.domain.document_type import (
     Action,
     AutoLimits,
     Control,
@@ -14,7 +14,7 @@ from morphic.documents.domain.document_type import (
     TypeProblem,
     read_document_types,
 )
-from morphic.shared_kernel.documents import CANONICAL_MODELS
+from intendant.shared_kernel.documents import CANONICAL_MODELS
 
 pytestmark = pytest.mark.unit
 

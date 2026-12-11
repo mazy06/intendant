@@ -44,7 +44,7 @@ Closes #
 
 ### Configuration, observabilité, documentation
 - [ ] Nouveaux paramètres déclarés dans le schéma du pack, avec valeur par défaut et règle de fusion testée
-- [ ] Le pack de démonstration est à jour et morphic pack validate passe
+- [ ] Le pack de démonstration est à jour et intendant pack validate passe
 - [ ] Nouveaux flux tracés (OpenTelemetry) avec l'UO et le produit en attributs
 - [ ] README, fiche produit ou guide d'exploitation à jour si le comportement visible change
 

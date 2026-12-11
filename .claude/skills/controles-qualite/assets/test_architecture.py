@@ -15,7 +15,7 @@ from typing import Protocol
 import grimp
 import pytest
 
-ROOT = "morphic"
+ROOT = "intendant"
 CONTEXTS = frozenset({"organisation", "documents", "donnees", "connaissances", "gouvernance"})
 
 pytestmark = pytest.mark.architecture

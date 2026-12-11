@@ -12,10 +12,10 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from morphic.bootstrap.services import AUDIT_LOG, build_workflow_services
-from morphic.socle.audit.infrastructure.jsonl_log import JsonlAuditLog
-from morphic.socle.audit.public import AuditEvent
-from morphic.socle.orchestration.public import (
+from intendant.bootstrap.services import AUDIT_LOG, build_workflow_services
+from intendant.socle.audit.infrastructure.jsonl_log import JsonlAuditLog
+from intendant.socle.audit.public import AuditEvent
+from intendant.socle.orchestration.public import (
     Decision,
     DecisionRefusedError,
     RunRequest,
@@ -42,7 +42,7 @@ class Monde:
 
     def process(self, actor: str, action: Callable[[WorkflowServices], RunState]) -> RunState:
         """Une commande = un processus : ses propres connexions, ouvertes puis fermées."""
-        env = {"MORPHIC_ACTOR": actor}
+        env = {"INTENDANT_ACTOR": actor}
         services = build_workflow_services(self.pack_dir, env, self.otel)
         try:
             return action(services)
@@ -64,7 +64,7 @@ def monde() -> Iterator[Monde]:
 @given("le pack du groupe Exemple Industries")
 def pack(monde: Monde, tmp_path: Path) -> None:
     monde.pack_dir = tmp_path / "exemple-groupe"
-    shutil.copytree(DEMO_PACK, monde.pack_dir, ignore=shutil.ignore_patterns(".morphic"))
+    shutil.copytree(DEMO_PACK, monde.pack_dir, ignore=shutil.ignore_patterns(".intendant"))
 
 
 @given(parsers.parse('l\'acteur "{actor}"'))
@@ -147,8 +147,8 @@ def attribution(monde: Monde, starter: str, decider: str) -> None:
     assert actors == {"workflow.start": starter, "workflow.resume": decider}
 
 
-@then(parsers.parse('chaque étape a une trace avec "morphic.uo" = "{org_unit}"'))
+@then(parsers.parse('chaque étape a une trace avec "intendant.uo" = "{org_unit}"'))
 def traces(monde: Monde, org_unit: str) -> None:
     steps = [s for s in monde.exporter.get_finished_spans() if s.name == "workflow.step"]
     assert len(steps) == 3
-    assert all(dict(s.attributes or {})["morphic.uo"] == org_unit for s in steps)
+    assert all(dict(s.attributes or {})["intendant.uo"] == org_unit for s in steps)

@@ -14,11 +14,11 @@ La configuration effective d'une UO fusionne le groupe et ses surcharges. Pour l
 | **Politique de fusion déclarée** : chemin → stratégie | Un produit ajoute ses paramètres sans toucher au socle ; politique lisible et testable | Une politique à tenir à jour |
 
 ## Décision
-Une politique versionnée (`src/morphic/organisation/infrastructure/data/merge_policy.yaml`) associe un chemin de paramètre à une stratégie parmi un ensemble fermé : `plus_bas_l_emporte` (défaut), `liste_ajout`, `plafond`, `plancher`, `ensemble_croissant`, `budget`. Le domaine implémente les stratégies ; la politique est une donnée. Une surcharge qui assouplit une stratégie de sécurité ou modifie un chemin verrouillé rend le pack invalide.
+Une politique versionnée (`src/intendant/organisation/infrastructure/data/merge_policy.yaml`) associe un chemin de paramètre à une stratégie parmi un ensemble fermé : `plus_bas_l_emporte` (défaut), `liste_ajout`, `plafond`, `plancher`, `ensemble_croissant`, `budget`. Le domaine implémente les stratégies ; la politique est une donnée. Une surcharge qui assouplit une stratégie de sécurité ou modifie un chemin verrouillé rend le pack invalide.
 
 ## Conséquences
 - Positives : un nouveau paramètre de sécurité = une ligne de politique et un test.
-- Négatives : un paramètre de sécurité oublié dans la politique serait fusionné en `plus_bas_l_emporte`. Parade : revue de la politique dans la DoD de chaque story qui ajoute un paramètre ; depuis S2, le JSON Schema porte la règle de fusion de chaque paramètre (`x-morphic-fusion`) et un test vérifie sa cohérence avec la politique.
+- Négatives : un paramètre de sécurité oublié dans la politique serait fusionné en `plus_bas_l_emporte`. Parade : revue de la politique dans la DoD de chaque story qui ajoute un paramètre ; depuis S2, le JSON Schema porte la règle de fusion de chaque paramètre (`x-intendant-fusion`) et un test vérifie sa cohérence avec la politique.
 
 ## Revue
 Si une stratégie nécessite une logique non exprimable par les six stratégies.

@@ -6,7 +6,7 @@ import dataclasses
 
 import pytest
 
-from morphic.socle.audit.public import (
+from intendant.socle.audit.public import (
     AuditLogError,
     AuditRecorder,
     InvalidAuditEntryError,

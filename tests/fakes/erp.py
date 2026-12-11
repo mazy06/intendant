@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from morphic.demo.application.inject import ErpInjectionError
-from morphic.demo.domain.injection import (
+from intendant.demo.application.inject import ErpInjectionError
+from intendant.demo.domain.injection import (
     EntityLoad,
     Injected,
     InjectionReport,

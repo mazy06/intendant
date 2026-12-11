@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import pytest
 
-from morphic.demo.domain.documents import (
+from intendant.demo.domain.documents import (
     BusinessDocument,
     DocumentKind,
     DocumentLine,
@@ -18,7 +18,7 @@ from morphic.demo.domain.documents import (
     header_fields,
     payment_field,
 )
-from morphic.demo.domain.model import Party
+from intendant.demo.domain.model import Party
 
 pytestmark = pytest.mark.unit
 

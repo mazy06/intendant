@@ -44,4 +44,4 @@ Fonctionnalité: Traitement en étapes avec pause pour validation humaine et rep
     Quand "local:daf-allemagne" approuve le traitement pour "exemple-deutschland/bu-equipements"
     Alors le journal d'audit contient, pour "exemple-deutschland/bu-equipements", les étapes "controle_plafond, validation_humaine, enregistrement"
     Et le lancement et la reprise y sont attribués à "local:comptable" et "local:daf-allemagne"
-    Et chaque étape a une trace avec "morphic.uo" = "exemple-deutschland/bu-equipements"
+    Et chaque étape a une trace avec "intendant.uo" = "exemple-deutschland/bu-equipements"

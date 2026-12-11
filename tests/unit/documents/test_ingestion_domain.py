@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from morphic.documents.domain.ingestion import (
+from intendant.documents.domain.ingestion import (
     MIN_USEFUL_BYTES,
     IncomingFile,
     IngestionLimits,

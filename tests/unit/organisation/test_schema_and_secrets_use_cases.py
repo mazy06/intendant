@@ -6,15 +6,15 @@ import re
 
 import pytest
 
-from morphic.organisation.application.configuration import (
+from intendant.organisation.application.configuration import (
     ResolveEffectiveConfiguration,
     ResolveRuntimeConfiguration,
     ValidatePack,
 )
-from morphic.organisation.application.errors import InvalidPackError, MissingSecretsError
-from morphic.organisation.domain.configuration import ConfigViolation
-from morphic.organisation.domain.org_unit import OrgUnitPath
-from morphic.organisation.domain.secrets import SecretValue
+from intendant.organisation.application.errors import InvalidPackError, MissingSecretsError
+from intendant.organisation.domain.configuration import ConfigViolation
+from intendant.organisation.domain.org_unit import OrgUnitPath
+from intendant.organisation.domain.secrets import SecretValue
 from tests.builders.configuration import policy
 from tests.fakes.audit import RecordingAuditTrail
 from tests.fakes.pack import (

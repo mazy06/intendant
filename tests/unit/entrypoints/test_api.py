@@ -1,4 +1,4 @@
-"""API HTTP : erreurs de la configuration effective et commande `morphic serve`."""
+"""API HTTP : erreurs de la configuration effective et commande `intendant serve`."""
 
 from __future__ import annotations
 
@@ -12,9 +12,9 @@ import pytest
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from morphic.bootstrap.api import create_app
-from morphic.bootstrap.cli import app as cli
-from morphic.bootstrap.services import build_pack_services, build_scim_source
+from intendant.bootstrap.api import create_app
+from intendant.bootstrap.cli import app as cli
+from intendant.bootstrap.services import build_pack_services, build_scim_source
 from tests.fakes.oidc import FakeProvider, fake_provider, oidc_env
 
 pytestmark = pytest.mark.unit
@@ -28,13 +28,13 @@ FR_SERVICES = "exemple-france/bu-services"
 @pytest.fixture
 def pack(tmp_path: Path) -> Path:
     copy = tmp_path / "pack"
-    shutil.copytree(DEMO_PACK, copy, ignore=shutil.ignore_patterns(".morphic"))
+    shutil.copytree(DEMO_PACK, copy, ignore=shutil.ignore_patterns(".intendant"))
     return copy
 
 
 def _client(pack: Path, **env: str) -> TestClient:
     return TestClient(
-        create_app({"OTEL_SDK_DISABLED": "true", "MORPHIC_PACK_DIR": str(pack), **env})
+        create_app({"OTEL_SDK_DISABLED": "true", "INTENDANT_PACK_DIR": str(pack), **env})
     )
 
 
@@ -47,7 +47,7 @@ def provider() -> Iterator[FakeProvider]:
 @pytest.fixture
 def imported(pack: Path) -> Path:
     services = build_pack_services(
-        pack, {"OTEL_SDK_DISABLED": "true", "MORPHIC_ACTOR": "local:test"}
+        pack, {"OTEL_SDK_DISABLED": "true", "INTENDANT_ACTOR": "local:test"}
     )
     services.import_directory.execute(build_scim_source(pack / "annuaire-demo"))
     return pack
@@ -77,7 +77,7 @@ def test_invalid_token_is_challenged(imported: Path, provider: FakeProvider) -> 
 
 
 def test_unreachable_identity_provider_answers_503(imported: Path, provider: FakeProvider) -> None:
-    env = oidc_env(provider) | {"MORPHIC_OIDC_JWKS_URL": "http://127.0.0.1:9/certs"}
+    env = oidc_env(provider) | {"INTENDANT_OIDC_JWKS_URL": "http://127.0.0.1:9/certs"}
     headers = {"Authorization": f"Bearer {provider.token(BRUNO)}"}
 
     response = _client(imported, **env).get("/v1/unites-organisationnelles", headers=headers)
@@ -104,7 +104,7 @@ def test_unreadable_pack_answers_503_without_details(
 
 
 def test_unreadable_directory_answers_503(imported: Path, provider: FakeProvider) -> None:
-    (imported / ".morphic" / "annuaire.json").write_text("{", encoding="utf-8")
+    (imported / ".intendant" / "annuaire.json").write_text("{", encoding="utf-8")
 
     response = _get(imported, provider, "/v1/unites-organisationnelles")
 
@@ -114,7 +114,7 @@ def test_unreadable_directory_answers_503(imported: Path, provider: FakeProvider
 def test_refusal_is_not_served_when_audit_cannot_be_written(
     imported: Path, provider: FakeProvider
 ) -> None:
-    log = imported / ".morphic" / "audit.jsonl"
+    log = imported / ".intendant" / "audit.jsonl"
     log.chmod(0o400)
     try:
         response = _get(imported, provider, "/v1/configuration-effective", uo="exemple-deutschland")
@@ -159,7 +159,7 @@ def test_serve_starts_uvicorn_on_the_local_host_by_default(
     monkeypatch.setattr("uvicorn.run", lambda _app, **options: calls.append(options))
 
     result = CliRunner().invoke(
-        cli, ["serve"], env={"MORPHIC_PACK_DIR": str(pack), "OTEL_SDK_DISABLED": "true"}
+        cli, ["serve"], env={"INTENDANT_PACK_DIR": str(pack), "OTEL_SDK_DISABLED": "true"}
     )
 
     assert result.exit_code == 0, result.output
@@ -170,8 +170,8 @@ def test_serve_starts_uvicorn_on_the_local_host_by_default(
 @pytest.mark.parametrize(
     "env",
     [
-        {"MORPHIC_REDIS_URL": "http://x"},
-        {"MORPHIC_OIDC_ISSUER": "http://idp.test", "MORPHIC_OIDC_JWKS_URL": "file:///etc/x"},
+        {"INTENDANT_REDIS_URL": "http://x"},
+        {"INTENDANT_OIDC_ISSUER": "http://idp.test", "INTENDANT_OIDC_JWKS_URL": "file:///etc/x"},
     ],
 )
 def test_serve_refuses_an_incoherent_configuration(pack: Path, env: dict[str, str]) -> None:
@@ -179,8 +179,8 @@ def test_serve_refuses_an_incoherent_configuration(pack: Path, env: dict[str, st
         cli,
         ["serve"],
         env={
-            "MORPHIC_PACK_DIR": str(pack),
-            "MORPHIC_REDIS_URL": "http://x",
+            "INTENDANT_PACK_DIR": str(pack),
+            "INTENDANT_REDIS_URL": "http://x",
             "OTEL_SDK_DISABLED": "true",
         },
     )

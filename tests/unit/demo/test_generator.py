@@ -6,10 +6,10 @@ from collections import Counter
 
 import pytest
 
-from morphic.demo.domain.generator import generate
-from morphic.demo.domain.identifiers import iban_is_valid, luhn_is_valid
-from morphic.demo.domain.model import DemoDataset
-from morphic.demo.domain.profiles import PROFILES, UnknownProfileError, profile
+from intendant.demo.domain.generator import generate
+from intendant.demo.domain.identifiers import iban_is_valid, luhn_is_valid
+from intendant.demo.domain.model import DemoDataset
+from intendant.demo.domain.profiles import PROFILES, UnknownProfileError, profile
 
 pytestmark = pytest.mark.unit
 

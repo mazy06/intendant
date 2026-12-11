@@ -18,18 +18,18 @@ from pathlib import Path
 import anthropic
 import pytest
 
-from morphic.socle.llm.application.errors import ProviderError
-from morphic.socle.llm.application.ports import CostLedger
-from morphic.socle.llm.domain.gateway import (
+from intendant.socle.llm.application.errors import ProviderError
+from intendant.socle.llm.application.ports import CostLedger
+from intendant.socle.llm.domain.gateway import (
     BudgetExceededError,
     ModelSpec,
     UnitLlmPolicy,
     UnknownModelError,
 )
-from morphic.socle.llm.domain.prompt import Prompt
-from morphic.socle.llm.infrastructure.catalog import Endpoint, YamlModelCatalog
-from morphic.socle.llm.infrastructure.ledger import JsonlCostLedger, LedgerError
-from morphic.socle.llm.infrastructure.providers import (
+from intendant.socle.llm.domain.prompt import Prompt
+from intendant.socle.llm.infrastructure.catalog import Endpoint, YamlModelCatalog
+from intendant.socle.llm.infrastructure.ledger import JsonlCostLedger, LedgerError
+from intendant.socle.llm.infrastructure.providers import (
     AnthropicProvider,
     OpenAICompatibleProvider,
     ProviderRouter,
@@ -42,7 +42,7 @@ pytestmark = pytest.mark.contract
 PRODUCT_CATALOG = (
     Path(__file__).resolve().parents[2]
     / "src"
-    / "morphic"
+    / "intendant"
     / "socle"
     / "llm"
     / "infrastructure"
@@ -80,7 +80,7 @@ def test_product_catalog_converts_public_prices_to_euros() -> None:
     assert local.provider == "openai_compatible"
     assert local.cost(10_000, 10_000) == Decimal(0)
     assert catalog.endpoints[local.id] == Endpoint(
-        "MORPHIC_LLM_LOCAL_DE_URL", "MORPHIC_LLM_LOCAL_DE_KEY"
+        "INTENDANT_LLM_LOCAL_DE_URL", "INTENDANT_LLM_LOCAL_DE_KEY"
     )
 
 
@@ -117,7 +117,7 @@ def test_unknown_provider_is_rejected(tmp_path: Path) -> None:
 def ledger(request: pytest.FixtureRequest, tmp_path: Path) -> CostLedger:
     if request.param == "memoire":
         return InMemoryCostLedger()
-    return JsonlCostLedger(tmp_path / ".morphic")
+    return JsonlCostLedger(tmp_path / ".intendant")
 
 
 def test_reservation_counts_until_settled_with_the_real_cost(ledger: CostLedger) -> None:
@@ -160,7 +160,7 @@ def test_sibling_spending_counts_against_the_shared_parent(ledger: CostLedger) -
 
 def test_concurrent_reservations_never_exceed_the_budget(tmp_path: Path) -> None:
     """Huit appels simultanés de 2 € sur un budget de 10 € : cinq passent, jamais six."""
-    ledger = JsonlCostLedger(tmp_path / ".morphic")
+    ledger = JsonlCostLedger(tmp_path / ".intendant")
     accepted: list[str] = []
 
     def call() -> None:
@@ -178,7 +178,7 @@ def test_concurrent_reservations_never_exceed_the_budget(tmp_path: Path) -> None
 
 
 def test_ledger_file_is_private_and_excluded_from_git(tmp_path: Path) -> None:
-    folder = tmp_path / ".morphic"
+    folder = tmp_path / ".intendant"
     JsonlCostLedger(folder).reserve(POLICY, "documents", "local:x", Decimal(1), DEC)
 
     file = folder / "couts-2026-12.jsonl"
@@ -188,7 +188,7 @@ def test_ledger_file_is_private_and_excluded_from_git(tmp_path: Path) -> None:
 
 
 def test_unreadable_ledger_blocks_any_reservation(tmp_path: Path) -> None:
-    folder = tmp_path / ".morphic"
+    folder = tmp_path / ".intendant"
     ledger = JsonlCostLedger(folder)
     ledger.reserve(POLICY, "documents", "local:x", Decimal(1), DEC)
     with (folder / "couts-2026-12.jsonl").open("a", encoding="utf-8") as stream:
@@ -199,7 +199,7 @@ def test_unreadable_ledger_blocks_any_reservation(tmp_path: Path) -> None:
 
 
 def test_symlinked_ledger_is_refused(tmp_path: Path) -> None:
-    folder = tmp_path / ".morphic"
+    folder = tmp_path / ".intendant"
     folder.mkdir()
     target = tmp_path / "ailleurs.txt"
     target.write_text("", encoding="utf-8")

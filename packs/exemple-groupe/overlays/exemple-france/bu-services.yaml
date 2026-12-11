@@ -9,7 +9,7 @@ products:
         approval:                      # circuit propre à la BU (décision de la BU)
           - { up_to: 300, roles: [manager_bu] }
           - { roles: [manager_bu, daf_france] }
-    # Ingestion (S14) : dossier surveillé, relatif au pack ; relevé par `morphic documents ingest`.
+    # Ingestion (S14) : dossier surveillé, relatif au pack ; relevé par `intendant documents ingest`.
     sources:
       depot:
         kind: dossier

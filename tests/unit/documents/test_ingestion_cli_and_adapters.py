@@ -9,20 +9,20 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-from morphic.documents.application.errors import DocumentsError
-from morphic.documents.application.ingestion import IngestionReport, ProcessIngestionJob
-from morphic.documents.domain.ingestion import IngestionJob
-from morphic.documents.entrypoints.cli import build_documents_cli
-from morphic.documents.infrastructure.pack_ingestion import PackIngestionConfig
-from morphic.documents.infrastructure.runtime import (
+from intendant.documents.application.errors import DocumentsError
+from intendant.documents.application.ingestion import IngestionReport, ProcessIngestionJob
+from intendant.documents.domain.ingestion import IngestionJob
+from intendant.documents.entrypoints.cli import build_documents_cli
+from intendant.documents.infrastructure.pack_ingestion import PackIngestionConfig
+from intendant.documents.infrastructure.runtime import (
     InlineIngestionQueue,
     LoggingQuotaAlerts,
     OrchestrationRunStarter,
     SocleIngestionAudit,
 )
-from morphic.organisation.public import MissingSecretsError, OrgUnitPath
-from morphic.socle.audit.public import AuditLogError
-from morphic.socle.orchestration.public import InvalidRunRequestError, RunRequest
+from intendant.organisation.public import MissingSecretsError, OrgUnitPath
+from intendant.socle.audit.public import AuditLogError
+from intendant.socle.orchestration.public import InvalidRunRequestError, RunRequest
 from tests.fakes.ingestion import RecordingAudit
 
 pytestmark = pytest.mark.unit
@@ -105,7 +105,7 @@ def test_worker_needs_a_queue() -> None:
     result = runner.invoke(_cli(FakeRuntime(FakeIngest())), ["worker", "pack", "--burst"])
 
     assert result.exit_code == 2
-    assert "MORPHIC_REDIS_URL" in result.output
+    assert "INTENDANT_REDIS_URL" in result.output
 
 
 def test_worker_reports_how_many_documents_it_processed() -> None:

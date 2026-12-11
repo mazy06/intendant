@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from morphic.documents.domain.einvoice import (
+from intendant.documents.domain.einvoice import (
     EInvoiceFormat,
     ElectronicInvoice,
     canonical_type,

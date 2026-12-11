@@ -11,15 +11,15 @@ from pathlib import Path
 
 import pytest
 
-from morphic.organisation.application.errors import PackUnreadableError
-from morphic.organisation.application.ports import DirectoryRepository
-from morphic.organisation.domain.directory import (
+from intendant.organisation.application.errors import PackUnreadableError
+from intendant.organisation.application.ports import DirectoryRepository
+from intendant.organisation.domain.directory import (
     Directory,
     DirectoryImportError,
     Member,
 )
-from morphic.organisation.domain.org_unit import OrgUnitPath
-from morphic.organisation.infrastructure.directory import (
+from intendant.organisation.domain.org_unit import OrgUnitPath
+from intendant.organisation.infrastructure.directory import (
     JsonDirectoryRepository,
     ScimExportReader,
 )
@@ -153,7 +153,7 @@ def test_oversized_file_is_rejected_before_parsing(tmp_path: Path) -> None:
 def repository(request: pytest.FixtureRequest, tmp_path: Path) -> DirectoryRepository:
     if request.param == "memoire":
         return InMemoryDirectoryRepository()
-    return JsonDirectoryRepository(tmp_path / "pack" / ".morphic" / "annuaire.json")
+    return JsonDirectoryRepository(tmp_path / "pack" / ".intendant" / "annuaire.json")
 
 
 def test_nothing_imported_yet(repository: DirectoryRepository) -> None:
@@ -178,7 +178,7 @@ def test_last_save_wins(repository: DirectoryRepository) -> None:
 
 
 def test_snapshot_is_private_and_ignored_by_git(tmp_path: Path) -> None:
-    snapshot = tmp_path / ".morphic" / "annuaire.json"
+    snapshot = tmp_path / ".intendant" / "annuaire.json"
     JsonDirectoryRepository(snapshot).save(DIRECTORY)
 
     assert stat.S_IMODE(snapshot.stat().st_mode) == 0o600
@@ -218,5 +218,7 @@ def test_corrupted_snapshot_asks_for_a_new_import(tmp_path: Path) -> None:
     snapshot = tmp_path / "annuaire.json"
     snapshot.write_text('{"version": 1, "org_units": "x"}', encoding="utf-8")
 
-    with pytest.raises(PackUnreadableError, match=re.escape("relancer `morphic directory import`")):
+    with pytest.raises(
+        PackUnreadableError, match=re.escape("relancer `intendant directory import`")
+    ):
         JsonDirectoryRepository(snapshot).load()

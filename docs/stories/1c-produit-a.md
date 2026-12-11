@@ -29,9 +29,9 @@ Stories du bloc 1c de la [roadmap](../../cadrage/10-roadmap.md). Spécification 
 ### Critères d'acceptation (validés à la DoR, 2026-12-11)
 - Les types `facture`, `avoir` et `bon_de_commande` sont livrés avec le produit (valeurs par défaut) et surchargeables par UO selon les règles de fusion de S1.
 - Un nouveau type ajouté au pack de démonstration apparaît dans le catalogue de l'UO, et un document conforme à son schéma est accepté, sans changement de code (test).
-- Une surcharge qui assouplit une règle de sécurité d'un type rend `morphic pack validate` en échec (code 1), avec le fichier, le paramètre et la raison : seuil abaissé, plafond relevé, contrôle retiré, revue humaine obligatoire retirée.
+- Une surcharge qui assouplit une règle de sécurité d'un type rend `intendant pack validate` en échec (code 1), avec le fichier, le paramètre et la raison : seuil abaissé, plafond relevé, contrôle retiré, revue humaine obligatoire retirée.
 - La règle fixe du produit « un changement d'IBAN passe toujours par un humain » s'impose à tout type, y compris au niveau du groupe.
-- `morphic documents types <pack> --ou <UO>` affiche les types effectifs de l'UO et l'origine de chaque valeur ; `morphic documents check` vérifie un document JSON contre son type (code 1 s'il n'est pas conforme, champ nommé, valeur jamais recopiée).
+- `intendant documents types <pack> --ou <UO>` affiche les types effectifs de l'UO et l'origine de chaque valeur ; `intendant documents check` vérifie un document JSON contre son type (code 1 s'il n'est pas conforme, champ nommé, valeur jamais recopiée).
 - Le modèle canonique de la facture (noyau partagé) est documenté.
 
 ### Règles et exemples
@@ -93,7 +93,7 @@ Pack `packs/exemple-groupe/` : nouveau type `note_de_frais` au niveau du groupe,
 1. « Traité sans changement de code » se vérifie, dans S13, par le catalogue de l'UO et l'acceptation d'un document conforme au schéma : le traitement complet arrive avec S16 à S19.
 2. Les noms de champs suivent `^[a-z][a-z0-9_]*$` : ils servent de segments de chemin dans la fusion.
 3. Le circuit de validation reste une décision de la BU (`plus_bas_l_emporte`) : c'est la validation automatique (seuil, plafond) qui est encadrée.
-4. Les règles propres au contexte `documents` sont vérifiées par `morphic pack validate` via un port de règles de pack déclaré par `organisation` et branché dans la racine de composition.
+4. Les règles propres au contexte `documents` sont vérifiées par `intendant pack validate` via un port de règles de pack déclaré par `organisation` et branché dans la racine de composition.
 
 ---
 
@@ -115,7 +115,7 @@ Pack `packs/exemple-groupe/` : nouveau type `note_de_frais` au niveau du groupe,
 
 ### Critères d'acceptation (validés à la DoR, 2026-12-11)
 - Les sources d'une UO se déclarent dans le pack, sous `products.documents.sources.<nom>` : un dossier surveillé, ou une boîte IMAP dont les pièces jointes sont prises en charge. Les identifiants sont des références de secrets.
-- `morphic documents ingest <pack> --ou <UO>` relève une fois chaque source de l'UO ; chaque document admis est stocké, puis mis dans la file (Arq sur Redis, ou file locale sans Redis), et le worker démarre un traitement `document_recu`.
+- `intendant documents ingest <pack> --ou <UO>` relève une fois chaque source de l'UO ; chaque document admis est stocké, puis mis dans la file (Arq sur Redis, ou file locale sans Redis), et le worker démarre un traitement `document_recu`.
 - Même empreinte (SHA-256 du contenu) dans la même UO : aucun second traitement, même si le document arrive par une autre source ou après un redémarrage.
 - Quota horaire par source et par UO : au-delà, le document reste dans sa source (fichier laissé dans le dossier, message non marqué lu) et est repris à la relève suivante ; un événement d'audit et une alerte sont émis. Aucun document n'est perdu.
 - Taille, type (reconnu au contenu, pas à l'extension) et nombre de pages bornés ; un fichier refusé est déplacé à part (dossier `refuses/`, message marqué), et le refus est audité avec sa raison, jamais avec le contenu.

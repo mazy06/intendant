@@ -17,7 +17,7 @@ if not plan:
 env.ref("base.group_user").implied_ids |= env.ref("analytic.group_analytic_accounting")  # noqa: F821
 
 ACCOUNTS = {
-    "morphic-injection": [
+    "intendant-injection": [
         "base.group_user",
         "base.group_partner_manager",
         "product.group_product_manager",
@@ -25,9 +25,9 @@ ACCOUNTS = {
         "stock.group_stock_manager",
         "analytic.group_analytic_accounting",
     ],
-    "morphic-produit-a": ["base.group_user", "morphic_brouillons.group_drafts_only"],
+    "intendant-produit-a": ["base.group_user", "intendant_brouillons.group_drafts_only"],
 }
-FILES = {"morphic-injection": "odoo-injection.env", "morphic-produit-a": "odoo-produit-a.env"}
+FILES = {"intendant-injection": "odoo-injection.env", "intendant-produit-a": "odoo-produit-a.env"}
 
 for login, groups in ACCOUNTS.items():
     users = env["res.users"].with_context(active_test=False)  # noqa: F821
@@ -43,11 +43,11 @@ for login, groups in ACCOUNTS.items():
         # Odoo 19 n'émet une clé sans expiration qu'en mode superutilisateur ; la clé reste au
         # nom du compte technique (env.user), dont elle a exactement les droits.
         key = env["res.users.apikeys"].with_user(user).sudo()._generate(  # noqa: F821
-            None, "morphic", None
+            None, "intendant", None
         )
         target.write_text(
-            f"export MORPHIC_ODOO_URL={URL} MORPHIC_ODOO_DATABASE={DATABASE}\n"
-            f"export MORPHIC_ODOO_API_KEY={key}\n",
+            f"export INTENDANT_ODOO_URL={URL} INTENDANT_ODOO_DATABASE={DATABASE}\n"
+            f"export INTENDANT_ODOO_API_KEY={key}\n",
             encoding="utf-8",
         )
         target.chmod(0o400)

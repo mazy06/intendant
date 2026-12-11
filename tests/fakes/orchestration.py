@@ -5,7 +5,7 @@ from __future__ import annotations
 import itertools
 from dataclasses import replace
 
-from morphic.socle.orchestration.domain.run import (
+from intendant.socle.orchestration.domain.run import (
     Decision,
     DecisionRefusedError,
     InvalidRunRequestError,

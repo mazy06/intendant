@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from morphic.organisation.domain.org_unit import InvalidOrgUnitPathError, OrgUnitPath
+from intendant.organisation.domain.org_unit import InvalidOrgUnitPathError, OrgUnitPath
 
 pytestmark = pytest.mark.unit
 

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from morphic.organisation.domain.configuration import resolve_effective_configuration
+from intendant.organisation.domain.configuration import resolve_effective_configuration
 from tests.builders.configuration import BASE, BU, ENTITE, GROUPE, layer, policy
 
 pytestmark = pytest.mark.unit

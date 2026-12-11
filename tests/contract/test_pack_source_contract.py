@@ -8,10 +8,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from morphic.organisation.application.ports import PackSource
-from morphic.organisation.domain.directory import GroupMapping
-from morphic.organisation.domain.org_unit import OrgUnitPath
-from morphic.organisation.infrastructure.yaml_pack import YamlPackSource
+from intendant.organisation.application.ports import PackSource
+from intendant.organisation.domain.directory import GroupMapping
+from intendant.organisation.domain.org_unit import OrgUnitPath
+from intendant.organisation.infrastructure.yaml_pack import YamlPackSource
 from tests.fakes.pack import InMemoryPackSource, overlay_source
 
 pytestmark = pytest.mark.contract

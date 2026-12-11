@@ -4,17 +4,17 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from morphic.organisation.application.errors import SecretNotFoundError
-from morphic.organisation.domain.configuration import (
+from intendant.organisation.application.errors import SecretNotFoundError
+from intendant.organisation.domain.configuration import (
     ConfigValue,
     ConfigViolation,
     Layer,
     MergePolicy,
     PackFile,
 )
-from morphic.organisation.domain.directory import Directory, DirectoryExport, GroupMapping
-from morphic.organisation.domain.org_unit import OrgUnitPath
-from morphic.organisation.domain.secrets import SecretReference
+from intendant.organisation.domain.directory import Directory, DirectoryExport, GroupMapping
+from intendant.organisation.domain.org_unit import OrgUnitPath
+from intendant.organisation.domain.secrets import SecretReference
 
 BASE_SOURCE = "produit/defaults.yaml"
 GROUP_SOURCE = "pack.yaml"

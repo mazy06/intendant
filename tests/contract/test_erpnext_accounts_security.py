@@ -1,8 +1,8 @@
 """Le compte technique du produit A dans ERPNext lit et crée des brouillons de facture d'achat,
 sans jamais en valider une ni écrire dans les achats ou les référentiels (S12, fiche produit A).
 
-Lancé seulement si `MORPHIC_TEST_ERPNEXT_URL`, `MORPHIC_TEST_ERPNEXT_PRODUIT_A_API_KEY` et
-`MORPHIC_TEST_ERPNEXT_PRODUIT_A_API_SECRET` sont définis (fichier `erpnext-produit-a.env`).
+Lancé seulement si `INTENDANT_TEST_ERPNEXT_URL`, `INTENDANT_TEST_ERPNEXT_PRODUIT_A_API_KEY` et
+`INTENDANT_TEST_ERPNEXT_PRODUIT_A_API_SECRET` sont définis (fichier `erpnext-produit-a.env`).
 """
 
 from __future__ import annotations
@@ -12,12 +12,12 @@ from typing import Any
 
 import pytest
 
-from morphic.demo.application.inject import ErpInjectionError
-from morphic.demo.infrastructure.erpnext import COMPANY, ErpNextClient
+from intendant.demo.application.inject import ErpInjectionError
+from intendant.demo.infrastructure.erpnext import COMPANY, ErpNextClient
 
-URL = os.environ.get("MORPHIC_TEST_ERPNEXT_URL")
-KEY = os.environ.get("MORPHIC_TEST_ERPNEXT_PRODUIT_A_API_KEY")
-SECRET = os.environ.get("MORPHIC_TEST_ERPNEXT_PRODUIT_A_API_SECRET")
+URL = os.environ.get("INTENDANT_TEST_ERPNEXT_URL")
+KEY = os.environ.get("INTENDANT_TEST_ERPNEXT_PRODUIT_A_API_KEY")
+SECRET = os.environ.get("INTENDANT_TEST_ERPNEXT_PRODUIT_A_API_SECRET")
 
 pytestmark = [
     pytest.mark.contract,
