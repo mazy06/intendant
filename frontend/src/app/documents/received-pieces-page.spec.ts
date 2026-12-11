@@ -30,10 +30,18 @@ describe('Pièces reçues', () => {
             reference: 'FAC-0142',
             type_mime: 'application/pdf',
             type_document: 'facture',
-            statut: 'attente_controles',
+            statut: 'a_revoir',
+            controles: [
+              {
+                code: 'doublon',
+                statut: 'anomalie',
+                motif: 'Une pièce de ce fournisseur a une référence et un montant similaires.',
+              },
+            ],
             etapes: [
               { code: 'enregistrement', libelle: 'Enregistrement de la pièce', statut: 'terminee' },
-              { code: 'attente_controles', libelle: 'Contrôles métier', statut: 'en_attente' },
+              { code: 'controles_deterministes', libelle: 'Contrôles métier', statut: 'bloquee' },
+              { code: 'decision_document', libelle: 'Validation', statut: 'en_attente' },
             ],
             motif: null,
           },
@@ -63,7 +71,7 @@ describe('Pièces reçues', () => {
     const piece = view.querySelector<HTMLButtonElement>('.source-row')!;
     expect(invoke).toHaveBeenCalledWith(listerPiecesRecues, { page: 1 });
     expect(piece.textContent).toContain('FAC-0142');
-    expect(piece.textContent).toContain('En attente de contrôles');
+    expect(piece.textContent).toContain('Contrôles à revoir');
 
     piece.click();
     fixture.detectChanges();
@@ -71,6 +79,15 @@ describe('Pièces reçues', () => {
     fixture.detectChanges();
     expect(view.querySelector('.decision-body')?.textContent).toContain('Source depot');
     expect(view.querySelector('.processing-checklist')?.textContent).toContain('En attente');
+    expect(
+      Array.from(view.querySelectorAll('.processing-progress span'), (segment) =>
+        segment.getAttribute('data-state'),
+      ),
+    ).toEqual(['terminee', 'bloquee', 'en_attente']);
+    const controls = view.querySelector<HTMLDetailsElement>('.processing-controls')!;
+    expect(controls.open).toBe(false);
+    expect(controls.textContent).toContain('Recherche de doublons');
+    expect(controls.textContent).toContain('Anomalie');
     expect(view.querySelector('.checklist-heading button')?.textContent?.trim()).toBe(
       'Voir la pièce',
     );

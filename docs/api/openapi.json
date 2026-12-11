@@ -27,6 +27,41 @@
         "title": "ConfigurationEffective",
         "type": "object"
       },
+      "ControlePiece": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "motif": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motif"
+          },
+          "statut": {
+            "enum": [
+              "conforme",
+              "anomalie",
+              "indisponible",
+              "non_applicable"
+            ],
+            "title": "Statut",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "statut"
+        ],
+        "title": "ControlePiece",
+        "type": "object"
+      },
       "Dependance": {
         "properties": {
           "nom": {
@@ -149,6 +184,13 @@
       },
       "PieceRecue": {
         "properties": {
+          "controles": {
+            "items": {
+              "$ref": "#/components/schemas/ControlePiece"
+            },
+            "title": "Controles",
+            "type": "array"
+          },
           "etapes": {
             "items": {
               "$ref": "#/components/schemas/EtapePiece"
@@ -159,6 +201,11 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "memoire_fournisseur": {
+            "default": false,
+            "title": "Memoire Fournisseur",
+            "type": "boolean"
           },
           "motif": {
             "anyOf": [
@@ -222,6 +269,24 @@
           "uo": {
             "title": "Uo",
             "type": "string"
+          },
+          "validation": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en_attente",
+                  "automatique",
+                  "validee",
+                  "corrigee",
+                  "rejetee"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validation"
           }
         },
         "required": [

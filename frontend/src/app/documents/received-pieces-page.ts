@@ -24,6 +24,21 @@ const statusLabels: Record<PieceRecue['statut'], string> = {
   arrete: 'Traitement arrêté',
   echec: 'Échec du traitement',
 };
+const validationLabels = {
+  en_attente: 'En attente de validation',
+  automatique: 'Validée automatiquement',
+  validee: 'Validée',
+  corrigee: 'Validée après correction',
+  rejetee: 'Pièce rejetée',
+} as const;
+const controlLabels: Record<string, string> = {
+  totaux_coherents: 'Cohérence des totaux',
+  format_siren: 'Identifiants SIREN et SIRET',
+  format_tva_intracom: 'TVA intracommunautaire',
+  format_iban: 'Format de l’IBAN',
+  date_valide: 'Dates et échéance',
+  doublon: 'Recherche de doublons',
+};
 
 const mimeLabels: Partial<Record<string, string>> = {
   'application/pdf': 'PDF',
@@ -68,6 +83,16 @@ export class ReceivedPiecesPage implements OnInit {
   protected readonly mimeById = computed(
     () => new Map(this.results()?.pieces.map((piece) => [piece.id, piece.type_mime])),
   );
+  protected readonly recordsById = computed(
+    () => new Map(this.results()?.pieces.map((piece) => [piece.id, piece])),
+  );
+  protected readonly controlLabels = controlLabels;
+  protected readonly controlStates = {
+    conforme: 'Conforme',
+    anomalie: 'Anomalie',
+    indisponible: 'Indisponible',
+    non_applicable: 'Non applicable',
+  };
   protected readonly rangeById = computed(
     () => new Map(this.results()?.pieces.map((piece) => [piece.id, piece.plage_pdf])),
   );
@@ -147,7 +172,9 @@ function toEvidence(piece: PieceRecue): EvidenceDetail {
       (step) => step.code === 'controles_deterministes' && step.statut === 'bloquee',
     )
       ? 'Contrôles à revoir'
-      : statusLabels[piece.statut];
+      : piece.validation
+        ? validationLabels[piece.validation]
+        : statusLabels[piece.statut];
   const unit = piece.uo || 'Groupe';
   const range = piece.plage_pdf;
   const pages = range

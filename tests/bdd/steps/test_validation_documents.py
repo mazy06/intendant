@@ -104,7 +104,7 @@ def _state(monde: Monde) -> dict[str, Any]:
 
 
 @then("la version 1 est validée automatiquement")
-def automatique(monde: Monde) -> None:
+def automatique(monde: Monde, client: Any) -> None:
     run = _state(monde)
     assert run.get("decision") == "approuve_auto"
     assert run["data"]["validation"]["version"] == 1
@@ -112,6 +112,13 @@ def automatique(monde: Monde) -> None:
     [entry] = [e for e in _events(monde) if e.action == "documents.validation"]
     assert entry.outcome == "automatique"
     assert dict(entry.details)["version"] == 1
+    [receipt] = client().get("/v1/pieces-recues").json()["pieces"]
+    assert receipt["validation"] == "automatique"
+    assert receipt["etapes"][-1] == {
+        "code": "decision_document",
+        "libelle": "Validation",
+        "statut": "terminee",
+    }
 
 
 @then("la pièce attend un valideur avec ses preuves positionnées")

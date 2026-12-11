@@ -38,6 +38,11 @@
                           [ngTemplateOutletContext]="{ $implicit: source }"
                         />
                       </div>
+                      <div class="processing-progress" aria-hidden="true">
+                        @for (step of source.steps; track step.code) {
+                          <span [attr.data-state]="step.statut"></span>
+                        }
+                      </div>
                       <ol aria-label="Étapes du traitement">
                         @for (step of source.steps; track step.code) {
                           <li>
@@ -52,6 +57,10 @@
                           </li>
                         }
                       </ol>
+                      <ng-container
+                        [ngTemplateOutlet]="checklistDetails() ?? null"
+                        [ngTemplateOutletContext]="{ $implicit: source }"
+                      />
                     </div>
                     <ng-container
                       [ngTemplateOutlet]="checklistPreview() ?? null"
