@@ -3,4 +3,28 @@
     <record id="group_drafts_only" model="res.groups">
         <field name="name">Morphic : lecture et brouillons seulement</field>
     </record>
+
+    <!-- Écriture limitée aux brouillons de facture et d'avoir fournisseur (la lecture reste
+         ouverte : le produit A rapproche avec les pièces existantes). -->
+    <record id="rule_move_supplier_drafts" model="ir.rule">
+        <field name="name">Morphic : écriture sur les brouillons fournisseur seulement</field>
+        <field name="model_id" ref="account.model_account_move"/>
+        <field name="groups" eval="[Command.link(ref('group_drafts_only'))]"/>
+        <field name="domain_force">[('state', '=', 'draft'), ('move_type', 'in', ('in_invoice', 'in_refund'))]</field>
+        <field name="perm_read" eval="False"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+
+    <record id="rule_move_line_supplier_drafts" model="ir.rule">
+        <field name="name">Morphic : lignes des brouillons fournisseur seulement</field>
+        <field name="model_id" ref="account.model_account_move_line"/>
+        <field name="groups" eval="[Command.link(ref('group_drafts_only'))]"/>
+        <field name="domain_force">[('move_id.state', '=', 'draft'), ('move_id.move_type', 'in', ('in_invoice', 'in_refund'))]</field>
+        <field name="perm_read" eval="False"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
 </odoo>
