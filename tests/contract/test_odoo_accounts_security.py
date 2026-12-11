@@ -88,9 +88,11 @@ def test_edits_its_own_supplier_draft(odoo: OdooClient, draft: int) -> None:
         ({"state": "posted"}, "changement d'état interdit"),
         ({"state": "cancel"}, "changement d'état interdit"),
         ({"move_type": "out_invoice"}, "factures et avoirs fournisseur"),
+        ({"auto_post": "at_date"}, "validation automatique"),
+        ({"auto_post": "monthly", "auto_post_until": "2026-12-31"}, "validation automatique"),
     ],
 )
-def test_cannot_bypass_posting_by_writing_state_or_type(
+def test_cannot_bypass_posting_by_writing_state_type_or_auto_post(
     odoo: OdooClient, draft: int, vals: dict[str, str], reason: str
 ) -> None:
     with pytest.raises(ErpInjectionError, match=reason):
@@ -108,6 +110,7 @@ def test_cannot_cancel_even_its_own_draft(odoo: OdooClient, draft: int) -> None:
         ({"move_type": "out_invoice"}, "factures et avoirs fournisseur"),
         ({"move_type": "entry"}, "factures et avoirs fournisseur"),
         ({}, "préciser le type de pièce"),
+        ({"move_type": "in_invoice", "auto_post": "at_date"}, "validation automatique"),
     ],
 )
 def test_creates_nothing_but_supplier_documents(

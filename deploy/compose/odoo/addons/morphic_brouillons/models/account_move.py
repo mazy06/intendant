@@ -4,7 +4,8 @@ produit A : brouillon de facture dans l'ERP, jamais une facture validée).
 
 Deux barrières : les règles d'enregistrement (security/morphic_security.xml) limitent l'écriture
 aux brouillons fournisseur existants ; ces surcharges refusent ce que les règles ne voient pas,
-c'est-à-dire la valeur écrite (`state`, `move_type`) et les actions de changement d'état."""
+c'est-à-dire la valeur écrite (`state`, `move_type`, validation automatique `auto_post`) et les
+actions de changement d'état. Un humain valide ensuite ces brouillons avec son propre compte."""
 
 from odoo import _, api, models
 from odoo.exceptions import AccessError
@@ -22,6 +23,9 @@ def _check_values(values):
         raise AccessError(_("Ce compte ne crée que des brouillons : changement d'état interdit."))
     if values.get("move_type", SUPPLIER_TYPES[0]) not in SUPPLIER_TYPES:
         raise AccessError(_("Ce compte ne crée que des factures et avoirs fournisseur."))
+    # Validation différée : la tâche planifiée d'Odoo validerait la pièce en superutilisateur.
+    if values.get("auto_post", "no") not in ("no", False) or values.get("auto_post_until"):
+        raise AccessError(_("Ce compte ne programme aucune validation automatique."))
 
 
 class AccountMove(models.Model):
