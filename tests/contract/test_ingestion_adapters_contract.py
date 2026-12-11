@@ -121,6 +121,22 @@ def test_folder_moves_settled_files_and_leaves_waiting_ones(tmp_path: Path) -> N
     assert [f.reference for f in source.read()] == ["plus-tard.pdf"]
 
 
+def test_a_settlement_folder_replaced_by_a_symlink_is_not_followed(tmp_path: Path) -> None:
+    root, elsewhere = tmp_path / "depot", tmp_path / "autre-uo"
+    root.mkdir()
+    elsewhere.mkdir()
+    (root / "traites").symlink_to(elsewhere)
+    (root / "a.pdf").write_bytes(b"A")
+    source = FolderSource("depot", root, 1000)
+    [file] = source.read()
+
+    with pytest.raises(PermissionError, match="dossier traites refusé"):
+        source.settle(file, "traite")
+
+    assert list(elsewhere.iterdir()) == []
+    assert (root / "a.pdf").exists()
+
+
 def test_folder_keeps_both_files_of_the_same_name(tmp_path: Path) -> None:
     source = FolderSource("depot", tmp_path, 1000)
     for content in (b"1", b"2"):

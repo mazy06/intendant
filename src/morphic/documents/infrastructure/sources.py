@@ -12,12 +12,12 @@ refusée reçoit aussi le mot-clé `morphic-refuse`.
 
 from __future__ import annotations
 
+import contextlib
 import email
 import email.policy
 import imaplib
 import os
 import re
-import shutil
 import ssl
 import stat
 from collections.abc import Iterator, Mapping
@@ -32,29 +32,38 @@ REFUSED_KEYWORD = "morphic-refuse"
 _SIZE = re.compile(rb"RFC822\.SIZE (\d+)")
 
 
+_DIRECTORY = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+
+
 class FolderSource:
+    """Le dossier est fixé à l'ouverture par un descripteur, obtenu élément par élément
+    sans suivre de lien ; liste, lecture et classement se font relativement à lui. Remplacer
+    un élément du chemin, ou un sous-dossier de classement, par un lien pendant la relève
+    ne mène donc pas ailleurs."""
+
     def __init__(self, name: str, root: Path, max_bytes: int) -> None:
-        if not root.is_dir():
-            raise FileNotFoundError(f"dossier de la source {name} introuvable")
         self._name = name
-        self._root = root
         self._max_bytes = max_bytes
+        try:
+            self._fd = _open_directory(root)
+        except OSError as error:
+            raise FileNotFoundError(f"dossier de la source {name} introuvable") from error
 
     def read(self) -> Iterator[IncomingFile]:
-        for path in sorted(self._root.iterdir()):
-            if path.name.startswith("."):
+        for name in sorted(os.listdir(self._fd)):
+            if name.startswith("."):
                 continue
-            loaded = self._load(path)
+            loaded = self._load(name)
             if loaded is not None:
                 content, size = loaded
-                yield IncomingFile(self._name, path.name, path.name, content, size)
+                yield IncomingFile(self._name, name, name, content, size)
 
-    def _load(self, path: Path) -> tuple[bytes, int] | None:
+    def _load(self, name: str) -> tuple[bytes, int] | None:
         """Une seule ouverture, sans suivre de lien ; taille et contenu lus sur le même
         descripteur, au plus `max_bytes + 1` octets : un fichier remplacé ou qui grossit
         entre-temps ne contourne ni la borne ni le refus des liens."""
         try:
-            descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=self._fd)
         except OSError:  # lien symbolique, fichier disparu ou illisible
             return None
         info = os.fstat(descriptor)
@@ -70,19 +79,47 @@ class FolderSource:
     def settle(self, file: IncomingFile, outcome: Settlement) -> None:
         if outcome == "attente":
             return
-        target = self._root / FOLDERS[outcome]
-        target.mkdir(exist_ok=True)
-        destination = target / file.reference
-        counter = 1
-        while destination.exists():  # deux factures du même nom : on garde les deux
-            destination = (
-                target / f"{Path(file.reference).stem}-{counter}{Path(file.reference).suffix}"
-            )
-            counter += 1
-        shutil.move(self._root / file.reference, destination)
+        folder = FOLDERS[outcome]
+        with contextlib.suppress(FileExistsError):
+            os.mkdir(folder, 0o700, dir_fd=self._fd)
+        try:
+            target = os.open(folder, _DIRECTORY, dir_fd=self._fd)
+        except OSError as error:  # un lien symbolique, par exemple
+            raise PermissionError(f"source {self._name} : dossier {folder} refusé") from error
+        try:
+            stem, suffix = Path(file.reference).stem, Path(file.reference).suffix
+            destination, counter = file.reference, 1
+            while _exists(destination, target):  # deux factures du même nom : on garde les deux
+                destination = f"{stem}-{counter}{suffix}"
+                counter += 1
+            os.rename(file.reference, destination, src_dir_fd=self._fd, dst_dir_fd=target)
+        finally:
+            os.close(target)
 
     def close(self) -> None:
-        return None
+        os.close(self._fd)
+
+
+def _open_directory(path: Path) -> int:
+    """Descripteur du dossier, chaque élément du chemin ouvert sans suivre de lien."""
+    descriptor = os.open("/", _DIRECTORY)
+    try:
+        for part in path.resolve().parts[1:]:
+            child = os.open(part, _DIRECTORY, dir_fd=descriptor)
+            os.close(descriptor)
+            descriptor = child
+    except OSError:
+        os.close(descriptor)
+        raise
+    return descriptor
+
+
+def _exists(name: str, directory: int) -> bool:
+    try:
+        os.stat(name, dir_fd=directory, follow_symlinks=False)
+    except FileNotFoundError:
+        return False
+    return True
 
 
 class ImapSource:
