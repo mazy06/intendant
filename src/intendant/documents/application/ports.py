@@ -161,7 +161,7 @@ class PositionedPdf(Protocol):
 
 class PositionedPdfReader(Protocol):
     def open(self, content: bytes) -> AbstractContextManager[PositionedPdf]:
-        """Ouvre un PDF texte borné. Lève ExtractionUnavailableError si inexploitable."""
+        """Ouvre un PDF borné. Lève ExtractionUnavailableError si inexploitable."""
         ...
 
 

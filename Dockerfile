@@ -14,7 +14,10 @@ COPY src ./src
 RUN uv sync --frozen --no-dev --no-editable
 
 FROM python:3.12-slim AS runtime
-RUN useradd --create-home --uid 10001 intendant
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-fra tesseract-ocr-deu \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --uid 10001 intendant
 COPY --from=build --chown=intendant:intendant /app/.venv /app/.venv
 COPY --chown=intendant:intendant packs /app/packs
 # État local du pack de démonstration (journal d'audit, traitements) : volume dans compose.

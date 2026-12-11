@@ -1,4 +1,4 @@
-"""Lecture locale des PDF texte et de leurs positions, sans rendu ni OCR."""
+"""Lecture locale des PDF et de leurs positions, avec OCR à la demande."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from ctypes import byref, c_uint
 from dataclasses import dataclass
+from time import monotonic
 
 import pypdfium2 as pdfium
 from pypdfium2 import raw
@@ -14,9 +15,14 @@ from pypdfium2 import raw
 from intendant.documents.application.errors import ExtractionUnavailableError
 from intendant.documents.application.ports import PositionedPdf
 from intendant.documents.domain.extraction import Box
+from intendant.documents.infrastructure.extraction_ocr import OCR_SCALE, OcrPage, TesseractOcr
 
 _MAX_CHARACTERS = 40_000
 _MAX_PAGES = 100
+_MAX_OCR_PAGES = 8
+_MAX_OCR_PAGE_PIXELS = 6_000_000
+_MAX_OCR_PIXELS = 24_000_000
+_OCR_DEADLINE_SECONDS = 30
 _WHITE = 255
 _NEIGHBOURS = 2
 _QUARTER_TURN = 90
@@ -26,13 +32,17 @@ _RENDERMODE_WITHOUT_PAINT = (raw.FPDF_TEXTRENDERMODE_INVISIBLE, raw.FPDF_TEXTREN
 _FILL_ONLY = (raw.FPDF_TEXTRENDERMODE_FILL, raw.FPDF_TEXTRENDERMODE_FILL_CLIP)
 
 
+@dataclass(frozen=True, slots=True)
 class PdfiumPositionedReader:
+    ocr: TesseractOcr | None = None
+
     @contextmanager
     def open(self, content: bytes) -> Iterator[PositionedPdf]:
-        """Lit le texte en O(C) pour C caractères, sans tronquer une page."""
+        """Lit les pages dans l'ordre et conserve leurs positions d'origine."""
         try:
             with pdfium.PdfDocument(content) as document:
-                yield _PdfiumPositionedPdf(document, _page_texts(document))
+                pages, scans = _page_texts(document, self.ocr)
+                yield _PdfiumPositionedPdf(document, pages, scans)
         except (pdfium.PdfiumError, UnicodeError):
             raise ExtractionUnavailableError("pdf_illisible") from None
 
@@ -41,11 +51,14 @@ class PdfiumPositionedReader:
 class _PdfiumPositionedPdf:
     document: pdfium.PdfDocument
     pages: tuple[str, ...]
+    scans: dict[int, OcrPage]
 
     def locate(self, page: int, quote: str) -> tuple[Box, ...]:
         """Cherche la citation exacte sur une page, en O(C) pour C caractères de la page."""
         if not 1 <= page <= len(self.pages) or not quote.strip():
             return ()
+        if scan := self.scans.get(page):
+            return scan.locate(quote)
         try:
             with (
                 closing(self.document[page - 1]) as source,
@@ -53,27 +66,70 @@ class _PdfiumPositionedPdf:
                 closing(text.search(quote, match_case=True, match_whole_word=True)) as matches,
             ):
                 match = matches.get_next()
-                if match is None or matches.get_next() is not None:
-                    return ()
-                return _boxes(source, text, *match)
+                return _boxes(source, text, *match) if match and not matches.get_next() else ()
         except (pdfium.PdfiumError, UnicodeError):
             return ()
 
 
-def _page_texts(document: pdfium.PdfDocument) -> tuple[str, ...]:
+def _page_texts(
+    document: pdfium.PdfDocument, ocr: TesseractOcr | None
+) -> tuple[tuple[str, ...], dict[int, OcrPage]]:
     if len(document) > _MAX_PAGES:
         raise ExtractionUnavailableError("pdf_texte_hors_borne")
     remaining = _MAX_CHARACTERS
     pages: list[str] = []
+    scans: dict[int, OcrPage] = {}
+    budget = _OcrBudget()
     for index in range(len(document)):
         with closing(document[index]) as page, closing(page.get_textpage()) as text:
-            remaining -= text.count_chars()
+            if text.count_chars() > remaining:
+                raise ExtractionUnavailableError("pdf_texte_hors_borne")
+            content = text.get_text_bounded()
+            if not content.strip() or not any(
+                _painted(text, position) and text.get_text_range(position, 1).strip()
+                for position in range(text.count_chars())
+            ):
+                if ocr is None:
+                    raise ExtractionUnavailableError("page_sans_texte")
+                scan = ocr.recognize(page, deadline=budget.reserve(page))
+                scans[index + 1] = scan
+                content = scan.text
+                if not content:
+                    raise ExtractionUnavailableError("ocr_sans_texte")
+            remaining -= len(content)
             if remaining < 0:
                 raise ExtractionUnavailableError("pdf_texte_hors_borne")
-            pages.append(text.get_text_bounded())
-    if not pages or any(not page.strip() for page in pages):
+            pages.append(content)
+    if not pages:
         raise ExtractionUnavailableError("page_sans_texte")
-    return tuple(pages)
+    return tuple(pages), scans
+
+
+@dataclass(slots=True)
+class _OcrBudget:
+    pages: int = 0
+    pixels: int = 0
+    deadline: float | None = None
+
+    def reserve(self, page: pdfium.PdfPage) -> float:
+        width, height = page.get_size()
+        if not all(math.isfinite(side) and side > 0 for side in (width, height)):
+            raise ExtractionUnavailableError("ocr_hors_borne")
+        pixels = math.ceil(width * OCR_SCALE) * math.ceil(height * OCR_SCALE)
+        self.pages += 1
+        self.pixels += pixels
+        if (
+            self.pages > _MAX_OCR_PAGES
+            or pixels > _MAX_OCR_PAGE_PIXELS
+            or self.pixels > _MAX_OCR_PIXELS
+        ):
+            raise ExtractionUnavailableError("ocr_hors_borne")
+        now = monotonic()
+        if self.deadline is None:
+            self.deadline = now + _OCR_DEADLINE_SECONDS
+        if self.deadline <= now:
+            raise ExtractionUnavailableError("ocr_delai_depasse")
+        return self.deadline
 
 
 def _boxes(

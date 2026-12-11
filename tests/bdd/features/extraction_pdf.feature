@@ -1,6 +1,6 @@
 # language: fr
 @produit-a @noyau
-Fonctionnalité: Extraire une pièce d'un PDF texte reçu
+Fonctionnalité: Extraire une pièce d'un PDF reçu
 
   Contexte:
     Étant donné le pack du groupe Exemple Industries
@@ -54,3 +54,30 @@ Fonctionnalité: Extraire une pièce d'un PDF texte reçu
     Quand on relève les sources de "exemple-deutschland/bu-equipements"
     Alors le traitement du document est en attente de contrôles
     Et les deux appels passent par le modèle local de l'entité allemande
+
+  Scénario: Une facture scannée rejoint les contrôles avec des preuves sur le PDF original
+    Étant donné une route sensible pour le traitement des factures
+    Et une facture PDF scannée sans couche texte
+    Et un résultat OCR rejoué pour la page scannée
+    Et des réponses rejouées qui classent et extraient la facture avec ses preuves
+    Quand on relève les sources de "exemple-france/bu-services"
+    Alors le traitement du document est en attente de contrôles
+    Et le numéro extrait est "F-42" et sa preuve pointe vers la page 1
+
+  Scénario: L'OCR d'un PDF mixte conserve les numéros de page de l'original
+    Étant donné une route sensible pour le traitement des factures
+    Et une facture PDF scannée précédée d'une page de texte
+    Et un résultat OCR rejoué pour la page scannée
+    Et des réponses rejouées qui placent les preuves de la facture en page 2
+    Quand on relève les sources de "exemple-france/bu-services"
+    Alors le traitement du document est en attente de contrôles
+    Et le numéro extrait est "F-42" et sa preuve pointe vers la page 2
+    Et seule la page scannée a été envoyée à l'OCR local
+
+  Scénario: Un délai OCR dépassé bloque les appels au fournisseur
+    Étant donné une route sensible pour le traitement des factures
+    Et une facture PDF scannée sans couche texte
+    Et un OCR local qui dépasse son délai
+    Quand on relève les sources de "exemple-france/bu-services"
+    Alors le document est signalé pour le motif "ocr_delai_depasse"
+    Et aucun appel n'est envoyé au fournisseur
