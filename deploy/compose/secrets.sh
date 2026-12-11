@@ -47,6 +47,15 @@ if [ ! -f documents.env ]; then
   chmod 0400 documents-s3.env documents.env
 fi
 
+# Compte d'administration de l'interface, indépendant de l'administration Keycloak.
+# Ajout idempotent, y compris si le volume de la démonstration existe déjà.
+if [ ! -f intendant-admin.env ]; then
+  intendant_admin=$(hex 16)
+  echo "export INTENDANT_LOCAL_ADMIN_PASSWORD=$intendant_admin" > intendant-admin.env
+  chown 1000 intendant-admin.env
+  chmod 0400 intendant-admin.env
+fi
+
 [ -f .genere ] && exit 0
 
 # Keycloak : administrateur et mot de passe commun des comptes de démonstration.

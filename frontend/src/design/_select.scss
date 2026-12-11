@@ -1,0 +1,54 @@
+div.mat-mdc-select-panel,
+div.mat-mdc-autocomplete-panel {
+  padding: 0.25rem;
+  border: var(--border-subtle);
+  border-radius: var(--radius-control);
+  box-shadow: 0 0.25rem 0.85rem rgb(0 0 0 / 10%);
+
+  .mat-mdc-option {
+    min-block-size: var(--control-height);
+    padding: 0.3rem 0.75rem;
+    border-radius: calc(var(--radius-control) - 0.2rem);
+
+    .mdc-list-item__primary-text {
+      min-inline-size: 0;
+      line-height: 1.4;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    &.mdc-list-item--selected:not(.mdc-list-item--disabled) {
+      background: var(--wash);
+    }
+
+    &.mat-mdc-option-active:not(.mdc-list-item--disabled) {
+      outline: var(--border-width) solid var(--line-strong);
+      outline-offset: -1px;
+    }
+
+    .mat-pseudo-checkbox-full {
+      inline-size: 1rem;
+      block-size: 1rem;
+      border-width: var(--border-width);
+      border-radius: 0.22rem;
+    }
+  }
+}
+
+.ui-option-detail {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+
+.ui-select-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+
+  > :first-child {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

@@ -17,6 +17,7 @@ from intendant.socle.orchestration.domain.run import (
     Decision,
     DecisionRefusedError,
     OrchestrationError,
+    RunInspection,
     RunRequest,
     RunState,
     check_decision,
@@ -142,4 +143,6 @@ class WorkflowServices:
     start: StartWorkflow
     resume: ResumeWorkflow
     runs: GetRun
+    inspect_runs: Callable[[str, set[str], int, int], list[RunInspection]]
+    inspect_run: Callable[[str, str, set[str]], RunInspection | None]
     close: Callable[[], None]

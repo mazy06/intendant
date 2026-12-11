@@ -1,0 +1,72 @@
+@media (prefers-reduced-motion: no-preference) {
+  // Conserver l’animation Material du panneau : le menu suit ses événements de fin.
+  .mat-mdc-menu-panel:not(.mat-menu-panel-exit-animation, .mat-menu-panel-animations-disabled) {
+    animation-duration: var(--motion-overlay-duration);
+    animation-timing-function: var(--motion-overlay-easing);
+
+    > .mat-mdc-menu-content {
+      animation: ui-menu-items-in var(--motion-overlay-duration) var(--motion-overlay-easing) both;
+    }
+  }
+
+  // Material retire le panneau après son animation de sortie ou au bout de 200 ms.
+  .mat-mdc-menu-panel.mat-menu-panel-exit-animation:not(.mat-menu-panel-animations-disabled),
+  div.mat-mdc-select-panel.mat-select-panel-animations-enabled.mat-select-panel-exit {
+    animation-duration: var(--motion-overlay-duration);
+    animation-timing-function: var(--motion-overlay-exit-easing);
+    animation-delay: 0s;
+    animation-fill-mode: forwards;
+    pointer-events: none;
+  }
+
+  .mat-mdc-menu-panel.mat-menu-panel-exit-animation:not(.mat-menu-panel-animations-disabled) {
+    animation-name: _mat-menu-exit, ui-menu-out;
+
+    > .mat-mdc-menu-content {
+      animation: ui-menu-items-out var(--motion-overlay-duration) var(--motion-overlay-exit-easing)
+        both;
+    }
+  }
+
+  div.mat-mdc-select-panel.mat-select-panel-animations-enabled.mat-select-panel-exit {
+    animation-name: _mat-select-exit, ui-options-out;
+  }
+
+  div.mat-mdc-select-panel.mat-select-panel-animations-enabled:not(.mat-select-panel-exit),
+  div.mat-mdc-autocomplete-panel.mat-mdc-autocomplete-visible.mat-autocomplete-panel-animations-enabled {
+    animation: ui-options-in var(--motion-overlay-duration) var(--motion-overlay-easing) both;
+  }
+}
+
+@keyframes ui-menu-items-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.2rem);
+  }
+}
+
+@keyframes ui-options-in {
+  from {
+    opacity: 0;
+    transform: scaleY(0.94);
+  }
+}
+
+@keyframes ui-menu-out {
+  to {
+    transform: scale(0.8);
+  }
+}
+
+@keyframes ui-menu-items-out {
+  to {
+    opacity: 0;
+    transform: translateY(-0.2rem);
+  }
+}
+
+@keyframes ui-options-out {
+  to {
+    transform: scaleY(0.94);
+  }
+}

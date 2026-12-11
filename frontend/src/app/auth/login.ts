@@ -4,21 +4,21 @@ import { OAuthService, OAuthStorage } from 'angular-oauth2-oidc';
 import { authConfig } from './auth.config';
 import { REDIRECT_KEYS } from './token-storage';
 
-/**
- * Connexion avant tout affichage. Sans session, redirection vers le fournisseur : l'application
- * reste en attente pour n'appeler l'API qu'une fois connectée. Au retour, les valeurs à usage
- * unique de la redirection sont effacées et l'URL nettoyée des paramètres de l'échange.
- */
+/** Termine un éventuel échange PKCE avant d'afficher l'espace authentifié. */
 export async function login(): Promise<void> {
   const oauth = inject(OAuthService);
   const storage = inject(OAuthStorage);
   oauth.configure(authConfig);
-  const connected = await oauth.loadDiscoveryDocumentAndLogin();
-  if (!connected) {
-    return new Promise<void>(() => undefined);
+  try {
+    await oauth.loadDiscoveryDocumentAndTryLogin();
+  } catch {
+    // L'écran de connexion reste accessible et permet de réessayer la découverte.
+    return;
   }
-  for (const key of REDIRECT_KEYS) {
-    storage.removeItem(key);
+  if (oauth.hasValidAccessToken()) {
+    for (const key of REDIRECT_KEYS) {
+      storage.removeItem(key);
+    }
+    window.history.replaceState(null, '', window.location.pathname);
   }
-  window.history.replaceState(null, '', window.location.pathname);
 }

@@ -1,0 +1,154 @@
+.scores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.5rem;
+  max-inline-size: 33.25rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.score-card {
+  display: grid;
+  grid-template-rows: 1fr auto auto auto;
+  align-items: center;
+  justify-items: center;
+  gap: 0.65rem;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 13.75rem;
+  padding: 0.75rem 0.65rem;
+  color: var(--ink);
+  text-align: center;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover,
+  &[aria-pressed='true'] {
+    border-color: var(--line-strong);
+    background-color: var(--canvas);
+  }
+}
+
+.score-heading {
+  display: flex;
+  justify-self: stretch;
+  align-self: start;
+  align-items: flex-start;
+  gap: 0.4rem;
+  text-align: start;
+}
+
+.score-initial {
+  display: grid;
+  flex: 0 0 1.35rem;
+  place-items: center;
+  block-size: 1.35rem;
+  border-radius: 50%;
+  background: var(--wash);
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+
+.score-copy {
+  display: grid;
+  gap: 0.12rem;
+  overflow-wrap: anywhere;
+}
+
+.score-category,
+.score-caption,
+.score-summary {
+  font-size: var(--text-label);
+}
+
+.score-category,
+.score-caption {
+  color: var(--ink-subtle);
+}
+
+.score-summary {
+  color: var(--muted);
+}
+
+.score-meter {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: min(100%, 6rem);
+  aspect-ratio: 1;
+}
+
+.score-reading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.1rem;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.score-value {
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+svg {
+  inline-size: 100%;
+  transform: rotate(-90deg);
+}
+
+circle {
+  fill: none;
+  stroke-width: 2.6;
+}
+
+.track {
+  stroke: var(--line);
+}
+
+.value {
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: var(--score-offset);
+}
+
+.success {
+  color: oklch(43% 0.1 152);
+}
+.warning {
+  color: oklch(54% 0.12 72);
+}
+.error {
+  color: oklch(49% 0.135 28);
+}
+
+.score-detail {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .value {
+    animation: score 500ms var(--motion-overlay-easing) both;
+  }
+
+  .score-card {
+    transition:
+      background-color var(--motion-duration),
+      border-color var(--motion-duration);
+  }
+
+  .score-detail {
+    animation: ui-fade-in var(--motion-duration) var(--motion-easing);
+  }
+}
+
+@keyframes score {
+  from {
+    stroke-dashoffset: 100;
+  }
+}

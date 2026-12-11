@@ -1,0 +1,147 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  font-size: var(--text-control);
+  line-height: 1.45;
+}
+
+.gallery-tab-content {
+  padding: 0.75rem 0.25rem 0.25rem;
+}
+
+.gallery-layout-content {
+  display: flex;
+  min-block-size: 100%;
+}
+
+.gallery-heading {
+  padding: 0.55rem 0.75rem;
+  border-bottom: var(--border-subtle);
+
+  h2 {
+    margin: 0;
+    font-size: var(--text-section);
+    letter-spacing: -0.02em;
+  }
+}
+
+.gallery-body {
+  padding: 0.65rem 0.75rem;
+}
+
+.button-examples,
+.preview-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.button-examples + .button-examples {
+  margin-top: 0.5rem;
+}
+
+.feedback {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-label);
+
+  &.has-feedback {
+    margin-top: 0.5rem;
+  }
+}
+
+.field-gallery {
+  --field-label-color: var(--ink-subtle);
+
+  @include mat.form-field-overrides(
+    (
+      outlined-input-text-placeholder-color: var(--ink-subtle),
+    )
+  );
+  @include mat.select-overrides(
+    (
+      placeholder-text-color: var(--ink-subtle),
+    )
+  );
+
+  mat-hint {
+    color: var(--muted);
+  }
+
+  .ui-select-summary .ui-status {
+    color: var(--ink-subtle);
+  }
+}
+
+.field-examples,
+.table-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  align-items: start;
+}
+
+.table-controls {
+  grid-template-columns: minmax(0, 15rem) minmax(0, 11rem);
+}
+
+.sample-table .mat-column-status {
+  width: 7rem;
+}
+
+.sample-table .table-state {
+  padding: 0;
+}
+
+.preview-controls {
+  align-items: end;
+
+  .ui-field {
+    width: min(10rem, 100%);
+  }
+
+  .ui-status {
+    align-self: end;
+    margin-bottom: 0.32rem;
+  }
+}
+
+.alert-examples {
+  display: grid;
+  gap: 0.55rem;
+}
+
+@media (max-width: 400px) {
+  .field-examples,
+  .table-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.choice-examples {
+  margin-block-start: 0.75rem;
+}
+
+.choice-states {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sample-pagination {
+  @include mat.paginator-overrides(
+    (
+      container-text-color: var(--ink-subtle),
+    )
+  );
+  border-block-start: var(--border-subtle);
+  border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+}

@@ -1,0 +1,118 @@
+<header class="ui-page-heading">
+  <h1>Mon profil</h1>
+</header>
+
+<div class="profile-grid">
+  <section class="ui-panel profile-panel" aria-labelledby="profile-identity-title">
+    <h2 id="profile-identity-title">Identité du compte</h2>
+
+    <dl class="profile-email">
+      <dt class="ui-field-label">Adresse e-mail</dt>
+      <dd>{{ profile().email || 'Non renseignée' }}</dd>
+    </dl>
+
+    <form (submit)="$event.preventDefault(); saveName()">
+      <div class="profile-name-fields">
+        <div class="ui-field">
+          <label class="ui-field-label" for="profile-given-name">Prénom</label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input
+              #first
+              matInput
+              id="profile-given-name"
+              autocomplete="given-name"
+              maxlength="100"
+              [value]="givenName()"
+              [readonly]="nameSaving()"
+              (input)="givenNameDraft.set(first.value)"
+            />
+          </mat-form-field>
+        </div>
+        <div class="ui-field">
+          <label class="ui-field-label" for="profile-family-name">Nom</label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input
+              #last
+              matInput
+              id="profile-family-name"
+              autocomplete="family-name"
+              maxlength="100"
+              [value]="familyName()"
+              [readonly]="nameSaving()"
+              (input)="familyNameDraft.set(last.value)"
+            />
+          </mat-form-field>
+        </div>
+      </div>
+      <p class="photo-hint">Ces champs déterminent le nom affiché dans la barre latérale.</p>
+      @if (nameError()) {
+        <app-ui-alert class="profile-alert" tone="error">{{ nameError() }}</app-ui-alert>
+      }
+      <div class="profile-actions profile-save">
+        @if (nameChanged()) {
+          <button mat-button type="button" [disabled]="nameSaving()" (click)="cancelName()">
+            Annuler
+          </button>
+        }
+        <button
+          mat-flat-button
+          type="submit"
+          [disabled]="!nameValid() || !nameChanged() || nameSaving()"
+        >
+          {{ nameSaving() ? 'Enregistrement…' : 'Enregistrer le nom' }}
+        </button>
+      </div>
+      @if (nameFeedback()) {
+        <p class="photo-hint" role="status">{{ nameFeedback() }}</p>
+      }
+    </form>
+  </section>
+
+  <section class="ui-panel profile-panel" aria-labelledby="profile-photo-title">
+    <h2 id="profile-photo-title">Photo de profil</h2>
+    @let displayed = preview() ?? current();
+    @let busy = preparing() || saving();
+    <div class="profile-details">
+      <app-avatar class="profile-preview" [photo]="displayed" aria-hidden="true" />
+      <div>{{ profile().name }}</div>
+    </div>
+
+    <input
+      #fileInput
+      type="file"
+      accept="image/jpeg,image/png,image/webp"
+      (change)="choosePhoto(fileInput)"
+      hidden
+    />
+    <div class="profile-actions">
+      <button matButton="tonal" type="button" [disabled]="busy" (click)="fileInput.click()">
+        {{ preparing() ? 'Préparation…' : 'Choisir une photo' }}
+      </button>
+      @if (displayed && current()) {
+        <button mat-button type="button" [disabled]="busy" (click)="removePhoto()">
+          Retirer la photo
+        </button>
+      }
+    </div>
+    <p class="photo-hint">JPEG, PNG ou WebP, 10 Mo maximum.</p>
+    @if (error()) {
+      <app-ui-alert class="profile-alert" tone="error">{{ error() }}</app-ui-alert>
+    }
+    <div class="profile-actions profile-save">
+      @if (preview() !== null) {
+        <button mat-button type="button" [disabled]="busy" (click)="cancel()">Annuler</button>
+      }
+      <button
+        mat-flat-button
+        type="button"
+        [disabled]="preview() === null || busy"
+        (click)="save()"
+      >
+        {{ saving() ? 'Enregistrement…' : 'Enregistrer' }}
+      </button>
+    </div>
+    @if (feedback()) {
+      <p class="photo-hint" role="status">{{ feedback() }}</p>
+    }
+  </section>
+</div>

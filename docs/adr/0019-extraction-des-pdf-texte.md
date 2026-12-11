@@ -1,0 +1,30 @@
+# ADR-0019 — Extraction structurée des PDF texte
+
+- **Statut** — Accepté pour la première tranche de S16
+- **Date** — 2026-12-11
+- **Contextes** — `documents`, `socle.orchestration`
+- **Précise** — [ADR-0015](0015-types-de-document-declares-dans-le-pack.md) et [ADR-0017](0017-lecture-des-factures-electroniques.md)
+
+## Contexte
+
+Les PDF texte ordinaires s'arrêtent à `attente_extraction` après la lecture électronique. La première tranche de [S16](https://github.com/mazy06/intendant/issues/30) doit les transmettre aux contrôles avec des valeurs structurées, la position des preuves et le coût réel de l'extraction.
+
+## Options étudiées
+
+| Choix | Option retenue | Raison |
+|---|---|---|
+| Position | Citation textuelle et page proposées, boîte calculée par PDFium | La géométrie vient du PDF d'origine et se vérifie localement. |
+| Sortie | JSON de la passerelle, validation locale avec le schéma S13 | Le contrat reste identique pour les modèles locaux et hébergés. |
+| Orchestration | Une seconde étape produit facultative du graphe d'attente | La lecture électronique et l'extraction ont chacune leur état et leur audit. Les noms d'attente persistés restent utilisables. |
+
+## Décision
+
+- Une facture électronique complète rejoint `attente_controles` immédiatement. Un PDF ordinaire et lu comme une pièce unique y arrive après deux appels à la passerelle, classification puis extraction. Le PDF ne peut suggérer ni la route ni le catalogue. Chaque appel exige la route sensible de l'UO et réserve son budget avant l'envoi.
+- Le texte des pages et le catalogue ou le schéma sont sérialisés dans les données du prompt. Le modèle propose des citations, des scores et des valeurs. Le produit vérifie les citations sur la page source et la compatibilité des valeurs avec le texte cité, puis applique le JSON Schema effectif. Un champ obligatoire invalide déclenche un motif de revue. Les scores ne déclenchent aucune validation.
+- Les boîtes sont calculées en points PDF, avec une origine haut-gauche, à partir de la page recadrée et affichée selon sa rotation. L'adaptateur refuse les correspondances ambiguës et les fragments numériques. Le texte en mode invisible et le texte rempli en blanc pur ou transparent ne constituent pas une preuve. Cette vérification conservatrice travaille sur la couche texte du PDF.
+- Les appels sont bornés par 100 pages, 40 000 caractères PDFium, 96 000 octets de données par requête et 256 ou 8 192 jetons de réponse selon la tâche. Un dépassement renvoie un motif explicite. Une réponse JSON non finie, trop imbriquée ou contenant des clés répétées est rejetée. Les plafonds d'ingestion du pack s'appliquent en amont. L'original est conservé sans transformation.
+- Le traitement persiste les valeurs validées, les positions, les scores et la somme des coûts des réponses facturées, y compris les réponses rejetées. Les audits et traces excluent le texte, les citations et les réponses brutes. L'ingestion déduplique par empreinte dans l'UO et une reprise depuis l'attente de contrôles réutilise le résultat persisté.
+
+## Conséquences
+
+Les pages sans texte, les lots signalés par la classification et les profils électroniques incomplets attendent le traitement de la tranche 2. La vérification locale établit une présence dans la source et une position. La mesure de la qualité métier du classement, du rattachement des preuves et de la confiance nécessite une évaluation sur des réponses de modèles. Le rejeu S11 couvre le comportement déterministe de l'application avec des réponses enregistrées.

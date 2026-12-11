@@ -45,6 +45,38 @@
         "title": "Dependance",
         "type": "object"
       },
+      "EtapePiece": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "libelle": {
+            "title": "Libelle",
+            "type": "string"
+          },
+          "statut": {
+            "enum": [
+              "terminee",
+              "en_attente",
+              "en_cours",
+              "bloquee",
+              "a_venir",
+              "non_requise",
+              "non_executee"
+            ],
+            "title": "Statut",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "libelle",
+          "statut"
+        ],
+        "title": "EtapePiece",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -68,6 +100,17 @@
           "origine": {
             "title": "Origine",
             "type": "string"
+          },
+          "origine_surcharge": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origine Surcharge"
           },
           "secret": {
             "title": "Secret",
@@ -96,11 +139,171 @@
           "chemin",
           "valeur",
           "origine",
+          "origine_surcharge",
           "secret",
           "verrouille",
           "verrouille_par"
         ],
         "title": "Parametre",
+        "type": "object"
+      },
+      "PieceRecue": {
+        "properties": {
+          "etapes": {
+            "items": {
+              "$ref": "#/components/schemas/EtapePiece"
+            },
+            "title": "Etapes",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "motif": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motif"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "statut": {
+            "enum": [
+              "en_cours",
+              "attente_extraction",
+              "attente_controles",
+              "termine",
+              "rejete",
+              "arrete",
+              "echec"
+            ],
+            "title": "Statut",
+            "type": "string"
+          },
+          "type_document": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Document"
+          },
+          "type_mime": {
+            "title": "Type Mime",
+            "type": "string"
+          },
+          "uo": {
+            "title": "Uo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "uo",
+          "source",
+          "reference",
+          "type_mime",
+          "type_document",
+          "statut",
+          "etapes",
+          "motif"
+        ],
+        "title": "PieceRecue",
+        "type": "object"
+      },
+      "PiecesRecues": {
+        "properties": {
+          "page_suivante": {
+            "title": "Page Suivante",
+            "type": "boolean"
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/PieceRecue"
+            },
+            "title": "Pieces",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pieces",
+          "page_suivante"
+        ],
+        "title": "PiecesRecues",
+        "type": "object"
+      },
+      "ProfileName": {
+        "properties": {
+          "family_name": {
+            "maxLength": 100,
+            "title": "Family Name",
+            "type": "string"
+          },
+          "given_name": {
+            "maxLength": 100,
+            "title": "Given Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "given_name",
+          "family_name"
+        ],
+        "title": "ProfileName",
+        "type": "object"
+      },
+      "ProfilePhoto": {
+        "properties": {
+          "default_avatar": {
+            "title": "Default Avatar",
+            "type": "boolean"
+          },
+          "jpeg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jpeg"
+          }
+        },
+        "required": [
+          "jpeg",
+          "default_avatar"
+        ],
+        "title": "ProfilePhoto",
+        "type": "object"
+      },
+      "ProfilePhotoUpdate": {
+        "properties": {
+          "jpeg": {
+            "maxLength": 262144,
+            "title": "Jpeg",
+            "type": "string"
+          }
+        },
+        "required": [
+          "jpeg"
+        ],
+        "title": "ProfilePhotoUpdate",
         "type": "object"
       },
       "Sante": {
@@ -322,6 +525,277 @@
         "summary": "Configuration effective d'une UO, origine et verrou de chaque valeur",
         "tags": [
           "configuration"
+        ]
+      }
+    },
+    "/v1/pieces-recues": {
+      "get": {
+        "operationId": "listerPiecesRecues",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PiecesRecues"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Jeton absent ou invalide"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Service indisponible"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Pièces reçues et état de traitement dans les UO consultables",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/pieces-recues/{piece_id}/original": {
+      "get": {
+        "operationId": "lirePieceOriginale",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "pattern": "^document_recu-[0-9a-f]{32}$",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Jeton absent ou invalide"
+          },
+          "404": {
+            "description": "Pièce indisponible dans le périmètre du compte"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Lecture du fichier indisponible"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Fichier d'origine d'une pièce reçue dans une UO consultable",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/profil/nom": {
+      "get": {
+        "operationId": "lireNomProfil",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ProfileName"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Lirenomprofil"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read",
+        "tags": [
+          "profil"
+        ]
+      },
+      "put": {
+        "operationId": "modifierNomProfil",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileName"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Write",
+        "tags": [
+          "profil"
+        ]
+      }
+    },
+    "/v1/profil/photo": {
+      "delete": {
+        "operationId": "retirerPhotoProfil",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove",
+        "tags": [
+          "profil"
+        ]
+      },
+      "get": {
+        "operationId": "lirePhotoProfil",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfilePhoto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read",
+        "tags": [
+          "profil"
+        ]
+      },
+      "put": {
+        "operationId": "modifierPhotoProfil",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfilePhotoUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Write",
+        "tags": [
+          "profil"
         ]
       }
     },

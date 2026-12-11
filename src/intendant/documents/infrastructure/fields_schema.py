@@ -60,14 +60,29 @@ class JsonSchemaFieldsChecker:
     def document_problems(
         self, schema: Mapping[str, Any], document: Mapping[str, Any]
     ) -> tuple[str, ...]:
-        validator = Draft202012Validator(
-            schema, registry=_NO_RETRIEVAL, format_checker=FormatChecker()
-        )
         try:
-            errors = sorted(validator.iter_errors(document), key=lambda e: list(map(str, e.path)))
+            errors = sorted(
+                _validator(schema).iter_errors(document), key=lambda e: list(map(str, e.path))
+            )
         except Unresolvable:
             return ("schéma du type : référence introuvable",)
         return tuple(_message(error) for error in errors)
+
+    def verified_document(
+        self, schema: Mapping[str, Any], document: Mapping[str, Any]
+    ) -> dict[str, Any] | None:
+        """Écarte les propriétés en erreur, puis vérifie aussi les contraintes de l'objet."""
+        try:
+            validator = _validator(schema)
+            rejected = {error.path[0] for error in validator.iter_errors(document) if error.path}
+            retained = {name: value for name, value in document.items() if name not in rejected}
+            return retained if validator.is_valid(retained) else None
+        except Unresolvable:
+            return None
+
+
+def _validator(schema: Mapping[str, Any]) -> Draft202012Validator:
+    return Draft202012Validator(schema, registry=_NO_RETRIEVAL, format_checker=FormatChecker())
 
 
 def _walk_problems(node: Any) -> Iterator[str]:

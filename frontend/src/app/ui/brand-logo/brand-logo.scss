@@ -1,0 +1,47 @@
+:host {
+  display: inline-flex;
+  min-inline-size: 0;
+  align-items: center;
+}
+
+svg {
+  display: block;
+  block-size: var(--brand-logo-height, 2.5rem);
+  inline-size: auto;
+  max-inline-size: 100%;
+  aspect-ratio: 534 / 176;
+}
+
+:host(.symbol-only) svg {
+  aspect-ratio: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .module {
+    animation: dock 0.85s cubic-bezier(0.37, 0, 0.2, 1) var(--dock-delay, 0s) both;
+  }
+
+  .left {
+    --approach: translate(-29px, 14.5px);
+    --dock-delay: 0.18s;
+  }
+
+  .right {
+    --approach: translate(27px, 13.5px);
+    --dock-delay: 0.36s;
+  }
+
+  .top {
+    --approach: translateY(-29px);
+  }
+}
+
+@keyframes dock {
+  from {
+    transform: var(--approach);
+  }
+
+  to {
+    transform: translate(0, 0);
+  }
+}

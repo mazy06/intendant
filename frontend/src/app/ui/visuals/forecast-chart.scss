@@ -1,0 +1,129 @@
+:host {
+  display: block;
+}
+
+svg {
+  display: block;
+  inline-size: 100%;
+  overflow: visible;
+
+  text {
+    fill: var(--muted);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  path,
+  polyline {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+  }
+}
+
+.grid-line {
+  stroke: var(--line);
+}
+
+.pivot {
+  stroke: var(--line-strong);
+  stroke-dasharray: 2 4;
+}
+
+.area {
+  fill: oklch(78% 0.044 169 / 0.2);
+}
+
+.actual,
+.forecast {
+  stroke: oklch(40% 0.084 167);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.forecast {
+  stroke-dasharray: 3 4;
+}
+
+.threshold {
+  stroke: oklch(59% 0.11 68);
+  stroke-dasharray: 5 5;
+}
+
+.now,
+.end {
+  fill: oklch(40% 0.084 167);
+  stroke: var(--paper);
+  stroke-width: 1.5;
+}
+
+.end.risk {
+  fill: oklch(52% 0.14 38);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.9rem;
+  color: var(--muted);
+  font-size: var(--text-label);
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  b {
+    color: var(--ink);
+    font-weight: var(--weight-regular);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.legend-sample {
+  inline-size: 0.85rem;
+  border-block-start: 1px solid oklch(40% 0.084 167);
+}
+
+.projection,
+.limit {
+  border-block-start-style: dashed;
+}
+
+.limit {
+  border-color: oklch(59% 0.11 68);
+}
+
+.chart-status {
+  min-block-size: 1.4rem;
+  margin-block-start: 0.55rem;
+}
+
+@media (max-width: 600px) {
+  svg text {
+    font-size: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .actual {
+    stroke-dasharray: 1;
+    animation: draw 440ms var(--motion-overlay-easing) both;
+  }
+
+  .forecast,
+  .end {
+    animation: ui-fade-in 220ms var(--motion-easing) 240ms both;
+  }
+
+  .area {
+    animation: ui-fade-in 320ms var(--motion-easing) both;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}

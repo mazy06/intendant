@@ -1,17 +1,19 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { MatCardModule } from '@angular/material/card';
-import { MatChipsModule } from '@angular/material/chips';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
-import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatTabsModule } from '@angular/material/tabs';
 
 import { Api } from '../api/api';
 import { lireConfigurationEffective } from '../api/fn/configuration/lire-configuration-effective';
 import { listerUnitesConsultables } from '../api/fn/configuration/lister-unites-consultables';
 import { ConfigurationEffective } from '../api/models/configuration-effective';
+import { Parametre } from '../api/models/parametre';
+import { UiAlert } from '../ui/alert/alert';
+import { UiSearchField } from '../ui/search-field/search-field';
+import { UiViewState } from '../ui/view-state/view-state';
 
 /**
  * Configuration effective d'une UO : valeur, fichier d'origine et verrou de chaque paramètre.
@@ -20,13 +22,14 @@ import { ConfigurationEffective } from '../api/models/configuration-effective';
 @Component({
   selector: 'app-configuration-page',
   imports: [
-    MatCardModule,
-    MatChipsModule,
     MatFormFieldModule,
-    MatProgressBarModule,
     MatSelectModule,
     MatTableModule,
-    MatTooltipModule,
+    MatTabsModule,
+    NgTemplateOutlet,
+    UiAlert,
+    UiSearchField,
+    UiViewState,
   ],
   templateUrl: './configuration-page.html',
   styleUrl: './configuration-page.scss',
@@ -34,37 +37,92 @@ import { ConfigurationEffective } from '../api/models/configuration-effective';
 export class ConfigurationPage implements OnInit {
   private readonly api = inject(Api);
 
-  protected readonly columns = ['chemin', 'valeur', 'origine', 'verrou'];
+  protected readonly parameterColumns = ['chemin', 'valeur', 'origine'];
   protected readonly units = signal<string[] | null>(null);
   protected readonly selected = signal('');
+  protected readonly unitOptions = computed(() =>
+    (this.units() ?? []).map((path) => {
+      const separator = path.lastIndexOf('/');
+      return {
+        path,
+        label: path.slice(separator + 1) || 'Groupe',
+        parent: path.slice(0, Math.max(separator, 0)),
+      };
+    }),
+  );
   protected readonly configuration = signal<ConfigurationEffective | null>(null);
-  protected readonly loading = signal(false);
+  protected readonly loading = signal(true);
   protected readonly error = signal('');
+  protected readonly search = signal('');
+  protected readonly overrideSearch = signal('');
+  private readonly parameters = computed(() => this.configuration()?.parametres ?? []);
+  protected readonly appliedOverrides = computed(() =>
+    this.parameters().filter((parameter) => Boolean(parameter.origine_surcharge)),
+  );
+  protected readonly filtered = computed(() => this.filterByPath(this.parameters(), this.search()));
+  protected readonly filteredOverrides = computed(() =>
+    this.filterByPath(this.appliedOverrides(), this.overrideSearch()),
+  );
 
-  async ngOnInit(): Promise<void> {
+  private request = 0;
+
+  ngOnInit(): void {
+    void this.loadUnits();
+  }
+
+  protected retry(): void {
+    if (this.loading()) return;
+    if (this.units() === null) {
+      void this.loadUnits();
+    } else {
+      void this.select(this.selected());
+    }
+  }
+
+  private async loadUnits(): Promise<void> {
+    this.loading.set(true);
+    this.error.set('');
     try {
       const { unites } = await this.api.invoke(listerUnitesConsultables);
       this.units.set(unites);
       if (unites.length > 0) {
         await this.select(unites[0]);
+      } else {
+        this.loading.set(false);
       }
     } catch (error) {
       this.error.set(message(error));
+      this.loading.set(false);
     }
   }
 
   async select(unit: string): Promise<void> {
+    const request = ++this.request;
     this.selected.set(unit);
+    this.configuration.set(null);
     this.loading.set(true);
     this.error.set('');
     try {
-      this.configuration.set(await this.api.invoke(lireConfigurationEffective, { uo: unit }));
+      const configuration = await this.api.invoke(lireConfigurationEffective, { uo: unit });
+      if (request === this.request) {
+        this.configuration.set(configuration);
+      }
     } catch (error) {
-      this.configuration.set(null);
-      this.error.set(message(error));
+      if (request === this.request) {
+        this.error.set(message(error));
+      }
     } finally {
-      this.loading.set(false);
+      if (request === this.request) {
+        this.loading.set(false);
+      }
     }
+  }
+
+  private filterByPath(parameters: Parametre[], search: string): Parametre[] {
+    const query = search.trim().toLocaleLowerCase('fr');
+    return query
+      ? parameters.filter((parameter) => parameter.chemin.toLocaleLowerCase('fr').includes(query))
+      : parameters;
   }
 
   protected display(value: unknown): string {

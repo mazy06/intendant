@@ -13,6 +13,11 @@ from intendant.documents.application.errors import (
     InvalidDocumentTypesError,
     UnknownDocumentTypeError,
 )
+from intendant.documents.application.extraction import (
+    EXTRACTION_STEP,
+    ExtractTextPdf,
+    document_reference_matches,
+)
 from intendant.documents.application.ingestion import (
     IngestionReport,
     IngestSources,
@@ -31,6 +36,7 @@ from intendant.documents.domain.document_type import (
 __all__ = [
     "CONTROLS_WAIT_STEP",
     "EINVOICE_STEP",
+    "EXTRACTION_STEP",
     "Action",
     "ApprovalTier",
     "AutoLimits",
@@ -39,6 +45,7 @@ __all__ = [
     "DocumentType",
     "DocumentTypeCatalog",
     "DocumentsError",
+    "ExtractTextPdf",
     "HumanReview",
     "IngestSources",
     "IngestionReport",
@@ -49,4 +56,5 @@ __all__ = [
     "Reading",
     "TypeProblem",
     "UnknownDocumentTypeError",
+    "document_reference_matches",
 ]

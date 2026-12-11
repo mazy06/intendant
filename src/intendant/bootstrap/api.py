@@ -18,13 +18,23 @@ from pathlib import Path
 from fastapi import FastAPI
 from opentelemetry.trace import TracerProvider
 
-from intendant.bootstrap.services import build_pack_services
+from intendant.bootstrap.ingestion import document_store
+from intendant.bootstrap.services import AUDIT_LOG, build_pack_services, build_workflow_services
+from intendant.documents.application.ingestion import DOCUMENT_WORKFLOW
+from intendant.documents.entrypoints.http import build_documents_router
 from intendant.organisation.entrypoints.http import build_configuration_router
 from intendant.organisation.infrastructure.health import PackHealthProbe
 from intendant.organisation.public import ReadEffectiveConfiguration
+from intendant.socle.audit.infrastructure.jsonl_log import JsonlAuditLog
 from intendant.socle.identite.entrypoints.http import bearer_identity
+from intendant.socle.identite.entrypoints.profile import (
+    build_profile_name_router,
+    build_profile_router,
+)
 from intendant.socle.identite.infrastructure.jwt_verifier import JwtTokenVerifier
+from intendant.socle.identite.infrastructure.profile_files import ProfileFiles
 from intendant.socle.identite.public import TokenVerifier
+from intendant.socle.orchestration.public import RunInspection
 from intendant.socle.sante.entrypoints.http import build_health_router
 from intendant.socle.sante.infrastructure.probes import HttpProbe, PostgresProbe, RedisProbe
 from intendant.socle.sante.public import CheckReadiness, HealthProbe
@@ -46,13 +56,30 @@ def create_app(
 ) -> FastAPI:
     env = os.environ if environ is None else environ
     pack_dir = Path(env.get("INTENDANT_PACK_DIR", "").strip() or DEFAULT_PACK)
-    resolve = build_pack_services(pack_dir, env, tracer_provider).resolve
-    probes: list[HealthProbe] = [PackHealthProbe(resolve), *_dependency_probes(env)]
+    pack = build_pack_services(pack_dir, env, tracer_provider)
+    probes: list[HealthProbe] = [PackHealthProbe(pack.resolve), *_dependency_probes(env)]
 
     def reader_for(actor: str) -> ReadEffectiveConfiguration:
         return build_pack_services(
             pack_dir, {**env, "INTENDANT_ACTOR": actor}, tracer_provider
         ).read
+
+    def readable_units(user_name: str) -> set[str]:
+        return {unit.value for unit in pack.read.readable_units(user_name)}
+
+    def inspect_document_runs(units: set[str], offset: int, limit: int) -> list[RunInspection]:
+        workflows = build_workflow_services(pack_dir, env, tracer_provider)
+        try:
+            return workflows.inspect_runs(DOCUMENT_WORKFLOW, units, offset, limit)
+        finally:
+            workflows.close()
+
+    def inspect_document_run(run_id: str, units: set[str]) -> RunInspection | None:
+        workflows = build_workflow_services(pack_dir, env, tracer_provider)
+        try:
+            return workflows.inspect_run(DOCUMENT_WORKFLOW, run_id, units)
+        finally:
+            workflows.close()
 
     app = FastAPI(
         title="Intendant",
@@ -60,7 +87,22 @@ def create_app(
         summary="Plateforme d'agents IA multi-BU : santé et configuration effective des UO.",
     )
     app.include_router(build_health_router(CheckReadiness(probes)))
-    app.include_router(build_configuration_router(reader_for, bearer_identity(_verifier(env))))
+    identity = bearer_identity(_verifier(env))
+    avatars = ProfileFiles(pack_dir / ".intendant" / "avatars", "jpg")
+    names = ProfileFiles(pack_dir / ".intendant" / "profile-names", "json")
+    app.include_router(build_configuration_router(reader_for, identity))
+    app.include_router(
+        build_documents_router(
+            identity,
+            readable_units,
+            inspect_document_runs,
+            JsonlAuditLog(pack_dir / AUDIT_LOG).records,
+            inspect_run=inspect_document_run,
+            read_file=document_store(pack_dir, env).get,
+        )
+    )
+    app.include_router(build_profile_router(identity, avatars.read, avatars.write))
+    app.include_router(build_profile_name_router(identity, names.read, names.write))
     return app
 
 

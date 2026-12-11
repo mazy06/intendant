@@ -1,0 +1,81 @@
+<div class="interaction-grid">
+  <section class="ui-panel" aria-labelledby="titre-menu-et-fenetres">
+    <h2 id="titre-menu-et-fenetres">Menus et fenêtres</h2>
+    <div class="interaction-body interaction-actions">
+      <button matButton="tonal" type="button" [matMenuTriggerFor]="actions">Menu d’actions</button>
+      <mat-menu #actions="matMenu">
+        <button mat-menu-item type="button" (click)="openDetails(details)">Voir les détails</button>
+        <button mat-menu-item type="button" (click)="showNotification()">
+          Afficher une notification
+        </button>
+        <button mat-menu-item type="button" disabled>Archiver le dossier</button>
+      </mat-menu>
+
+      <button mat-button type="button" (click)="openDetails(details)">Ouvrir un dialogue</button>
+      <button
+        mat-button
+        type="button"
+        matTooltip="Seuls les administrateurs peuvent archiver un dossier."
+      >
+        Aide à l’archivage
+      </button>
+    </div>
+  </section>
+
+  <section class="ui-panel" aria-labelledby="titre-sections-repliables">
+    <h2 id="titre-sections-repliables">Sections repliables</h2>
+    <div class="interaction-body disclosure-list">
+      <details class="ui-disclosure" open>
+        <summary>Contrôles du dossier</summary>
+        <p>La référence et le montant ont été vérifiés.</p>
+      </details>
+      <details class="ui-disclosure">
+        <summary>Fichiers associés</summary>
+        <p>facture-2026.pdf et bon-de-commande.pdf</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="ui-panel" aria-labelledby="titre-progression">
+    <h2 id="titre-progression">Progression et chargement</h2>
+    <div class="interaction-body progress-examples">
+      <div>
+        <p class="progress-label" role="status">Vérification des pièces · {{ progress() }} %</p>
+        <mat-progress-bar
+          mode="determinate"
+          [value]="progress()"
+          aria-label="Vérification des pièces"
+        />
+      </div>
+      <div class="interaction-actions">
+        <button matButton="tonal" type="button" [disabled]="progress() === 100" (click)="advance()">
+          Avancer
+        </button>
+        <button mat-button type="button" (click)="progress.set(0)">Réinitialiser</button>
+      </div>
+      <div class="interaction-actions">
+        <button
+          mat-button
+          type="button"
+          [attr.aria-expanded]="processing()"
+          (click)="processing.set(!processing())"
+        >
+          {{ processing() ? 'Arrêter le chargement' : 'Simuler un chargement' }}
+        </button>
+      </div>
+      @if (processing()) {
+        <div class="ui-enter">
+          <p class="progress-label" role="status">Chargement des pièces…</p>
+          <mat-progress-bar mode="indeterminate" aria-label="Chargement des pièces" />
+        </div>
+      }
+    </div>
+  </section>
+</div>
+
+<ng-template #details>
+  <app-ui-modal title="Détails du contrôle">
+    La référence FAC-0142 et le montant de la facture ont été vérifiés.
+    <button modalActions matButton="tonal" mat-dialog-close type="button">Fermer</button>
+  </app-ui-modal>
+</ng-template>

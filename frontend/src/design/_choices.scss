@@ -1,0 +1,37 @@
+.ui-choice-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.6rem;
+}
+
+// Material ne fournit pas de jeton pour l’épaisseur ni la taille du pictogramme.
+.mat-mdc-checkbox .mdc-checkbox__background {
+  inset: calc((var(--control-height) - 1rem) / 2) auto auto calc((var(--control-height) - 1rem) / 2);
+  width: 1rem;
+  height: 1rem;
+  border-width: var(--border-width);
+  border-radius: 0.22rem;
+}
+
+.mat-mdc-checkbox .mdc-checkbox__checkmark-path {
+  stroke-width: 2.5px;
+}
+
+.mat-mdc-radio-button .mdc-radio__background {
+  .mdc-radio__outer-circle,
+  .mdc-radio__inner-circle {
+    inset: 2px;
+    width: auto;
+    height: auto;
+  }
+
+  .mdc-radio__outer-circle {
+    border-width: var(--border-width);
+  }
+}
+
+.mat-mdc-checkbox input:focus-visible ~ .mdc-checkbox__background,
+.mat-mdc-radio-button input:focus-visible ~ .mdc-radio__background .mdc-radio__outer-circle {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}

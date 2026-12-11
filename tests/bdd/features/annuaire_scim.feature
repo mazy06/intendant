@@ -10,7 +10,7 @@ Fonctionnalité: Import de l'organisation depuis l'annuaire SCIM
 
   Scénario: L'import construit les UO et rattache les utilisateurs actifs
     Quand on importe l'annuaire
-    Alors l'annuaire compte 6 UO et 3 utilisateurs
+    Alors l'annuaire compte 6 UO et 4 utilisateurs
     Et le rapport signale 1 utilisateur inactif et 1 utilisateur sans groupe associé
 
   Scénario: L'UO de rattachement est la plus profonde, puis la première par ordre alphabétique

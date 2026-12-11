@@ -1,0 +1,83 @@
+<mat-tab-group
+  class="ui-tabs"
+  aria-label="Exemples de visuels animés"
+  mat-align-tabs="start"
+  [mat-stretch-tabs]="false"
+  animationDuration="0ms"
+>
+  <mat-tab label="Prévision de stock">
+    <ng-template matTabContent>
+      <section class="visual-demo ui-panel" aria-labelledby="visual-stock-title">
+        <h2 id="visual-stock-title">Stock projeté à sept jours</h2>
+        <div class="visual-controls" aria-label="Articles suivis" role="group">
+          @for (item of supplies; track item.id) {
+            <button
+              mat-button
+              type="button"
+              class="series-button"
+              [attr.aria-pressed]="supply().id === item.id"
+              (click)="supply.set(item)"
+            >
+              {{ item.name }}
+            </button>
+          }
+        </div>
+        <app-ui-forecast-chart
+          [series]="supply().series"
+          thresholdLabel="Seuil de réassort"
+          riskLabel="Stock prévu sous le seuil"
+        />
+      </section>
+    </ng-template>
+  </mat-tab>
+
+  <mat-tab label="Suivi de livraison">
+    <ng-template matTabContent>
+      <section class="visual-demo ui-panel" aria-labelledby="visual-delivery-title">
+        <h2 id="visual-delivery-title">Livraison BC-4128</h2>
+        <app-ui-process-timeline [steps]="delivery" initialStep="transit" />
+      </section>
+    </ng-template>
+  </mat-tab>
+
+  <mat-tab label="Pièces liées">
+    <ng-template matTabContent>
+      <section class="visual-demo ui-panel" aria-labelledby="visual-evidence-title">
+        <h2 id="visual-evidence-title">Contrôle du dossier Atelier Nord</h2>
+        <app-ui-evidence-card [sources]="documents" [decision]="decision" />
+      </section>
+    </ng-template>
+  </mat-tab>
+
+  <mat-tab label="Fournisseurs">
+    <ng-template matTabContent>
+      <section class="visual-demo ui-panel" aria-labelledby="visual-suppliers-title">
+        <h2 id="visual-suppliers-title">Livraisons à l’heure · 90 derniers jours</h2>
+        <app-ui-score-cards [scores]="suppliers" />
+      </section>
+    </ng-template>
+  </mat-tab>
+
+  <mat-tab label="Autorisation d’agent">
+    <ng-template matTabContent>
+      <section class="visual-demo ui-panel" aria-labelledby="visual-agent-title">
+        <h2 id="visual-agent-title">Parcours d’une demande de réassort</h2>
+        <app-ui-process-timeline [steps]="governance" initialStep="approval" />
+      </section>
+    </ng-template>
+  </mat-tab>
+
+  <mat-tab label="Charge de revue">
+    <ng-template matTabContent>
+      <section class="visual-demo ui-panel" aria-labelledby="visual-review-title">
+        <h2 id="visual-review-title">Dossiers à examiner cette semaine</h2>
+        <app-ui-forecast-chart
+          [series]="workload"
+          direction="above"
+          thresholdLabel="Capacité de revue"
+          riskLabel="Charge prévue au-dessus de la capacité"
+        />
+      </section>
+    </ng-template>
+  </mat-tab>
+</mat-tab-group>

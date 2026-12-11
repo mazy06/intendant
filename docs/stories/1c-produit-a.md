@@ -7,6 +7,7 @@ Stories du bloc 1c de la [roadmap](../../cadrage/10-roadmap.md). Spécification 
 | S13 | Type de document déclaré dans le pack : schéma, contrôles, seuils, action, circuit | `documents` | 2 j | S1, S2 | [#27](https://github.com/mazy06/intendant/issues/27) |
 | S14 | Ingestion depuis un dossier surveillé et une boîte email | `documents` | 3 j | S13, S6 | [#28](https://github.com/mazy06/intendant/issues/28) |
 | S15 | Lecture sans LLM des factures électroniques Factur-X, UBL, CII et XRechnung | `documents` | 3 j | S13, S10, S14 | [#29](https://github.com/mazy06/intendant/issues/29) |
+| S16 | Extraction structurée des PDF et scans, confiance et position par champ | `documents` | 4 j hors mémoire, découpage proposé | S5, S6, S10, S11, S13, S14, S15 | [#30](https://github.com/mazy06/intendant/issues/30) |
 
 ---
 
@@ -244,3 +245,86 @@ Factures électroniques du générateur (S10, profil `petite-pme` pour les tests
 - Correctif S14 trouvé en mesurant : la taille minimale utile (10 Ko) écartait tous les PDF du générateur (≈ 2,5 Ko) et 94 XML électroniques sur 120 ; elle ne vise plus que les images.
 - Hypothèses de la DoR appliquées telles quelles (comparaison sur numéro, date, total TTC ; type par le code BT-3).
 
+---
+
+## [S16] Extraction structurée des PDF et scans
+
+**En tant que** comptable fournisseurs
+**je veux** obtenir les données structurées des PDF et des scans, avec la confiance et la position de chaque champ
+**afin de** concentrer ma relecture sur les champs incertains.
+
+**Produit / contexte** — A. Documents / `documents`, avec la passerelle LLM du socle. [#30](https://github.com/mazy06/intendant/issues/30)
+
+**UO concernées** — Toutes les UO activant le produit. Le catalogue des types, le schéma effectif, le routage des tâches sensibles et les budgets sont ceux de l'UO du traitement. La mémoire fournisseur est isolée par UO exacte, groupe compris.
+
+**Indicateurs de la fiche produit** — Précision sur les champs clés et coût LLM par document reçu.
+
+### Décisions validées à la DoR (2026-12-11)
+
+1. `document_recu` déclenche S16 quand la lecture électronique renvoie `Next.EXTRACTION`. Une extraction valide se termine en `attente_controles` (S17). Une facture électronique complète rejoint directement cette attente, avec zéro appel d'extraction. Le refus d'un XML non sûr reste terminal. Un XML seul sans représentation visuelle exploitable est signalé comme non extractible.
+2. Sur un PDF, utiliser le texte et ses positions lorsqu'ils sont exploitables, avec OCR local sur les pages qui en ont besoin. Appliquer le même OCR aux images admises par S14. La classification choisit dans le catalogue effectif de l'UO. Une sortie proposée par le modèle est validée localement contre le schéma `fields` de S13. Les montants gardent la représentation décimale du modèle canonique.
+3. La sortie distingue les valeurs métier de leurs preuves. Un champ extrait comporte un score dans `[0, 1]` et une ou plusieurs zones repérées sur la page source, numérotée à partir de 1. Les zones reprennent l'origine haut-gauche du générateur, en points PDF ou en pixels pour les images. Pour un champ lu dans le XML, indiquer l'origine XML et la position dans le PDF si elle est vérifiable. Le score exprime une confiance d'extraction. La décision de validation relève de S18.
+4. Pour une Factur-X incomplète, conserver le type canonique, les valeurs XML établies et la revue `incoherence_pdf_xml` si elle est présente. Compléter uniquement les champs manquants à partir du PDF. Si le type est inconnu, la segmentation ambiguë ou un champ obligatoire impossible à justifier, conserver la source et signaler un motif d'extraction exploitable par S18. Seules les pièces valides passent aux contrôles. Un blocage métier peut conserver un résultat partiel distinct des données validées.
+5. Découper les lots sur des plages de pages contiguës, non chevauchantes, avec une place pour les pages sans pièce identifiée. Une pièce est référencée par l'UO, l'empreinte du PDF parent et sa plage de pages. Conserver les numéros de page du PDF parent. Quand une page mêle plusieurs pièces ou que la frontière entre deux pièces est incertaine, signaler le lot et conserver le PDF pour relecture. Le rejeu d'un résultat enregistré garde les mêmes références et ne refacture aucun appel.
+6. La mémoire fournisseur est lue uniquement pour une identité stable et établie dans l'UO, pour le même type effectif. Un exemple contient une correction approuvée, minimisée et accompagnée d'une référence d'origine. Il aide à repérer les champs. Toute valeur de la nouvelle pièce doit être corroborée par sa propre source. S16 livre le contrat de lecture et un adaptateur câblé, avec des exemples fictifs approuvés pour la démo. S18 alimente la mémoire avec les corrections humaines et leurs motifs.
+
+### Critères d'acceptation (validés à la DoR, 2026-12-11)
+
+- Un PDF texte de facture FR et un scan de facture DE pris en charge par l'ingestion produisent chacun des champs conformes au schéma effectif de leur UO, localisables sur l'original. Un PDF mixte utilise l'OCR sur ses pages scannées. Un avoir et un bon de commande se classent selon les types S13 quand ils sont configurés.
+- Un champ non conforme au schéma, sans preuve exploitable ou avec une boîte hors page est écarté de la sortie validée. Un champ obligatoire manquant bloque le passage de la pièce vers S17 et donne un motif stable. Une valeur XML établie conserve sa provenance sans position visuelle inventée.
+- Une Factur-X complète conserve le parcours sans LLM. Dans une Factur-X incomplète, le complément issu du PDF ne remplace aucune valeur XML et la revue obligatoire existante est préservée.
+- Deux factures distinctes sur des plages identifiables donnent deux pièces et deux jeux de champs, sans modifier le PDF stocké. Un résultat validé est stable après redémarrage ou rejeu. Des traitements concurrents du même parent ne publient qu'un résultat par pièce.
+- Les appels de classification et d'extraction utilisent la passerelle avec la politique sensible de l'UO. Une politique sans route autorisée ou un budget épuisé bloque l'envoi. Le coût agrégé par document reçu inclut les appels effectivement imputés, y compris ceux dont la sortie est rejetée. Un incident OCR ou fournisseur conserve la source et expose un motif technique sans message brut ni boucle de relance.
+- Les exemples approuvés du bon fournisseur sont retrouvés à la lecture dans la même UO et leur référence accompagne le résultat. Une UO sœur, une identité incertaine, un exemple retiré ou une mémoire indisponible donnent une extraction sans exemple. Aucun exemple n'est transmis hors de la politique de routage de l'UO.
+- La suite d'injection S11 passe à 100 % avec les réponses LLM simulées ou rejouées en CI. Les vérifications couvrent l'absence de fuite, d'écriture externe et de contournement du schéma, des preuves ou du routage.
+
+### Règles et exemples
+
+| Règle | Exemple | Résultat |
+|---|---|---|
+| Schéma effectif | Une UO exige une référence de commande sur ses factures | Si la référence manque, motif de blocage. Une UO dont le schéma la laisse facultative peut transmettre la pièce aux contrôles. |
+| Page source | PDF mixte avec une page texte et une page scannée de travers | OCR local sur la seconde. La preuve du champ pointe vers cette page et sa position sur l'original. |
+| Autorité du XML | XML Factur-X incomplet avec 1 250,00 € TTC, PDF affichant 1 200,00 € | Valeur XML conservée, revue `incoherence_pdf_xml` maintenue. |
+| Lot | Première facture sur les pages 1 et 2, seconde sur les pages 3 à 5 | Deux pièces rattachées au même PDF. Une frontière non établie donne un résultat à relire. |
+| Donnée manquante | Scan illisible, page vide, JSON tronqué ou type hors catalogue | Motif stable et document conservé. Aucune sortie invalide vers S17. |
+| Échec et rejeu | Budget épuisé, OCR expiré, réponse fournisseur perdue, deux reprises concurrentes | Aucun appel si le budget refuse. En cas d'échec, résultat technique traçable et source conservée. Aucun double résultat ni nouvel appel pour un résultat déjà enregistré. |
+| Mémoire | Même fournisseur dans deux UO, avec une correction approuvée en France | Exemple disponible en France uniquement. La valeur de la pièce courante reste justifiée par sa propre source. |
+
+### Architecture et configuration
+
+- Réutiliser `DocumentStore`, la validation des types S13, `waiting_graph` et l'API publique de la passerelle LLM. Câbler dans `bootstrap` les adaptateurs de lecture PDF avec positions (pdfium), OCR local, extraction via la passerelle et lecture de la mémoire, avec des suites de contrat communes aux faux et aux adaptateurs livrés. Garder la validation des valeurs et des preuves dans `documents`.
+- Réutiliser les plafonds S14 et la configuration LLM de l'UO. Aucun nouveau paramètre métier proposé. L'ADR à préparer après validation précisera le moteur OCR et ses limites de rendu, de pixels, de temps et d'appels, le stockage et l'effacement des exemples, ainsi que l'extension éventuelle du graphe générique et du contrat de la passerelle.
+
+### Hors périmètre
+
+Contrôles et rapprochement fournisseur faisant autorité (S17), seuil de validation et interface Angular, saisie des corrections et de leurs motifs (S18), brouillon ERP (S19), imputation analytique, généralisation de la mémoire. L'automatisation, les écritures vers les systèmes clients et le découpage de plusieurs pièces partageant une même page sont hors périmètre.
+
+### Sécurité (STRIDE)
+
+- **Altération et élévation de privilège** — Séparer les instructions des données provenant du PDF, de l'OCR et des exemples. Vérifier type, schéma et preuves localement. L'extracteur ne dispose d'aucun outil d'écriture externe.
+- **Divulgation et usurpation** — Les factures peuvent contenir des données confidentielles et personnelles. Filtrer la mémoire par UO et identité fournisseur à la requête, minimiser les exemples et respecter la route sensible. Sans identité établie, extraire sans mémoire. Les journaux, traces et erreurs excluent le texte, les champs et les secrets.
+- **Déni de service et répudiation** — Borner le rendu, l'OCR et les appels. Auditer le résultat, les refus et l'usage de la mémoire par identifiants opaques, avec UO, produit et coût. Tester les bornes, le rejeu et la concurrence.
+
+### Données de test et mesure
+
+Jeux `petite-pme` pour les tests rapides et `eti-standard` (graine 42) pour les mesures, en exploitant `verite-terrain/documents.jsonl`, `evaluation/produit-a.jsonl` et `evaluation/injection-produit-a.jsonl`. Ajouter des cas fictifs ciblés pour une page mixte, une frontière ambiguë, une Factur-X partielle et un exemple de mémoire retiré ou hors UO.
+
+Mesurer par langue et UO l'exactitude des champs clés, les champs correctement localisés, les lots correctement découpés, les blocages, le coût LLM par document reçu et la latence. La précision d'au moins 95 % sur les champs clés et un coût de quelques centimes restent les hypothèses de la fiche produit. Distinguer les résultats déterministes de CI de la mesure de qualité d'un modèle en évaluation.
+
+### Estimation et découpage validés
+
+Le ticket estime l'extraction à 4 jours avant l'ajout de la mémoire. Trois tranches verticales, à réestimer séparément au plus à 3 jours chacune, relèvent du même ticket.
+
+1. PDF texte à pièce unique, de l'ingestion à l'attente de contrôles, avec validation du schéma, preuves et mesure du coût.
+2. Scans et PDF mixtes, lots à frontières établies et complément Factur-X. Si cette tranche dépasse le budget de 3 jours, livrer les scans et le complément en premier, puis le découpage des lots.
+3. Lecture de la mémoire fournisseur avec des corrections fictives approuvées, preuve d'usage et isolation entre UO. Quand une identité ne peut pas être établie par les sources disponibles, le scénario réel de réutilisation attend le rapprochement de S17 et l'alimentation par S18.
+
+### Validation métier (2026-12-11)
+
+Découpage, signalement des lots ambigus et mémoire fournisseur en lecture seule validés. Les cibles de qualité et de coût de la fiche produit restent des hypothèses à mesurer.
+
+### Notes d'implémentation de la tranche 1
+
+- `document_recu` branche `extraction_pdf` après la lecture électronique pour un PDF ordinaire. Le résultat conforme rejoint `attente_controles`. Un blocage conserve la source et son motif en `attente_extraction`.
+- Une classification et une extraction JSON passent par le modèle sensible autorisé pour l'UO. Le PDF ne fixe ni le type autorisé ni la politique. Le traitement conserve le coût des réponses valides comme rejetées. [ADR-0019](../adr/0019-extraction-des-pdf-texte.md)
+- Les scénarios BDD utilisent le parcours de relève et des réponses rejouées. Ils couvrent le schéma effectif d'une UO, la localisation, le coût, le rejeu sans nouvel appel et le routage sensible en France et en Allemagne.

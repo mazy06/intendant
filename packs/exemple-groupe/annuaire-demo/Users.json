@@ -2,9 +2,9 @@
   "schemas": [
     "urn:ietf:params:scim:api:messages:2.0:ListResponse"
   ],
-  "totalResults": 5,
+  "totalResults": 6,
   "startIndex": 1,
-  "itemsPerPage": 5,
+  "itemsPerPage": 6,
   "Resources": [
     {
       "schemas": [
@@ -91,6 +91,24 @@
       "emails": [
         {
           "value": "emma.klein@exemple-industries.test",
+          "primary": true
+        }
+      ],
+      "active": true
+    },
+    {
+      "schemas": [
+        "urn:ietf:params:scim:schemas:core:2.0:User"
+      ],
+      "id": "u-admin-local",
+      "userName": "admin@intendant.test",
+      "name": {
+        "givenName": "Admin",
+        "familyName": "Local"
+      },
+      "emails": [
+        {
+          "value": "admin@intendant.test",
           "primary": true
         }
       ],

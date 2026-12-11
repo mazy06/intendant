@@ -32,7 +32,7 @@ class WaitingState(TypedDict, total=False):
 
 @dataclass(frozen=True, slots=True)
 class StepResult:
-    """`outcome` : résultat audité de l'étape ; `wait` : attente suivante, `None` pour finir."""
+    """Résultat audité et destination suivante. `wait` vaut `None` pour finir."""
 
     outcome: str
     wait: str | None
@@ -58,12 +58,13 @@ def waiting_definition(  # noqa: PLR0913 (identifiants du traitement, donnés pa
     optional: Sequence[str] = (),
     *,
     step: ProductStep | None = None,
+    followup: ProductStep | None = None,
 ) -> WorkflowDefinition:
     """`required` : entrées obligatoires ; `optional` : gardées si présentes. Les autres
-    entrées sont écartées : l'état ne garde que ce que le traitement attend."""
-    waits = (wait_step, *(step.waits if step else ()))
-    if len(set(waits)) != len(waits):
-        raise ValueError(f"attentes en double : {', '.join(waits)}")
+    entrées sont écartées : l'état ne garde que ce que le traitement attend.
+    `followup` est une étape facultative que `step` peut choisir avant la pause."""
+    routes = _product_routes(wait_step, step, followup)
+    waits = tuple(dict.fromkeys([wait_step, *(name for node, _ in routes for name in node.waits)]))
 
     def build(journal: StepJournal) -> Graph:
         def record(state: WaitingState) -> WaitingState:
@@ -84,10 +85,9 @@ def waiting_definition(  # noqa: PLR0913 (identifiants du traitement, donnés pa
             graph.add_node(name, waiting(name))
             graph.add_edge(name, END)
         graph.add_edge(START, record_step)
-        if step is None:
-            graph.add_edge(record_step, wait_step)
-        else:
-            _add_product_step(graph, journal, workflow, record_step, step, waits)
+        for node, destinations in routes:
+            _add_product_step(graph, journal, workflow, node, destinations)
+        graph.add_edge(record_step, step.name if step else wait_step)
         return graph
 
     def initial_state(run_id: str, request: RunRequest) -> dict[str, Any]:
@@ -105,21 +105,42 @@ def waiting_definition(  # noqa: PLR0913 (identifiants du traitement, donnés pa
     return WorkflowDefinition(build, initial_state)
 
 
-def _add_product_step(  # noqa: PLR0913, PLR0917 (morceau de `build`, mêmes identifiants)
+def _product_routes(
+    default_wait: str, step: ProductStep | None, followup: ProductStep | None
+) -> tuple[tuple[ProductStep, tuple[str, ...]], ...]:
+    if step is None:
+        if followup is not None:
+            raise ValueError("étape suivante sans étape initiale")
+        return ()
+    waits = _declared_waits(default_wait, step)
+    if followup is None:
+        return ((step, waits),)
+    return (
+        (step, (*waits, followup.name)),
+        (followup, _declared_waits(default_wait, followup)),
+    )
+
+
+def _declared_waits(wait_step: str, step: ProductStep | None) -> tuple[str, ...]:
+    waits = (wait_step, *(step.waits if step else ()))
+    if len(set(waits)) != len(waits):
+        raise ValueError(f"attentes en double : {', '.join(waits)}")
+    return waits
+
+
+def _add_product_step(
     graph: Graph,
     journal: StepJournal,
     workflow: str,
-    after: str,
     step: ProductStep,
-    waits: tuple[str, ...],
+    destinations: tuple[str, ...],
 ) -> None:
     def run(state: WaitingState) -> WaitingState:
         result = step.run(state["org_unit"], state["inputs"])
-        if result.wait is not None and result.wait not in waits:
-            raise ValueError(f"{step.name} : attente non déclarée {result.wait}")
+        if result.wait is not None and result.wait not in destinations:
+            raise ValueError(f"{step.name} : destination non déclarée {result.wait}")
         with journal.step(state["run_id"], workflow, state["org_unit"], step.name, result.outcome):
             return {"data": dict(result.data), "next": result.wait or END}
 
     graph.add_node(step.name, run)
-    graph.add_edge(after, step.name)
-    graph.add_conditional_edges(step.name, lambda state: state["next"], [*waits, END])
+    graph.add_conditional_edges(step.name, lambda state: state["next"], [*destinations, END])

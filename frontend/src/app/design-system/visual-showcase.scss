@@ -1,0 +1,23 @@
+.visual-demo {
+  inline-size: 42rem;
+  max-inline-size: 100%;
+  margin-block-start: 0.75rem;
+  padding: clamp(0.75rem, 2vw, 1rem);
+  background: color-mix(in oklch, var(--canvas), var(--wash) 32%);
+
+  h2 {
+    margin: 0 0 0.8rem;
+    font-size: var(--text-section);
+  }
+}
+
+.visual-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-block-end: 0.55rem;
+}
+
+.series-button[aria-pressed='true'] {
+  background: var(--wash);
+}

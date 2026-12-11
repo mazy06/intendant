@@ -1,0 +1,57 @@
+<section class="ui-panel" aria-labelledby="titre-saisie-avancee">
+  <h2 id="titre-saisie-avancee">Saisie avancée</h2>
+
+  <div class="advanced-fields">
+    <div class="ui-field">
+      <label class="ui-field-label" for="demo-autocomplete">Fournisseur</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <input
+          id="demo-autocomplete"
+          matInput
+          #lookup
+          [value]="supplier()"
+          [matAutocomplete]="suppliersMenu"
+          (input)="supplier.set(lookup.value)"
+        />
+        <mat-autocomplete #suppliersMenu (optionSelected)="supplier.set($event.option.value)">
+          @for (name of suppliers(); track name) {
+            <mat-option [value]="name">{{ name }}</mat-option>
+          } @empty {
+            <mat-option disabled>Aucun fournisseur trouvé</mat-option>
+          }
+        </mat-autocomplete>
+      </mat-form-field>
+    </div>
+
+    <div class="ui-field">
+      <label class="ui-field-label" for="demo-date">Date d’échéance</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <input id="demo-date" matInput type="date" />
+      </mat-form-field>
+    </div>
+
+    <div class="ui-field">
+      <label class="ui-field-label" for="demo-nombre">Nombre de pièces</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <input id="demo-nombre" matInput type="number" min="0" step="1" value="3" />
+      </mat-form-field>
+    </div>
+
+    <div class="ui-field">
+      <label class="ui-field-label" for="demo-piece-jointe">Pièce jointe de démo</label>
+      <input id="demo-piece-jointe" class="ui-file-input" type="file" />
+    </div>
+
+    <div class="ui-field advanced-notes">
+      <label class="ui-field-label" for="demo-notes">Notes de vérification</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <textarea id="demo-notes" matInput rows="3"></textarea>
+      </mat-form-field>
+    </div>
+
+    <div class="advanced-toggles">
+      <mat-slide-toggle [hideIcon]="true">Recevoir les rappels</mat-slide-toggle>
+      <mat-slide-toggle [hideIcon]="true" disabled>Notifications d’équipe</mat-slide-toggle>
+    </div>
+  </div>
+</section>

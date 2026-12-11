@@ -1,0 +1,65 @@
+<header class="ui-page-heading">
+  <h1>Pièces reçues</h1>
+  <p>Consultez les documents de vos unités et leur état de traitement.</p>
+</header>
+
+@if (loading()) {
+  <app-ui-view-state kind="loading" message="Chargement des pièces reçues…" />
+} @else if (error()) {
+  <app-ui-view-state kind="error" [message]="error()" actionLabel="Réessayer" (action)="retry()" />
+} @else if (pieces().length) {
+  <app-ui-evidence-card
+    [sources]="pieces()"
+    [showState]="true"
+    [checklistActions]="fileAction"
+    [checklistPreview]="filePreview"
+  />
+} @else {
+  <app-ui-view-state
+    kind="empty"
+    [message]="
+      page() === 1
+        ? 'Aucune pièce reçue dans vos unités pour le moment.'
+        : 'Aucune pièce sur cette page.'
+    "
+  />
+}
+
+<ng-template #fileAction let-piece>
+  <button
+    matButton="tonal"
+    type="button"
+    [disabled]="openingOriginal()"
+    (click)="openOriginal(piece.id)"
+  >
+    Voir la pièce
+  </button>
+  @if (originalError(); as error) {
+    @if (error.pieceId === piece.id) {
+      <app-ui-alert class="original-error" tone="error">{{ error.message }}</app-ui-alert>
+    }
+  }
+</ng-template>
+
+<ng-template #filePreview let-piece>
+  @switch (mimeById().get(piece.id)) {
+    @case ('application/pdf') {
+      <app-received-pdf-preview [pieceId]="piece.id" />
+    }
+    @case ('application/xml') {
+      <app-received-xml-preview [pieceId]="piece.id" />
+    }
+  }
+</ng-template>
+
+@if (!loading() && !error() && (page() > 1 || hasNext())) {
+  <nav class="pagination" aria-label="Pagination des pièces reçues">
+    <button mat-button type="button" [disabled]="page() === 1" (click)="load(page() - 1)">
+      Précédente
+    </button>
+    <span role="status">Page {{ page() }}</span>
+    <button mat-button type="button" [disabled]="!hasNext()" (click)="load(page() + 1)">
+      Suivante
+    </button>
+  </nav>
+}

@@ -34,7 +34,7 @@ def _import(pack: Path) -> str:
 def test_import_reports_counts_and_never_prints_personal_data(pack: Path) -> None:
     output = _import(pack)
 
-    assert "6 UO, 3 utilisateurs" in output
+    assert "6 UO, 4 utilisateurs" in output
     assert "1 inactif(s) et 1 sans groupe associé non importés" in output
     assert "exemple-industries.test" not in output
     assert ".intendant/annuaire.json" in output

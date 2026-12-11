@@ -1,0 +1,15 @@
+.pagination {
+  margin-block-start: 0.75rem;
+}
+
+.original-error {
+  flex-basis: 100%;
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+}

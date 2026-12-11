@@ -1,0 +1,9 @@
+<div class="alert" [attr.data-tone]="tone()">
+  <div class="alert-message" [attr.role]="tone() === 'error' ? 'alert' : 'status'">
+    <span class="alert-label">{{ label() }}</span>
+    <div><ng-content /></div>
+  </div>
+  @if (dismissible()) {
+    <button mat-button type="button" class="dismiss" (click)="dismissed.emit()">Fermer</button>
+  }
+</div>

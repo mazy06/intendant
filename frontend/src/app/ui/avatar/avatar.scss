@@ -1,0 +1,23 @@
+:host {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 1.75rem;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: var(--border-subtle);
+  border-radius: 50%;
+  background: var(--wash);
+  color: var(--muted);
+}
+
+img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}

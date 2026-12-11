@@ -1,0 +1,177 @@
+@use 'sass:color';
+@use 'sass:map';
+@use 'sass:meta';
+@use '@angular/material' as mat;
+
+// Reprend les tons Material pour que les menus, les sélections et les états utilisent aussi du gris.
+@function _monochrome($palette) {
+  $neutral: ();
+  @each $key, $value in $palette {
+    @if meta.type-of($value) == 'color' {
+      $neutral: map.set($neutral, $key, color.grayscale($value));
+    } @else if meta.type-of($value) == 'map' {
+      $neutral: map.set($neutral, $key, _monochrome($value));
+    }
+  }
+  @return $neutral;
+}
+
+@mixin intendant() {
+  @include mat.theme(
+    (
+      color: (
+        primary: _monochrome(mat.$cyan-palette),
+      ),
+      typography: (
+        plain-family: system-ui,
+        brand-family: system-ui,
+      ),
+      density: 0,
+    )
+  );
+
+  --paper: oklch(99.5% 0 0);
+  --canvas: oklch(98.6% 0 0);
+  --wash: oklch(95% 0 0);
+  --line: oklch(91% 0 0);
+  --border-width: 1px;
+  --border-subtle: var(--border-width) solid var(--line);
+  --line-strong: oklch(72% 0 0);
+  --ink: oklch(21% 0 0);
+  --muted: oklch(44% 0 0);
+  --ink-subtle: oklch(49.5% 0.015 255);
+  --radius-control: 0.5rem;
+  --radius-panel: 0.75rem;
+  --workspace-gutter: clamp(0.75rem, 2vw, 1.5rem);
+  --workspace-content-top: clamp(0.75rem, 1.5vw, 1rem);
+  --control-height: 2rem;
+  --control-padding-block: 0.25rem;
+  --button-padding-inline: 1.125rem;
+  --field-padding-inline: 1.25rem;
+  --badge-padding-inline: 0.6875rem;
+  --table-row-height: 2rem;
+  --text-control: 0.8125rem;
+  --text-label: 0.75rem;
+  --text-section: 0.875rem;
+  --weight-regular: 400;
+  --motion-duration: 160ms;
+  --motion-easing: ease-out;
+  --motion-overlay-duration: 190ms;
+  --motion-overlay-easing: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --motion-overlay-exit-easing: cubic-bezier(0.75, 0, 0.8, 0.25);
+
+  @media (pointer: coarse) {
+    --control-height: 2.75rem;
+    --control-padding-block: 0.625rem;
+  }
+
+  --mat-sys-primary: var(--ink);
+  --mat-sys-on-primary: var(--paper);
+  --mat-sys-outline: var(--line-strong);
+  --mat-sys-outline-variant: var(--line);
+  --mat-sys-surface: var(--paper);
+  --mat-sys-on-surface: var(--ink);
+  --mat-sys-on-surface-variant: var(--muted);
+  --mat-sys-secondary-container: var(--wash);
+  --mat-sys-on-secondary-container: var(--ink);
+
+  @include mat.button-overrides(
+    (
+      filled-container-shape: var(--radius-control),
+      outlined-container-shape: var(--radius-control),
+      text-container-shape: var(--radius-control),
+      tonal-container-shape: var(--radius-control),
+      filled-container-height: var(--control-height),
+      outlined-container-height: var(--control-height),
+      text-container-height: var(--control-height),
+      tonal-container-height: var(--control-height),
+      filled-horizontal-padding: var(--button-padding-inline),
+      outlined-horizontal-padding: var(--button-padding-inline),
+      text-horizontal-padding: 0.875rem,
+      tonal-horizontal-padding: var(--button-padding-inline),
+      filled-label-text-size: var(--text-control),
+      outlined-label-text-size: var(--text-control),
+      text-label-text-size: var(--text-control),
+      tonal-label-text-size: var(--text-control),
+      filled-label-text-weight: var(--weight-regular),
+      outlined-label-text-weight: var(--weight-regular),
+      text-label-text-weight: var(--weight-regular),
+      tonal-label-text-weight: var(--weight-regular),
+      outlined-outline-color: var(--line-strong),
+    )
+  );
+
+  @include mat.form-field-overrides(
+    (
+      container-height: var(--control-height),
+      container-text-size: var(--text-control),
+      subscript-text-size: var(--text-label),
+      container-vertical-padding: var(--control-padding-block),
+      outlined-container-shape: var(--radius-control),
+      outlined-outline-width: var(--border-width),
+      outlined-focus-outline-color: var(--muted),
+      outlined-hover-outline-color: var(--muted),
+    )
+  );
+
+  @include mat.checkbox-overrides(
+    (
+      state-layer-size: var(--control-height),
+      label-text-size: var(--text-control),
+      label-text-tracking: normal,
+      unselected-icon-color: var(--muted),
+    )
+  );
+
+  @include mat.radio-overrides(
+    (
+      state-layer-size: var(--control-height),
+      label-text-size: var(--text-control),
+      label-text-tracking: normal,
+      unselected-icon-color: var(--muted),
+    )
+  );
+
+  @include mat.select-overrides(
+    (
+      panel-background-color: var(--paper),
+      trigger-text-size: var(--text-control),
+    )
+  );
+  @include mat.option-overrides(
+    (
+      label-text-size: var(--text-control),
+      label-text-weight: 400,
+      label-text-tracking: normal,
+    )
+  );
+  @include mat.card-overrides(
+    (
+      outlined-container-shape: var(--radius-panel),
+    )
+  );
+  @include mat.table-overrides(
+    (
+      background-color: var(--paper),
+      row-item-outline-color: var(--line),
+      header-container-height: var(--control-height),
+      header-headline-size: var(--text-label),
+      header-headline-weight: 400,
+      header-headline-tracking: normal,
+      row-item-container-height: var(--table-row-height),
+      row-item-label-text-size: var(--text-control),
+      row-item-label-text-weight: 400,
+      row-item-label-text-tracking: normal,
+    )
+  );
+}
+
+@mixin tabs() {
+  @include mat.tabs-overrides(
+    (
+      container-height: var(--control-height),
+      label-text-size: var(--text-control),
+      label-text-weight: 400,
+    )
+  );
+}

@@ -17,7 +17,8 @@ describe('login', () => {
           provide: OAuthService,
           useValue: {
             configure: vi.fn(),
-            loadDiscoveryDocumentAndLogin: vi.fn(async () => connected),
+            loadDiscoveryDocumentAndTryLogin: vi.fn(async () => connected),
+            hasValidAccessToken: vi.fn(() => connected),
           },
         },
         { provide: OAuthStorage, useValue: storage },
@@ -37,15 +38,10 @@ describe('login', () => {
     expect(window.location.search).toBe('');
   });
 
-  it('ne laisse pas démarrer l application pendant la redirection vers le fournisseur', async () => {
+  it("affiche l'accueil sans démarrer le flux OIDC si aucune session n'existe", async () => {
     setup(false);
-
-    const pending = runInInjectionContext(TestBed.inject(EnvironmentInjector), login);
-    const outcome = await Promise.race([
-      pending.then(() => 'démarrée'),
-      new Promise((resolve) => setTimeout(() => resolve('en attente'), 20)),
-    ]);
-
-    expect(outcome).toBe('en attente');
+    await expect(
+      runInInjectionContext(TestBed.inject(EnvironmentInjector), login),
+    ).resolves.toBeUndefined();
   });
 });

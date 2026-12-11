@@ -1,0 +1,43 @@
+:host {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.profile-button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  text-align: start;
+  text-decoration: none;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+
+  &:hover,
+  &.current {
+    background: var(--wash);
+  }
+
+  &:focus-visible {
+    outline: var(--border-width) solid var(--muted);
+    outline-offset: 3px;
+  }
+}
+
+.icon-only {
+  justify-content: center;
+  inline-size: var(--control-height);
+}
+
+.session-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -3,9 +3,15 @@
 
 export type { ConfigurationEffective } from './models/configuration-effective';
 export type { Dependance } from './models/dependance';
+export type { EtapePiece } from './models/etape-piece';
 export type { HttpValidationError } from './models/http-validation-error';
 export type { JsonValue } from './models/json-value';
 export type { Parametre } from './models/parametre';
+export type { PieceRecue } from './models/piece-recue';
+export type { PiecesRecues } from './models/pieces-recues';
+export type { ProfileName } from './models/profile-name';
+export type { ProfilePhoto } from './models/profile-photo';
+export type { ProfilePhotoUpdate } from './models/profile-photo-update';
 export type { Sante } from './models/sante';
 export type { UnitesOrganisationnelles } from './models/unites-organisationnelles';
 export type { ValidationError } from './models/validation-error';

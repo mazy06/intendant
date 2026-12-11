@@ -16,6 +16,7 @@ from pathlib import Path
 from intendant.bootstrap.services import (
     AUDIT_LOG,
     audit_actor,
+    build_document_catalog,
     build_pack_services,
     build_workflow_services,
 )
@@ -26,12 +27,15 @@ from intendant.documents.application.ports import (
     IngestionQueue,
 )
 from intendant.documents.infrastructure.einvoice import XmlElectronicInvoiceReader
+from intendant.documents.infrastructure.extraction_llm import GatewayExtractionModel
+from intendant.documents.infrastructure.extraction_pdf import PdfiumPositionedReader
 from intendant.documents.infrastructure.ledger import SqliteIngestionLedger
 from intendant.documents.infrastructure.pack_ingestion import PackIngestionConfig
 from intendant.documents.infrastructure.pages import PdfiumPageCounter, PdfiumText
 from intendant.documents.infrastructure.sources import PackSourceReaders
 from intendant.documents.infrastructure.storage import FileSystemDocumentStore
 from intendant.documents.public import (
+    ExtractTextPdf,
     IngestSources,
     ProcessIngestionJob,
     ReadElectronicInvoice,
@@ -138,11 +142,25 @@ def build_einvoice_reading(pack_dir: Path, env: Mapping[str, str]) -> ReadElectr
     )
 
 
+def build_pdf_extraction(pack_dir: Path, env: Mapping[str, str]) -> ExtractTextPdf:
+    """Étape S16, sans création d'un client LLM avant le premier appel."""
+    from intendant.bootstrap import services  # noqa: PLC0415 (composition circulaire)
+
+    return ExtractTextPdf(
+        document_store(pack_dir, env),
+        PdfiumPositionedReader(),
+        build_document_catalog(pack_dir, env),
+        GatewayExtractionModel(lambda: services.build_llm_gateway(pack_dir, env)),
+        documents_audit(pack_dir, env),
+    )
+
+
 def document_store(pack_dir: Path, env: Mapping[str, str]) -> DocumentStore:
     endpoint = env.get("INTENDANT_S3_ENDPOINT", "").strip()
     if not endpoint:
         return FileSystemDocumentStore(pack_dir / LOCAL_STORE)
     from minio import Minio  # noqa: PLC0415
+    from urllib3 import PoolManager, Timeout  # noqa: PLC0415
 
     from intendant.documents.infrastructure.storage import S3DocumentStore  # noqa: PLC0415
 
@@ -151,5 +169,6 @@ def document_store(pack_dir: Path, env: Mapping[str, str]) -> DocumentStore:
         access_key=env.get("INTENDANT_S3_ACCESS_KEY"),
         secret_key=env.get("INTENDANT_S3_SECRET_KEY"),
         secure=endpoint.startswith("https://"),
+        http_client=PoolManager(timeout=Timeout(connect=3, read=15)),
     )
     return S3DocumentStore(client, env.get("INTENDANT_S3_BUCKET", DEFAULT_BUCKET))

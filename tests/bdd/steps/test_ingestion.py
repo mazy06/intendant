@@ -42,6 +42,7 @@ class Monde:
 def monde(monkeypatch: pytest.MonkeyPatch) -> Monde:
     for name in ("INTENDANT_REDIS_URL", "INTENDANT_S3_ENDPOINT", "INTENDANT_DATABASE_URL"):
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("INTENDANT_LLM_SIMULATION", "1")
     return Monde()
 
 

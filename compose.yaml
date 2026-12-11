@@ -68,10 +68,14 @@ services:
       - >-
         intendant directory import packs/exemple-groupe --scim packs/exemple-groupe/annuaire-demo
         && { ! getent hosts langfuse-web >/dev/null || . /run/demo/langfuse-api.env; }
+        && . /run/demo/documents.env
         && exec intendant serve --host 0.0.0.0
     environment:
       INTENDANT_DATABASE_URL: postgresql://intendant@postgres:5432/intendant
       INTENDANT_REDIS_URL: redis://redis:6379
+      INTENDANT_S3_ENDPOINT: http://documents-s3:9000
+      INTENDANT_S3_ACCESS_KEY: intendant-documents
+      INTENDANT_S3_BUCKET: intendant-documents
       INTENDANT_ACTOR: local:demo
       # Émetteur vu du navigateur ; clés lues par le réseau interne.
       INTENDANT_OIDC_ISSUER: http://localhost:8080/realms/intendant
@@ -95,7 +99,7 @@ services:
     entrypoint:
       - /bin/bash
       - -c
-      - ". /run/demo/keycloak.env && exec /opt/keycloak/bin/kc.sh start-dev --import-realm"
+      - ". /run/demo/keycloak.env && . /run/demo/intendant-admin.env && exec /opt/keycloak/bin/kc.sh start-dev --import-realm"
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_HOSTNAME: http://localhost:8080

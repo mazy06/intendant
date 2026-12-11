@@ -1,0 +1,422 @@
+<header class="ui-page-heading">
+  <h1>Design System</h1>
+  <p>Essayez les composants Intendant. Utilisez Tab pour voir le focus clavier.</p>
+</header>
+
+<mat-tab-group
+  class="ui-tabs ui-tabs-fill"
+  aria-label="Catégories du Design System"
+  mat-align-tabs="start"
+  [mat-stretch-tabs]="false"
+  [preserveContent]="true"
+  animationDuration="0ms"
+>
+  <mat-tab label="Boutons">
+    <div class="gallery-tab-content ui-enter">
+      <section class="ui-panel gallery-section" aria-labelledby="titre-boutons">
+        <header class="gallery-heading">
+          <h2 id="titre-boutons">Boutons</h2>
+        </header>
+        <div class="gallery-body">
+          <div class="button-examples">
+            <button
+              mat-flat-button
+              type="button"
+              (click)="feedback.set('Bouton principal activé.')"
+            >
+              Principal
+            </button>
+            <button
+              matButton="tonal"
+              type="button"
+              (click)="feedback.set('Bouton secondaire activé.')"
+            >
+              Secondaire
+            </button>
+            <button mat-button type="button" (click)="feedback.set('Bouton texte activé.')">
+              Bouton texte
+            </button>
+            <button
+              matButton="outlined"
+              type="button"
+              (click)="feedback.set('Bouton à contour activé.')"
+            >
+              À contour
+            </button>
+          </div>
+
+          <div class="button-examples">
+            <button mat-flat-button type="button" disabled>Désactivé</button>
+            <button
+              matButton="tonal"
+              type="button"
+              [disabled]="loading()"
+              [showProgress]="loading()"
+              [attr.aria-busy]="loading()"
+              (click)="startLoading()"
+            >
+              Tester le chargement
+              <mat-spinner progressIndicator [diameter]="14" aria-hidden="true" />
+            </button>
+          </div>
+
+          <p class="feedback" role="status" [class.has-feedback]="feedback()">{{ feedback() }}</p>
+        </div>
+      </section>
+    </div>
+  </mat-tab>
+  <mat-tab label="Champs et sélecteurs">
+    <div class="gallery-tab-content field-gallery ui-enter">
+      <section class="ui-panel gallery-section" aria-labelledby="titre-champs">
+        <header class="gallery-heading">
+          <h2 id="titre-champs">Champs et sélecteurs</h2>
+        </header>
+        <div class="gallery-body field-examples">
+          <div class="ui-field">
+            <label for="demo-projet" class="ui-field-label">Nom du projet</label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input id="demo-projet" matInput placeholder="Exemple Industries" />
+            </mat-form-field>
+          </div>
+
+          <div class="ui-field">
+            <label for="demo-email" class="ui-field-label">Adresse e-mail</label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input id="demo-email" matInput type="email" [formControl]="email" />
+              <mat-error>
+                {{
+                  email.hasError('required')
+                    ? 'Renseignez une adresse e-mail.'
+                    : 'Adresse e-mail invalide.'
+                }}
+              </mat-error>
+              @if (email.valid) {
+                <mat-hint>Adresse valide</mat-hint>
+              }
+            </mat-form-field>
+          </div>
+
+          <div class="ui-field">
+            <label for="demo-lecture-seule" class="ui-field-label">Lecture seule</label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input id="demo-lecture-seule" matInput value="FR-2026-001" readonly />
+            </mat-form-field>
+          </div>
+
+          <div class="ui-field">
+            <label for="demo-desactive" class="ui-field-label">Champ désactivé</label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input id="demo-desactive" matInput value="Indisponible" disabled />
+            </mat-form-field>
+          </div>
+
+          <div class="ui-field">
+            <span id="demo-unite-label" class="ui-field-label">Unité organisationnelle</span>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-select aria-labelledby="demo-unite-label" value="france">
+                <mat-option value="france">Exemple France</mat-option>
+                <mat-option value="allemagne">Exemple Deutschland</mat-option>
+                <mat-option value="archive" disabled>Unité archivée</mat-option>
+              </mat-select>
+            </mat-form-field>
+          </div>
+
+          <div class="ui-field">
+            <span id="demo-selecteur-desactive-label" class="ui-field-label"
+              >Sélecteur désactivé</span
+            >
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-select aria-labelledby="demo-selecteur-desactive-label" value="lock" disabled>
+                <mat-option value="lock">Indisponible</mat-option>
+              </mat-select>
+            </mat-form-field>
+          </div>
+
+          <app-ui-search-field fieldId="demo-recherche" label="Recherche" [(value)]="fieldSearch" />
+
+          <div class="ui-field">
+            <span id="demo-categories-label" class="ui-field-label">Types de document</span>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-select
+                multiple
+                placeholder="Choisir des types"
+                aria-labelledby="demo-categories-label"
+                [value]="selectedCategories()"
+                (selectionChange)="selectedCategories.set($event.value)"
+              >
+                <mat-select-trigger>
+                  <span class="ui-select-summary">
+                    <span>{{ selectedCategoryLabels()[0] }}</span>
+                    @if (selectedCategoryLabels().length > 1) {
+                      <span
+                        class="ui-status"
+                        [attr.aria-label]="
+                          selectedCategoryLabels().length - 1 + ' autres types sélectionnés'
+                        "
+                      >
+                        +{{ selectedCategoryLabels().length - 1 }}
+                      </span>
+                    }
+                  </span>
+                </mat-select-trigger>
+                @for (option of categoryOptions; track option.value) {
+                  <mat-option [value]="option.value" [disabled]="option.disabled">{{
+                    option.label
+                  }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </div>
+        </div>
+      </section>
+
+      <section class="ui-panel choice-examples" aria-labelledby="titre-choix">
+        <header class="gallery-heading">
+          <h2 id="titre-choix">Cases à cocher et boutons radio</h2>
+        </header>
+        <div class="gallery-body field-examples">
+          <fieldset class="choice-states">
+            <legend class="ui-field-label">Cases à cocher</legend>
+            <mat-checkbox>Décochée</mat-checkbox>
+            <mat-checkbox [checked]="true">Cochée</mat-checkbox>
+            <mat-checkbox [indeterminate]="true">Partiellement cochée</mat-checkbox>
+            <mat-checkbox disabled>Désactivée</mat-checkbox>
+          </fieldset>
+          <div class="choice-states">
+            <span id="demo-radio-label" class="ui-field-label">Boutons radio</span>
+            <mat-radio-group
+              class="choice-states"
+              aria-labelledby="demo-radio-label"
+              value="standard"
+            >
+              <mat-radio-button value="standard">Standard</mat-radio-button>
+              <mat-radio-button value="detaille">Détaillé</mat-radio-button>
+              <mat-radio-button value="archive" disabled>Désactivé</mat-radio-button>
+            </mat-radio-group>
+          </div>
+        </div>
+      </section>
+      <app-advanced-fields-showcase />
+    </div>
+  </mat-tab>
+  <mat-tab label="Tableaux">
+    <div class="gallery-tab-content ui-enter">
+      <section class="ui-panel gallery-section" aria-labelledby="titre-tableaux">
+        <header class="gallery-heading">
+          <h2 id="titre-tableaux">Tableaux</h2>
+        </header>
+        <div class="gallery-body table-controls">
+          <app-ui-search-field
+            fieldId="demo-filtre"
+            label="Filtrer les documents"
+            [value]="tableQuery()"
+            (valueChange)="filterTable($event)"
+          />
+          <div class="ui-field">
+            <span id="demo-etat-tableau-label" class="ui-field-label">État du tableau</span>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-select
+                aria-labelledby="demo-etat-tableau-label"
+                [value]="tableState()"
+                (selectionChange)="tableState.set($event.value); pageIndex.set(0)"
+              >
+                <mat-option value="data">Données</mat-option>
+                <mat-option value="loading">Chargement</mat-option>
+                <mat-option value="empty">Vide</mat-option>
+                <mat-option value="error">Erreur</mat-option>
+              </mat-select>
+            </mat-form-field>
+          </div>
+        </div>
+        @if (tableState() === 'loading') {
+          <app-ui-view-state kind="loading" message="Chargement des documents…" [embedded]="true" />
+        } @else if (tableState() === 'error') {
+          <app-ui-view-state
+            kind="error"
+            message="Les documents sont momentanément indisponibles."
+            [embedded]="true"
+            actionLabel="Réessayer"
+            (action)="tableState.set('data')"
+          />
+        } @else {
+          <div
+            class="ui-table-scroll"
+            tabindex="0"
+            role="region"
+            aria-label="Table des documents de démo"
+          >
+            <table
+              mat-table
+              matSort
+              class="ui-data-table sample-table"
+              [dataSource]="displayedRows()"
+              [matSortDirection]="tableSort().direction"
+              matSortActive="title"
+              (matSortChange)="sortTable($event)"
+              aria-label="Documents de démo"
+            >
+              <ng-container matColumnDef="title">
+                <th
+                  mat-header-cell
+                  *matHeaderCellDef
+                  mat-sort-header
+                  sortActionDescription="Trier par document"
+                >
+                  Document
+                </th>
+                <td mat-cell *matCellDef="let row">{{ row.title }}</td>
+              </ng-container>
+              <ng-container matColumnDef="status">
+                <th mat-header-cell *matHeaderCellDef>État</th>
+                <td mat-cell *matCellDef="let row">
+                  <span
+                    class="ui-status"
+                    [class.ui-status-muted]="row.status === 'draft'"
+                    [class.ui-status-strong]="row.status === 'complete'"
+                  >
+                    {{ badgeLabel(row.status) }}
+                  </span>
+                </td>
+              </ng-container>
+              <tr mat-header-row *matHeaderRowDef="columns"></tr>
+              <tr mat-row *matRowDef="let row; columns: columns"></tr>
+              <tr class="mat-mdc-row" *matNoDataRow>
+                <td colspan="2" class="mat-mdc-cell table-state">
+                  <app-ui-view-state
+                    [kind]="tableState() === 'empty' ? 'empty' : 'no-results'"
+                    [message]="
+                      tableState() === 'empty'
+                        ? 'Aucun document à afficher.'
+                        : 'Aucun document ne correspond à la recherche.'
+                    "
+                    [embedded]="true"
+                  />
+                </td>
+              </tr>
+            </table>
+          </div>
+          @if (visibleRows().length) {
+            <mat-paginator
+              class="sample-pagination"
+              aria-label="Pagination des documents"
+              [length]="visibleRows().length"
+              [pageIndex]="pageIndex()"
+              [pageSize]="pageSize()"
+              [pageSizeOptions]="[2, 3, 5]"
+              (page)="changePage($event)"
+            />
+          }
+        }
+      </section>
+    </div>
+  </mat-tab>
+  <mat-tab label="Badges">
+    <div class="gallery-tab-content ui-enter">
+      <section class="ui-panel gallery-section" aria-labelledby="titre-badges">
+        <header class="gallery-heading">
+          <h2 id="titre-badges">Badges</h2>
+        </header>
+        <div class="gallery-body preview-controls">
+          <div class="ui-field">
+            <span id="demo-etat-badge-label" class="ui-field-label">État du badge</span>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-select
+                aria-labelledby="demo-etat-badge-label"
+                [value]="badge()"
+                (selectionChange)="badge.set($event.value)"
+              >
+                @for (option of badgeOptions; track option) {
+                  <mat-option [value]="option">{{ badgeLabel(option) }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </div>
+          <span
+            class="ui-status"
+            [class.ui-status-muted]="badge() === 'draft'"
+            [class.ui-status-strong]="badge() === 'complete'"
+            role="status"
+            >{{ badgeLabel(badge()) }}</span
+          >
+        </div>
+      </section>
+    </div>
+  </mat-tab>
+  <mat-tab label="Alertes">
+    <div class="gallery-tab-content ui-enter">
+      <section class="ui-panel gallery-section" aria-labelledby="titre-alertes">
+        <header class="gallery-heading">
+          <h2 id="titre-alertes">Alertes</h2>
+        </header>
+        <div class="gallery-body alert-examples">
+          <div class="preview-controls">
+            <div class="ui-field">
+              <span id="demo-type-alerte-label" class="ui-field-label">Type d’alerte</span>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-select
+                  aria-labelledby="demo-type-alerte-label"
+                  [value]="alertTone()"
+                  (selectionChange)="alertTone.set($event.value); alertVisible.set(true)"
+                >
+                  @for (option of alertOptions; track option) {
+                    <mat-option [value]="option">{{ alertLabels[option] }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            </div>
+            @if (!alertVisible()) {
+              <button matButton="tonal" type="button" (click)="alertVisible.set(true)">
+                Afficher
+              </button>
+            }
+          </div>
+          @if (alertVisible()) {
+            <app-ui-alert
+              class="ui-enter"
+              [tone]="alertTone()"
+              [dismissible]="true"
+              (dismissed)="alertVisible.set(false)"
+            >
+              {{ alertMessage() }}
+            </app-ui-alert>
+          }
+        </div>
+      </section>
+    </div>
+  </mat-tab>
+  <mat-tab label="Modales">
+    <ng-template matTabContent>
+      <div class="gallery-tab-content ui-enter">
+        <app-modal-showcase />
+      </div>
+    </ng-template>
+  </mat-tab>
+  <mat-tab label="Interactions">
+    <ng-template matTabContent>
+      <div class="gallery-tab-content ui-enter">
+        <app-interaction-showcase />
+      </div>
+    </ng-template>
+  </mat-tab>
+  <mat-tab label="Motifs métier">
+    <ng-template matTabContent>
+      <div class="gallery-tab-content ui-enter">
+        <app-workflow-showcase />
+      </div>
+    </ng-template>
+  </mat-tab>
+  <mat-tab label="Visuels animés">
+    <ng-template matTabContent>
+      <div class="gallery-tab-content">
+        <app-visual-showcase />
+      </div>
+    </ng-template>
+  </mat-tab>
+  <mat-tab label="Gabarit d’écran">
+    <ng-template matTabContent>
+      <div class="gallery-tab-content gallery-layout-content ui-enter">
+        <app-screen-layout-showcase />
+      </div>
+    </ng-template>
+  </mat-tab>
+</mat-tab-group>

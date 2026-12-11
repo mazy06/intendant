@@ -23,3 +23,11 @@ class InvalidDocumentTypesError(DocumentsError):
 class UnknownDocumentTypeError(DocumentsError):
     def __init__(self, name: str, known: Sequence[str]) -> None:
         super().__init__(f"type de document inconnu {name!r}, types déclarés : {sorted(known)}")
+
+
+class ExtractionUnavailableError(DocumentsError):
+    """Blocage d'extraction. Le motif est un code stable sans donnée source."""
+
+    def __init__(self, reason: str) -> None:
+        self.reason = reason
+        super().__init__(reason)

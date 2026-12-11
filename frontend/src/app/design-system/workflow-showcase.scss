@@ -1,0 +1,12 @@
+.workflow-gallery {
+  max-inline-size: 54rem;
+}
+
+.workflow-example {
+  padding: clamp(1.25rem, 3vw, 2rem) 0.25rem 0.5rem;
+
+  h2 {
+    margin: 0 0 1.15rem;
+    font-size: var(--text-section);
+  }
+}

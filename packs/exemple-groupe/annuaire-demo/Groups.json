@@ -2,9 +2,9 @@
   "schemas": [
     "urn:ietf:params:scim:api:messages:2.0:ListResponse"
   ],
-  "totalResults": 5,
+  "totalResults": 7,
   "startIndex": 1,
-  "itemsPerPage": 5,
+  "itemsPerPage": 7,
   "Resources": [
     {
       "schemas": [
@@ -91,6 +91,32 @@
         },
         {
           "value": "u-005",
+          "type": "User"
+        }
+      ]
+    },
+    {
+      "schemas": [
+        "urn:ietf:params:scim:schemas:core:2.0:Group"
+      ],
+      "id": "g-admin-fr",
+      "displayName": "GRP-ADMIN-LOCAL-FR",
+      "members": [
+        {
+          "value": "u-admin-local",
+          "type": "User"
+        }
+      ]
+    },
+    {
+      "schemas": [
+        "urn:ietf:params:scim:schemas:core:2.0:Group"
+      ],
+      "id": "g-admin-de",
+      "displayName": "GRP-ADMIN-LOCAL-DE",
+      "members": [
+        {
+          "value": "u-admin-local",
           "type": "User"
         }
       ]
