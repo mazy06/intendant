@@ -24,7 +24,7 @@ Socle commun et 4 produits métier (Documents, Données, Connaissances et demand
 | 1b Données de démo | S9 Générateur déterministe : organisation, annuaire, référentiels | ✅ |
 | 1b Données de démo | S10 Factures, avoirs et commandes FR / DE, PDF et formats électroniques, vérité terrain | ✅ |
 | 1b Données de démo | S11 Catalogue de défauts volontaires paramétrable | ✅ |
-| 1b Données de démo | S12 | À faire, voir [docs/stories/1b-donnees-demo.md](docs/stories/1b-donnees-demo.md) et les [issues](https://github.com/mazy06/morphic-ai/milestones) |
+| 1b Données de démo | S12 Odoo et ERPNext en conteneurs, transactions injectées | ✅ |
 
 ## Démarrer
 
@@ -57,6 +57,18 @@ uv run morphic demo generate --out demo-scans --defauts defauts.json     # ex. {
 uv run morphic directory import packs/exemple-groupe --scim demo/annuaire
 make einvoices   # validation KoSIT (EN 16931, XRechnung) des factures électroniques, docker requis
 ```
+
+Deux vrais ERP peuplés avec ce groupe, voir [ADR-0014](docs/adr/0014-erp-de-demonstration-et-injection.md) : Odoo 19 pour Exemple France (ses BU en comptes analytiques) sur http://localhost:8069, ERPNext v16 pour Exemple Deutschland sur http://localhost:8090. Environ 8 Go d'images. `demo inject` crée fournisseurs (avec adresse et IBAN), produits, UO, commandes confirmées et réceptions, partielles comprises ; les factures n'y sont pas, c'est le produit A qui en crée les brouillons. L'injection se rejoue sans rien recréer et reprend là où une interruption l'a arrêtée :
+
+```bash
+docker compose --profile erp up -d --wait odoo erpnext-frontend erpnext-worker
+docker compose run --rm --no-deps secrets cat /secrets/erp-connexion.txt   # comptes administrateur
+for f in odoo-injection erpnext-injection; do docker compose run --rm --no-deps -T secrets cat /secrets/$f.env > $f.env; done
+set -a; . ./odoo-injection.env; . ./erpnext-injection.env; set +a
+uv run morphic demo inject --from demo
+```
+
+Chaque ERP a deux comptes techniques à clé d'API : `morphic-injection`, et `morphic-produit-a`, limité à la lecture et aux brouillons de facture (jamais de validation). Le workflow `Démo ERP` refait tout chaque nuit et échoue au-delà de 15 minutes.
 
 Sans Docker, avec la CLI :
 

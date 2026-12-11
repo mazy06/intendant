@@ -148,3 +148,48 @@ Profils `eti-standard` (114 documents avec défaut sur 614) et `petite-pme`.
 1. Les défauts qui portent sur le PDF (scan, lot, totaux, instructions cachées) rendent le document « reçu en PDF seul » : son XML disparaît pour ne pas contredire le PDF.
 2. La valeur attendue d'un champ est la valeur imprimée ; le défaut dit ce que le contrôle doit en conclure.
 3. Les lots réunissent 2 ou 3 documents d'un même fournisseur : le total peut manquer d'un document la proportion visée.
+
+## [S12] Odoo et ERPNext en conteneurs, transactions injectées
+
+**En tant que** personne qui découvre la démo
+**je veux** obtenir deux ERP peuplés avec les données du groupe fictif
+**afin de** voir le produit A créer des brouillons dans de vrais ERP différents par BU.
+
+**Produit / contexte :** `demo`, `docker compose` (profil `erp`) — **Issue :** [#26](https://github.com/mazy06/morphic-ai/issues/26)
+
+### Critères d'acceptation (validés à la DoR, 2026-12-10)
+- `docker compose --profile erp up` démarre Odoo 19 (Exemple France, deux BU dans la même société, en comptes analytiques) et ERPNext v16 (Exemple Deutschland), images épinglées par empreinte, secrets générés.
+- `morphic demo inject --from demo/` (commande séparée, choix validé) crée fournisseurs, produits, UO, commandes et réceptions par API, de façon idempotente.
+- `docker compose up` puis `morphic demo generate` et `inject` donnent un groupe complet en moins de 15 minutes, mesuré par un workflow nocturne et manuel (choix validé), hors des PR.
+- Comptes techniques limités : lecture et création de brouillons seulement pour le produit A.
+
+### Règles et exemples
+| Règle | Exemple | Résultat |
+|---|---|---|
+| Une entité, un ERP | `exemple-france` / `exemple-deutschland` | Odoo / ERPNext ; une entité sans ERP configuré est signalée, rien n'est injecté |
+| Rejeu | `inject` lancé deux fois | « créés rien », tout est retrouvé par clé métier |
+| Reprise | injection interrompue après 2 commandes sur 5 | la relance crée les 3 manquantes |
+| Réception partielle | 8 reçus sur 10 commandés | réception de 8, sans reliquat dans Odoo ; commande « à recevoir et facturer » dans ERPNext |
+| Prestation | unité H | service, quantité reçue saisie sur la ligne (Odoo) ou réception sans stock (ERPNext) |
+| Homonymes | deux fournisseurs de même raison sociale | coexistent (série SUP-… dans ERPNext, clé `morphic_ref`) |
+| ERP injoignable ou clé refusée | port fermé, mauvaise clé | code 1, message qui invite à relancer |
+| Dossier non généré | pas de `MANIFEST.json` | refus, code 2 |
+| Compte du produit A | valider une facture, créer une commande | refusé par les droits de l'ERP |
+
+### Hors périmètre
+Déploiement des ERP sur AWS (1e), injection des factures (créées en brouillon par le produit A), taxes sur les commandes, profil `petite-pme` (aucun ERP pour `exemple-pme`).
+
+### Sécurité (STRIDE)
+- **Élévation de privilèges :** compte du produit A limité par l'ERP lui-même (module `morphic_brouillons` dans Odoo, rôle sans droit de validation dans ERPNext), testé sur les vrais ERP.
+- **Divulgation :** clés d'API générées dans le volume des secrets, jamais dans le dépôt (`*-injection.env` ignorés par Git), ports liés à 127.0.0.1.
+
+### Données de test
+Profil `eti-standard`, graine 42 : 543 objets dans Odoo (170 commandes, 792 lignes), 391 dans ERPNext (115 commandes, 538 lignes), comparés sans écart à la vérité terrain.
+
+### Estimation
+3 jours.
+
+### Hypothèses prises (à confirmer)
+1. Clés d'API Odoo sans expiration : démonstration locale uniquement.
+2. API JSON-2 d'Odoo plutôt que XML-RPC (déprécié depuis Odoo 19), voir ADR-0014.
+3. Le catalogue produits est commun au groupe : chaque ERP le reçoit en entier.

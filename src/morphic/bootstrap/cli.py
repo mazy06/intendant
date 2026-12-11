@@ -9,6 +9,7 @@ import typer
 from morphic.bootstrap.services import (
     build_audit_verifier,
     build_demo_generator,
+    build_demo_injector,
     build_llm_gateway,
     build_llm_spending,
     build_pack_services,
@@ -30,7 +31,7 @@ app.add_typer(build_directory_cli(build_pack_services, build_scim_source), name=
 app.add_typer(build_audit_cli(build_audit_verifier), name="audit")
 app.add_typer(build_llm_cli(build_llm_gateway, build_llm_spending), name="llm")
 app.add_typer(build_workflow_cli(build_workflow_services), name="workflow")
-app.add_typer(build_demo_cli(build_demo_generator), name="demo")
+app.add_typer(build_demo_cli(build_demo_generator, build_demo_injector), name="demo")
 
 
 @app.command()

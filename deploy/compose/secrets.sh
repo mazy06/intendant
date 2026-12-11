@@ -5,9 +5,40 @@
 set -eu
 umask 077
 cd /secrets
-[ -f .genere ] && exit 0
-
 hex() { head -c "$1" /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+
+# ERP du profil `erp` (S12) : générés aussi dans un volume créé avant leur arrivée.
+# Les clés d'API d'Odoo sont créées par Odoo lui-même (odoo-init) dans ce même volume.
+if [ ! -f erpnext.env ]; then
+  odoo_db=$(hex 16); odoo_admin=$(hex 12); erpnext_db=$(hex 16); erpnext_admin=$(hex 12)
+  echo "export POSTGRES_PASSWORD=$odoo_db" > odoo-db.env
+  echo "export PASSWORD=$odoo_db ODOO_ADMIN_PASSWORD=$odoo_admin" > odoo.env
+  echo "export MARIADB_ROOT_PASSWORD=$erpnext_db" > erpnext-db.env
+  # Clés d'API des deux comptes techniques d'ERPNext, posées sur les comptes par erpnext-init.
+  injection_key=$(hex 8); injection_secret=$(hex 16); produit_key=$(hex 8); produit_secret=$(hex 16)
+  cat > erpnext.env <<FIN
+export DB_ROOT_PASSWORD=$erpnext_db ADMIN_PASSWORD=$erpnext_admin
+export INJECTION_KEY=$injection_key INJECTION_SECRET=$injection_secret
+export PRODUIT_A_KEY=$produit_key PRODUIT_A_SECRET=$produit_secret
+FIN
+  # À charger sur l'hôte avant `morphic demo inject` (compte d'injection) ou pour le produit A.
+  cat > erpnext-injection.env <<FIN
+export MORPHIC_ERPNEXT_URL=http://localhost:8090
+export MORPHIC_ERPNEXT_API_KEY=$injection_key MORPHIC_ERPNEXT_API_SECRET=$injection_secret
+FIN
+  cat > erpnext-produit-a.env <<FIN
+export MORPHIC_ERPNEXT_URL=http://localhost:8090
+export MORPHIC_ERPNEXT_API_KEY=$produit_key MORPHIC_ERPNEXT_API_SECRET=$produit_secret
+FIN
+  cat > erp-connexion.txt <<FIN
+Odoo (Exemple France) : http://localhost:8069  compte admin / $odoo_admin
+ERPNext (Exemple Deutschland) : http://localhost:8090  compte Administrator / $erpnext_admin
+FIN
+  chown 70 odoo-db.env; chown 100 odoo.env; chown 999 erpnext-db.env; chown 1000 erpnext.env
+  chmod 0400 odoo-db.env odoo.env erpnext-db.env erpnext.env erpnext-*.env erp-connexion.txt
+fi
+
+[ -f .genere ] && exit 0
 
 # Keycloak : administrateur et mot de passe commun des comptes de démonstration.
 admin=$(hex 16); demo=$(hex 8)

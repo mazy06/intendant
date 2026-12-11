@@ -9,6 +9,9 @@ __pycache__/
 reports/
 dist/
 .env
+# Clés d'API des ERP de démonstration copiées depuis le volume des secrets (README, S12)
+/*-injection.env
+/*-produit-a.env
 # Artefacts de travail sur les skills (hors produit)
 skills-tests-workspace/
 skills-packages/

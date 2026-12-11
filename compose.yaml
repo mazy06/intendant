@@ -2,6 +2,7 @@
 #
 #   docker compose up                     interface, API, Keycloak, Postgres + pgvector, Redis
 #   docker compose --profile langfuse up  ... et Langfuse, qui reçoit les traces de l'API
+#   docker compose --profile erp up       ... et Odoo (Exemple France), ERPNext (Exemple Deutschland)
 #
 # Interface : http://localhost:4200. Comptes et mots de passe, générés au premier lancement :
 #   docker compose run --rm secrets cat /secrets/connexion.txt
@@ -233,6 +234,158 @@ services:
       retries: 20
     restart: unless-stopped
 
+  # --- Profil `erp` : Odoo pour Exemple France, ERPNext pour Exemple Deutschland (S12) ---
+  # Données injectées par `morphic demo inject`, voir ADR-0014. Comptes : erp-connexion.txt.
+  odoo-db:
+    profiles: [erp]
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    entrypoint: ["sh", "-c", ". /run/demo/odoo-db.env && exec docker-entrypoint.sh postgres"]
+    environment:
+      POSTGRES_USER: odoo
+      POSTGRES_DB: postgres
+    volumes:
+      - odoo-db-data:/var/lib/postgresql/data
+      - demo-secrets:/run/demo:ro
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "odoo"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  odoo-init:
+    profiles: [erp]
+    image: odoo:19.0-20261203@sha256:bbd1adfd309c51fe0f37bb5393cd7af7daf4b0618abffefea7809659a33d73a0
+    user: root
+    entrypoint: ["sh", "/init/init.sh"]
+    volumes:
+      - odoo-data:/var/lib/odoo
+      - demo-secrets:/secrets
+      - demo-secrets:/run/demo:ro
+      - ./deploy/compose/odoo:/init:ro
+      - ./deploy/compose/odoo/addons:/mnt/extra-addons:ro
+    depends_on:
+      odoo-db: { condition: service_healthy }
+
+  odoo:
+    profiles: [erp]
+    image: odoo:19.0-20261203@sha256:bbd1adfd309c51fe0f37bb5393cd7af7daf4b0618abffefea7809659a33d73a0
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        . /run/demo/odoo.env && exec odoo server --db_host=odoo-db --db_user=odoo
+        --db_password="$$PASSWORD" -d exemple-france --db-filter='^exemple-france$$'
+        --no-database-list --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons
+    ports: ["127.0.0.1:8069:8069"]
+    volumes:
+      - odoo-data:/var/lib/odoo
+      - demo-secrets:/run/demo:ro
+      - ./deploy/compose/odoo/addons:/mnt/extra-addons:ro
+    depends_on:
+      odoo-init: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8069/web/health >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    restart: unless-stopped
+
+  # ERPNext pour Exemple Deutschland : base MariaDB, Redis (cache et files), site initialisé
+  # par erpnext-init, puis serveur, websocket, worker et frontal nginx sur le port 8090.
+  erpnext-db:
+    profiles: [erp]
+    image: mariadb:11.8@sha256:f9c8e1499321d4fef75cd16828bfa6e64a108710ab50c27a27e27812f22afc24
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        . /run/demo/erpnext-db.env && exec docker-entrypoint.sh mariadbd
+        --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+        --skip-character-set-client-handshake --skip-innodb-read-only-compressed
+    volumes:
+      - erpnext-db-data:/var/lib/mysql
+      - demo-secrets:/run/demo:ro
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    restart: unless-stopped
+
+  erpnext-redis:
+    profiles: [erp]
+    image: redis:8-alpine@sha256:2bde1a2433be5f310d1be735ac9024348caee9e03de84e20f17bc324d8c04177
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  erpnext-init:
+    profiles: [erp]
+    image: &erpnext-image frappe/erpnext:v16.63.0@sha256:66f598e3a74c0daf05696974c7c8e96878e022a3d610fab13762e9ba85bc8316
+    entrypoint: ["sh", "/init/init.sh"]
+    volumes:
+      - erpnext-sites:/home/frappe/frappe-bench/sites
+      - demo-secrets:/run/demo:ro
+      - ./deploy/compose/erpnext:/init:ro
+    depends_on:
+      erpnext-db: { condition: service_healthy }
+      erpnext-redis: { condition: service_healthy }
+
+  erpnext:
+    profiles: [erp]
+    image: *erpnext-image
+    volumes: [erpnext-sites:/home/frappe/frappe-bench/sites]
+    depends_on:
+      erpnext-init: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  erpnext-websocket:
+    profiles: [erp]
+    image: *erpnext-image
+    command: ["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]
+    volumes: [erpnext-sites:/home/frappe/frappe-bench/sites]
+    depends_on:
+      erpnext-init: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  erpnext-worker:
+    profiles: [erp]
+    image: *erpnext-image
+    command: ["bench", "worker", "--queue", "long,default,short"]
+    volumes: [erpnext-sites:/home/frappe/frappe-bench/sites]
+    depends_on:
+      erpnext-init: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  erpnext-frontend:
+    profiles: [erp]
+    image: *erpnext-image
+    command: ["nginx-entrypoint.sh"]
+    environment:
+      BACKEND: erpnext:8000
+      SOCKETIO: erpnext-websocket:9000
+      FRAPPE_SITE_NAME_HEADER: exemple-deutschland
+      UPSTREAM_REAL_IP_ADDRESS: 127.0.0.1
+    ports: ["127.0.0.1:8090:8080"]
+    volumes: [erpnext-sites:/home/frappe/frappe-bench/sites]
+    depends_on:
+      erpnext: { condition: service_started }
+      erpnext-websocket: { condition: service_started }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/method/ping >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    restart: unless-stopped
+
 volumes:
   morphic-etat:
   postgres-data:
@@ -240,3 +393,7 @@ volumes:
   clickhouse-data:
   clickhouse-logs:
   minio-data:
+  odoo-db-data:
+  odoo-data:
+  erpnext-db-data:
+  erpnext-sites:
