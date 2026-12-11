@@ -148,6 +148,17 @@ def test_a_relative_folder_cannot_leave_the_pack(tmp_path: Path) -> None:
         readers.open(UO, SourceConfig("depot", SourceKind.FOLDER, {"path": "../ailleurs"}), 1000)
 
 
+def test_a_relative_folder_cannot_go_through_a_symlink(tmp_path: Path) -> None:
+    other = tmp_path / "depot" / "exemple-deutschland"
+    other.mkdir(parents=True)
+    (tmp_path / "depot" / "exemple-france").mkdir()
+    (tmp_path / "depot" / "exemple-france" / "lien").symlink_to(other)
+    source = SourceConfig("depot", SourceKind.FOLDER, {"path": "depot/exemple-france/lien"})
+
+    with pytest.raises(PermissionError, match="lien symbolique"):
+        PackSourceReaders(tmp_path).open(UO, source, 1000)
+
+
 def test_a_relative_folder_is_read_from_the_pack(tmp_path: Path) -> None:
     (tmp_path / "depot").mkdir()
     (tmp_path / "depot" / "a.pdf").write_bytes(b"A")

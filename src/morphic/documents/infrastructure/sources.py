@@ -178,8 +178,8 @@ def _reveal(secret: object) -> str:
 
 
 class PackSourceReaders:
-    """Ouvre la source déclarée. Un dossier relatif l'est par rapport au pack et ne peut
-    pas en sortir (`..`, lien symbolique) ; un dossier absolu est un choix de l'exploitant."""
+    """Ouvre la source déclarée. Un dossier relatif l'est par rapport au pack, sans en
+    sortir ni traverser de lien symbolique ; un dossier absolu ne vient que du groupe."""
 
     def __init__(self, pack_dir: Path) -> None:
         self._pack_dir = pack_dir.resolve()
@@ -189,6 +189,14 @@ class PackSourceReaders:
             return ImapSource(source.name, source.settings, max_bytes)
         declared = Path(str(source.settings["path"]))
         folder = (self._pack_dir / declared).resolve()
-        if not declared.is_absolute() and not folder.is_relative_to(self._pack_dir):
-            raise PermissionError(f"dossier de la source {source.name} hors du pack")
+        if not declared.is_absolute():
+            # La règle des sources vérifie le chemin écrit : il doit être le chemin lu.
+            # Un lien symbolique dans le pack mènerait sinon au dossier d'une autre UO.
+            written = Path(os.path.normpath(self._pack_dir / declared))
+            if not folder.is_relative_to(self._pack_dir):
+                raise PermissionError(f"dossier de la source {source.name} hors du pack")
+            if folder != written:
+                raise PermissionError(
+                    f"dossier de la source {source.name} : lien symbolique refusé"
+                )
         return FolderSource(source.name, folder, max_bytes)
