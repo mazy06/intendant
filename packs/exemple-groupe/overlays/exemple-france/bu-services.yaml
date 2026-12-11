@@ -9,3 +9,9 @@ products:
         approval:                      # circuit propre à la BU (décision de la BU)
           - { up_to: 300, roles: [manager_bu] }
           - { roles: [manager_bu, daf_france] }
+    # Ingestion (S14) : dossier surveillé, relatif au pack ; relevé par `morphic documents ingest`.
+    sources:
+      depot:
+        kind: dossier
+        path: depot/exemple-france/bu-services
+        quota_per_hour: 50

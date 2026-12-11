@@ -34,3 +34,25 @@ Le groupe ajuste les types du produit (seuil de confiance et plafond de la factu
 uv run morphic documents types packs/exemple-groupe --ou exemple-deutschland/bu-equipements
 ```
 
+
+## Sources de documents (produit A)
+
+La BU Services France relève le dossier `depot/exemple-france/bu-services` du pack (au plus 50 documents par heure). Un fichier déposé est classé ensuite dans `traites/`, `refuses/` ou `ignores/` ; au-delà du quota, il reste en place jusqu'à la relève suivante.
+
+```bash
+uv run morphic documents ingest packs/exemple-groupe --ou exemple-france/bu-services
+```
+
+Une boîte IMAP se déclare de la même façon ; son mot de passe est une référence de secret :
+
+```yaml
+products:
+  documents:
+    sources:
+      boite:
+        kind: imap
+        host: imap.exemple-industries.test
+        user: factures-fr
+        password: env://IMAP_FACTURES_FR
+        quota_per_hour: 100
+```

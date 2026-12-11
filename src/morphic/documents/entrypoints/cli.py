@@ -1,5 +1,6 @@
 """Commandes `documents types` et `documents check` : catalogue des types de document d'une
-UO et vérification d'un document (JSON) contre les champs de son type.
+UO et vérification d'un document (JSON) contre les champs de son type. `documents ingest` :
+relève des sources d'une UO ; `documents worker` : traitement des documents admis.
 
 Codes de sortie : 0 succès, 1 types invalides ou document non conforme, 2 entrée
 inutilisable (pack illisible ou invalide, UO ou type inconnu, fichier illisible).
@@ -10,7 +11,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Protocol
 
 import typer
 
@@ -20,16 +21,35 @@ from morphic.documents.public import (
     DocumentsError,
     DocumentType,
     DocumentTypeCatalog,
+    IngestionReport,
+    IngestSources,
     InvalidDocumentTypesError,
 )
 
 CatalogFactory = Callable[[Path], DocumentTypeCatalog]
+
+
+class IngestionRuntime(Protocol):
+    @property
+    def ingest(self) -> IngestSources: ...
+
+    @property
+    def redis_url(self) -> str: ...
+
+    def run_worker(self, *, burst: bool) -> int: ...
+
+    def close(self) -> None: ...
+
+
+IngestionFactory = Callable[[Path], IngestionRuntime]
 EXIT_INVALID = 1
 EXIT_UNUSABLE_INPUT = 2
 OU_HELP = "Chemin de l'UO, par exemple exemple-france/bu-services ; vide pour le groupe"
 
 
-def build_documents_cli(catalog_for: CatalogFactory) -> typer.Typer:
+def build_documents_cli(
+    catalog_for: CatalogFactory, ingestion_for: IngestionFactory | None = None
+) -> typer.Typer:
     cli = typer.Typer(
         help="Produit A : types de document déclarés dans le pack.", no_args_is_help=True
     )
@@ -64,7 +84,61 @@ def build_documents_cli(catalog_for: CatalogFactory) -> typer.Typer:
             raise typer.Exit(EXIT_INVALID)
         typer.echo(f"Document conforme au type {type_}")
 
+    if ingestion_for is not None:
+        _ingestion_commands(cli, ingestion_for)
     return cli
+
+
+def _ingestion_commands(cli: typer.Typer, ingestion_for: IngestionFactory) -> None:
+    @cli.command()
+    def ingest(
+        pack: Annotated[Path, typer.Argument(help="Dossier du pack client")],
+        ou: Annotated[str, typer.Option(help=OU_HELP)],
+    ) -> None:
+        """Relève une fois les sources de l'UO (dossiers, boîtes IMAP).
+
+        Code 1 si une source est injoignable (les autres sont relevées quand même).
+        """
+        runtime = _run(lambda: ingestion_for(pack))
+        try:
+            report = _run(lambda: runtime.ingest.execute(ou))
+        finally:
+            runtime.close()
+        _show_report(report)
+        if report.errors:
+            raise typer.Exit(EXIT_INVALID)
+
+    @cli.command()
+    def worker(
+        pack: Annotated[Path, typer.Argument(help="Dossier du pack client")],
+        burst: Annotated[  # noqa: FBT002 (option booléenne --burst, imposée par Typer)
+            bool, typer.Option(help="S'arrête quand la file est vide")
+        ] = False,
+    ) -> None:
+        """Démarre le traitement `document_recu` de chaque document admis (file Redis)."""
+        runtime = _run(lambda: ingestion_for(pack))
+        try:
+            if not runtime.redis_url:
+                typer.echo(
+                    "Erreur : MORPHIC_REDIS_URL absent ; sans file, `ingest` traite aussitôt",
+                    err=True,
+                )
+                raise typer.Exit(EXIT_UNUSABLE_INPUT)
+            done = _run(lambda: runtime.run_worker(burst=burst))
+        finally:
+            runtime.close()
+        typer.echo(f"{done} document(s) traité(s)")
+
+
+def _show_report(report: IngestionReport) -> None:
+    for source in sorted(set(report.by_source) | set(report.errors)):
+        if source in report.errors:
+            typer.echo(f"{source} : injoignable ({report.errors[source]})", err=True)
+            continue
+        counts = report.counts(source)
+        typer.echo(f"{source} : " + ", ".join(f"{n} {o}" for o, n in sorted(counts.items())))
+    if not report.by_source and not report.errors:
+        typer.echo("Aucune source déclarée pour cette UO")
 
 
 def _run[T](action: Callable[[], T]) -> T:

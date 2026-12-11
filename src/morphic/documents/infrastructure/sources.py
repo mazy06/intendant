@@ -1,0 +1,173 @@
+"""Adaptateurs des sources : dossier surveillé et boîte IMAP.
+
+Dossier : les fichiers ordinaires à la racine sont relevés (ni sous-dossiers, ni fichiers
+cachés, ni liens symboliques) ; un fichier classé est déplacé dans `traites/`, `refuses/`
+ou `ignores/` ; un fichier en attente reste en place.
+
+IMAP : les messages non lus sont lus sans les marquer (`BODY.PEEK`) ; chaque pièce
+jointe devient un fichier. À la fermeture, un message est marqué lu si aucune de ses
+pièces jointes n'est en attente ni restée sans issue ; un message dont une pièce a été
+refusée reçoit aussi le mot-clé `morphic-refuse`.
+"""
+
+from __future__ import annotations
+
+import email
+import email.policy
+import imaplib
+import re
+import shutil
+import ssl
+from collections.abc import Iterator, Mapping
+from pathlib import Path
+from typing import Any
+
+from morphic.documents.application.ports import Settlement, SourceReader
+from morphic.documents.domain.ingestion import IncomingFile, SourceConfig, SourceKind
+
+FOLDERS: Mapping[str, str] = {"traite": "traites", "refuse": "refuses", "ignore": "ignores"}
+REFUSED_KEYWORD = "morphic-refuse"
+_SIZE = re.compile(rb"RFC822\.SIZE (\d+)")
+
+
+class FolderSource:
+    def __init__(self, name: str, root: Path, max_bytes: int) -> None:
+        if not root.is_dir():
+            raise FileNotFoundError(f"dossier de la source {name} introuvable")
+        self._name = name
+        self._root = root
+        self._max_bytes = max_bytes
+
+    def read(self) -> Iterator[IncomingFile]:
+        for path in sorted(self._root.iterdir()):
+            if path.name.startswith(".") or path.is_symlink() or not path.is_file():
+                continue
+            size = path.stat().st_size
+            content = path.read_bytes() if size <= self._max_bytes else b""
+            yield IncomingFile(self._name, path.name, path.name, content, size)
+
+    def settle(self, file: IncomingFile, outcome: Settlement) -> None:
+        if outcome == "attente":
+            return
+        target = self._root / FOLDERS[outcome]
+        target.mkdir(exist_ok=True)
+        destination = target / file.reference
+        counter = 1
+        while destination.exists():  # deux factures du même nom : on garde les deux
+            destination = (
+                target / f"{Path(file.reference).stem}-{counter}{Path(file.reference).suffix}"
+            )
+            counter += 1
+        shutil.move(self._root / file.reference, destination)
+
+    def close(self) -> None:
+        return None
+
+
+class ImapSource:
+    def __init__(self, name: str, settings: Mapping[str, Any], max_bytes: int) -> None:
+        self._name = name
+        self._max_bytes = max_bytes
+        self._mailbox = str(settings.get("mailbox", "INBOX"))
+        try:
+            self._client = _connect(settings)
+        except OSError as error:
+            raise ConnectionError(f"boîte {name} : serveur injoignable") from error
+        try:
+            self._client.login(str(settings["user"]), _reveal(settings["password"]))
+            self._check(self._client.select(self._mailbox))
+        except imaplib.IMAP4.error as error:
+            self._client.logout()
+            raise ConnectionRefusedError(f"boîte {name} : connexion refusée") from error
+        self._expected: dict[str, int] = {}
+        self._outcomes: dict[str, list[Settlement]] = {}
+
+    def read(self) -> Iterator[IncomingFile]:
+        status, data = self._client.uid("SEARCH", "UNSEEN")
+        self._check((status, data))
+        for uid in (data[0] or b"").decode().split():
+            files = self._attachments(uid)
+            self._expected[uid], self._outcomes[uid] = len(files), []
+            yield from files
+
+    def settle(self, file: IncomingFile, outcome: Settlement) -> None:
+        self._outcomes[file.reference.split("/", 1)[0]].append(outcome)
+
+    def close(self) -> None:
+        try:
+            for uid, outcomes in self._outcomes.items():
+                if "attente" in outcomes or len(outcomes) < self._expected[uid]:
+                    continue  # une pièce reste à prendre : le message reste non lu
+                self._client.uid("STORE", uid, "+FLAGS", "(\\Seen)")
+                if "refuse" in outcomes:
+                    self._client.uid("STORE", uid, "+FLAGS", f"({REFUSED_KEYWORD})")
+        finally:
+            self._client.logout()
+
+    def _attachments(self, uid: str) -> list[IncomingFile]:
+        reference = uid
+        size = self._size(uid)
+        if size > self._max_bytes * 2:  # message trop gros pour contenir une pièce admissible
+            return [IncomingFile(self._name, f"{reference}/0", "message", b"", size)]
+        status, data = self._client.uid("FETCH", uid, "(BODY.PEEK[])")
+        self._check((status, data))
+        raw = next(part[1] for part in data if isinstance(part, tuple))
+        message = email.message_from_bytes(raw, policy=email.policy.default)
+        sender = str(message.get("From", ""))
+        return [
+            IncomingFile(
+                self._name,
+                f"{reference}/{index}",
+                part.get_filename() or "piece",
+                payload,
+                sender=sender,
+            )
+            for index, part in enumerate(message.iter_attachments(), start=1)
+            if isinstance(payload := part.get_payload(decode=True), bytes)
+        ]
+
+    def _size(self, uid: str) -> int:
+        status, data = self._client.uid("FETCH", uid, "(RFC822.SIZE)")
+        self._check((status, data))
+        found = _SIZE.search(data[0] if isinstance(data[0], bytes) else b"")
+        return int(found[1]) if found else 0
+
+    def _check(self, response: tuple[str, Any]) -> None:
+        if response[0] != "OK":
+            raise ConnectionError(f"boîte {self._name} : réponse {response[0]}")
+
+
+def _connect(settings: Mapping[str, Any]) -> imaplib.IMAP4:
+    host, tls = str(settings["host"]), str(settings.get("tls", "implicite"))
+    context = ssl.create_default_context()
+    if tls == "implicite":
+        return imaplib.IMAP4_SSL(
+            host, int(settings.get("port", 993)), ssl_context=context, timeout=30
+        )
+    client = imaplib.IMAP4(host, int(settings.get("port", 143)), timeout=30)
+    if tls == "starttls":
+        client.starttls(context)
+    return client
+
+
+def _reveal(secret: object) -> str:
+    """Valeur d'un secret résolu (`SecretValue`) ou d'un texte ; jamais journalisée."""
+    reveal = getattr(secret, "reveal", None)
+    return str(reveal() if callable(reveal) else secret)
+
+
+class PackSourceReaders:
+    """Ouvre la source déclarée. Un dossier relatif l'est par rapport au pack et ne peut
+    pas en sortir (`..`, lien symbolique) ; un dossier absolu est un choix de l'exploitant."""
+
+    def __init__(self, pack_dir: Path) -> None:
+        self._pack_dir = pack_dir.resolve()
+
+    def open(self, org_unit: str, source: SourceConfig, max_bytes: int) -> SourceReader:  # noqa: ARG002 (port)
+        if source.kind is SourceKind.IMAP:
+            return ImapSource(source.name, source.settings, max_bytes)
+        declared = Path(str(source.settings["path"]))
+        folder = (self._pack_dir / declared).resolve()
+        if not declared.is_absolute() and not folder.is_relative_to(self._pack_dir):
+            raise PermissionError(f"dossier de la source {source.name} hors du pack")
+        return FolderSource(source.name, folder, max_bytes)

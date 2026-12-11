@@ -19,6 +19,13 @@ from morphic.demo.infrastructure.files import JsonFilesDatasetWriter
 from morphic.demo.infrastructure.odoo import OdooClient, OdooInjector
 from morphic.demo.infrastructure.rendering import PdfDocumentRenderer
 from morphic.demo.public import ErpInjector, GenerateDemoGroup, InjectDemoGroup
+from morphic.documents.application.ingestion import (
+    DOCUMENT_WORKFLOW,
+    OPTIONAL_INPUTS,
+    RECORD_STEP,
+    WAIT_STEP,
+    WORKFLOW_INPUTS,
+)
 from morphic.documents.infrastructure.fields_schema import JsonSchemaFieldsChecker
 from morphic.documents.infrastructure.pack import DocumentTypesPackRule, PackDocumentTypes
 from morphic.documents.public import DocumentTypeCatalog
@@ -185,6 +192,9 @@ def build_workflow_services(
         LangGraphRunner,
         UuidRunIds,
     )
+    from morphic.socle.orchestration.infrastructure.waiting_graph import (  # noqa: PLC0415
+        waiting_definition,
+    )
 
     env = os.environ if environ is None else environ
     otel = tracer_provider if tracer_provider is not None else _tracer_provider(env)
@@ -195,7 +205,13 @@ def build_workflow_services(
     resolve = build_pack_services(pack_dir, env, otel).resolve
     store = _workflow_store(pack_dir, env)
     runner = LangGraphRunner(
-        {WORKFLOW: approbation_definition(PackApprovalPolicy(resolve))},
+        {
+            WORKFLOW: approbation_definition(PackApprovalPolicy(resolve)),
+            # Produit A (S14) : document reçu, enregistré, en attente de son extraction.
+            DOCUMENT_WORKFLOW: waiting_definition(
+                DOCUMENT_WORKFLOW, RECORD_STEP, WAIT_STEP, WORKFLOW_INPUTS, OPTIONAL_INPUTS
+            ),
+        },
         StepJournal(audit, tracer),
         store.saver,
     )

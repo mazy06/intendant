@@ -6,6 +6,7 @@ from typing import Annotated
 
 import typer
 
+from morphic.bootstrap.ingestion import build_ingestion_services
 from morphic.bootstrap.services import (
     build_audit_verifier,
     build_demo_generator,
@@ -34,7 +35,9 @@ app.add_typer(build_audit_cli(build_audit_verifier), name="audit")
 app.add_typer(build_llm_cli(build_llm_gateway, build_llm_spending), name="llm")
 app.add_typer(build_workflow_cli(build_workflow_services), name="workflow")
 app.add_typer(build_demo_cli(build_demo_generator, build_demo_injector), name="demo")
-app.add_typer(build_documents_cli(build_document_catalog), name="documents")
+app.add_typer(
+    build_documents_cli(build_document_catalog, build_ingestion_services), name="documents"
+)
 
 
 @app.command()

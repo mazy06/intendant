@@ -1,0 +1,130 @@
+"""Composition de l'ingestion des documents (produit A, S14).
+
+Redis si `MORPHIC_REDIS_URL` est défini (registre partagé et file Arq traitée par
+`morphic documents worker`), sinon SQLite dans le pack et traitement aussitôt relevé.
+S3 si `MORPHIC_S3_ENDPOINT` est défini (`MORPHIC_S3_ACCESS_KEY`, `MORPHIC_S3_SECRET_KEY`,
+`MORPHIC_S3_BUCKET`), sinon disque dans le pack.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from morphic.bootstrap.services import (
+    AUDIT_LOG,
+    audit_actor,
+    build_pack_services,
+    build_workflow_services,
+)
+from morphic.documents.application.ports import DocumentStore, IngestionLedger, IngestionQueue
+from morphic.documents.infrastructure.ledger import SqliteIngestionLedger
+from morphic.documents.infrastructure.pack_ingestion import PackIngestionConfig
+from morphic.documents.infrastructure.pages import PdfiumPageCounter
+from morphic.documents.infrastructure.sources import PackSourceReaders
+from morphic.documents.infrastructure.storage import FileSystemDocumentStore
+from morphic.documents.public import IngestSources, ProcessIngestionJob
+from morphic.socle.audit.infrastructure.jsonl_log import JsonlAuditLog
+from morphic.socle.audit.infrastructure.jsonl_log import SystemClock as AuditClock
+from morphic.socle.audit.public import AuditRecorder
+
+DOCUMENTS_PRODUCT = "documents"
+LOCAL_LEDGER = Path(".morphic") / "ingestion.sqlite"
+LOCAL_STORE = Path(".morphic") / "documents"
+DEFAULT_BUCKET = "morphic-documents"
+
+
+@dataclass
+class IngestionServices:
+    ingest: IngestSources
+    process: ProcessIngestionJob
+    redis_url: str  # vide : pas de file, chaque document est traité aussitôt relevé
+    _closers: list[Callable[[], None]] = field(default_factory=list)
+
+    def run_worker(self, *, burst: bool) -> int:
+        """Traite la file ; rend le nombre de documents traités."""
+        from morphic.documents.infrastructure.runtime import arq_worker  # noqa: PLC0415
+
+        worker = arq_worker(self.redis_url, self.process, burst=burst)
+        worker.run()
+        return int(worker.jobs_complete)
+
+    def close(self) -> None:
+        for close in reversed(self._closers):
+            close()
+
+
+def build_ingestion_services(
+    pack_dir: Path, environ: Mapping[str, str] | None = None
+) -> IngestionServices:
+    # Imports différés : Arq, MinIO et LangGraph ne servent qu'à ces commandes.
+    from morphic.documents.infrastructure.runtime import (  # noqa: PLC0415
+        InlineIngestionQueue,
+        LoggingQuotaAlerts,
+        OrchestrationRunStarter,
+        SocleIngestionAudit,
+        SystemClock,
+    )
+
+    env = os.environ if environ is None else environ
+    workflows = build_workflow_services(pack_dir, env)
+    audit = SocleIngestionAudit(
+        AuditRecorder(
+            JsonlAuditLog(pack_dir / AUDIT_LOG), AuditClock(), audit_actor(env), DOCUMENTS_PRODUCT
+        )
+    )
+    process = ProcessIngestionJob(OrchestrationRunStarter(workflows.start), audit)
+    closers: list[Callable[[], None]] = [workflows.close]
+    redis_url = env.get("MORPHIC_REDIS_URL", "").strip()
+    ledger: IngestionLedger
+    queue: IngestionQueue
+    if redis_url:
+        ledger, queue = _redis(redis_url, closers)
+    else:
+        sqlite_ledger = SqliteIngestionLedger(pack_dir / LOCAL_LEDGER)
+        closers.append(sqlite_ledger.close)
+        ledger, queue = sqlite_ledger, InlineIngestionQueue(process)
+    ingest = IngestSources(
+        PackIngestionConfig(build_pack_services(pack_dir, env).runtime),
+        PackSourceReaders(pack_dir),
+        PdfiumPageCounter(),
+        _store(pack_dir, env),
+        ledger,
+        queue,
+        audit,
+        LoggingQuotaAlerts(),
+        SystemClock(),
+    )
+    return IngestionServices(ingest, process, redis_url, closers)
+
+
+def _redis(url: str, closers: list[Callable[[], None]]) -> tuple[IngestionLedger, IngestionQueue]:
+    import redis  # noqa: PLC0415
+
+    from morphic.documents.infrastructure.ledger import RedisIngestionLedger  # noqa: PLC0415
+    from morphic.documents.infrastructure.runtime import ArqIngestionQueue  # noqa: PLC0415
+
+    client = redis.Redis.from_url(url)
+    closers.append(client.close)
+    queue = ArqIngestionQueue(url)
+    closers.append(queue.close)
+    return RedisIngestionLedger(client), queue
+
+
+def _store(pack_dir: Path, env: Mapping[str, str]) -> DocumentStore:
+    endpoint = env.get("MORPHIC_S3_ENDPOINT", "").strip()
+    if not endpoint:
+        return FileSystemDocumentStore(pack_dir / LOCAL_STORE)
+    from minio import Minio  # noqa: PLC0415
+
+    from morphic.documents.infrastructure.storage import S3DocumentStore  # noqa: PLC0415
+
+    client = Minio(
+        endpoint.split("://", 1)[-1],
+        access_key=env.get("MORPHIC_S3_ACCESS_KEY"),
+        secret_key=env.get("MORPHIC_S3_SECRET_KEY"),
+        secure=endpoint.startswith("https://"),
+    )
+    return S3DocumentStore(client, env.get("MORPHIC_S3_BUCKET", DEFAULT_BUCKET))

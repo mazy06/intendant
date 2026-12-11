@@ -234,6 +234,59 @@ services:
       retries: 20
     restart: unless-stopped
 
+  # --- Profil `documents` : ingestion des documents du produit A (S14) -------------------
+  # Stockage objet des documents admis, distinct de celui de Langfuse : le compte de
+  # Morphic n'a accès qu'à ses documents. Le worker démarre un traitement par document.
+
+  documents-s3:
+    profiles: [documents]
+    image: cgr.dev/chainguard/minio@sha256:f0c756e741c11dc1f85618403c28c39915cd5618ce41437aac80dfdfc4579d6d
+    entrypoint: ["sh", "-c", ". /run/demo/documents-s3.env && mkdir -p /data/morphic-documents && exec minio server --address :9000 /data"]
+    environment:
+      MINIO_ROOT_USER: morphic-documents
+    volumes:
+      - documents-s3-data:/data
+      - demo-secrets:/run/demo:ro
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  documents-worker:
+    profiles: [documents]
+    image: morphic:local
+    entrypoint: ["sh", "-c", ". /run/demo/documents.env && exec morphic documents worker packs/exemple-groupe"]
+    environment:
+      MORPHIC_DATABASE_URL: postgresql://morphic@postgres:5432/morphic
+      MORPHIC_REDIS_URL: redis://redis:6379
+      MORPHIC_S3_ENDPOINT: http://documents-s3:9000
+      MORPHIC_S3_ACCESS_KEY: morphic-documents
+      MORPHIC_S3_BUCKET: morphic-documents
+      MORPHIC_ACTOR: local:demo
+    volumes:
+      - morphic-etat:/app/packs/exemple-groupe/.morphic
+      - documents-depot:/app/packs/exemple-groupe/depot
+      - demo-secrets:/run/demo:ro
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      documents-s3: { condition: service_healthy }
+    healthcheck: { disable: true }  # pas d'API HTTP : la sonde de l'image ne s'applique pas
+    restart: unless-stopped
+
+  # Serveur de messagerie de test (SMTP 3025, IMAP 3143), sans authentification : il sert
+  # la suite de contrat de la boîte IMAP. Jamais exposé hors de la machine.
+  greenmail:
+    profiles: [documents]
+    image: greenmail/standalone:2.1.5@sha256:8a2024725c7b1ce8f720644bccb6f237781992a8cbf283023446eb7d29326ad0
+    ports: ["127.0.0.1:3025:3025", "127.0.0.1:3143:3143"]
+    restart: unless-stopped
+
   # --- Profil `erp` : Odoo pour Exemple France, ERPNext pour Exemple Deutschland (S12) ---
   # Données injectées par `morphic demo inject`, voir ADR-0014. Comptes : erp-connexion.txt.
   odoo-db:
@@ -393,6 +446,8 @@ volumes:
   clickhouse-data:
   clickhouse-logs:
   minio-data:
+  documents-s3-data:
+  documents-depot:
   odoo-db-data:
   odoo-data:
   erpnext-db-data:

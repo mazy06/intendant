@@ -2,10 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Any, Protocol
+from collections.abc import Iterable, Mapping
+from datetime import datetime
+from typing import Any, Literal, Protocol
 
 from morphic.documents.domain.document_type import DeclaredTypes
+from morphic.documents.domain.ingestion import (
+    IncomingFile,
+    IngestionConfig,
+    IngestionJob,
+    SourceConfig,
+)
+
+Settlement = Literal["traite", "refuse", "ignore", "attente"]
 
 
 class DocumentTypeSource(Protocol):
@@ -23,4 +32,87 @@ class FieldsChecker(Protocol):
         self, schema: Mapping[str, Any], document: Mapping[str, Any]
     ) -> tuple[str, ...]:
         """Un message par champ en défaut, qui nomme le champ ; jamais sa valeur."""
+        ...
+
+
+class Clock(Protocol):
+    def now(self) -> datetime:
+        """Instant courant, en UTC."""
+        ...
+
+
+class IngestionConfigSource(Protocol):
+    def for_unit(self, org_unit: str) -> IngestionConfig:
+        """Bornes et sources de l'UO, secrets résolus. Lève `DocumentsError`."""
+        ...
+
+
+class SourceReader(Protocol):
+    """Une source ouverte : on lit ses fichiers, on classe chacun, puis on la ferme."""
+
+    def read(self) -> Iterable[IncomingFile]: ...
+
+    def settle(self, file: IncomingFile, outcome: Settlement) -> None:
+        """`traite` et `refuse`/`ignore` : le fichier quitte la source (ou est marqué) ;
+        `attente` : il y reste, pour la relève suivante."""
+        ...
+
+    def close(self) -> None: ...
+
+
+class SourceReaders(Protocol):
+    def open(self, org_unit: str, source: SourceConfig, max_bytes: int) -> SourceReader:
+        """Lève `OSError` si la source est injoignable. Un fichier de plus de `max_bytes`
+        n'est pas chargé : son contenu est vide et sa taille annoncée (`IncomingFile.size`)."""
+        ...
+
+
+class PageCounter(Protocol):
+    def pages(self, content: bytes) -> int | None:
+        """Nombre de pages d'un PDF, sans rendu ; `None` s'il est illisible."""
+        ...
+
+
+class DocumentStore(Protocol):
+    def put(self, key: str, content: bytes, mime: str) -> None:
+        """Lève `OSError` si le stockage est indisponible."""
+        ...
+
+
+class IngestionLedger(Protocol):
+    """Empreintes déjà prises en charge et compteurs horaires, partagés entre relèves."""
+
+    def claim(self, org_unit: str, fingerprint: str) -> bool:
+        """Réserve l'empreinte dans l'UO ; `False` si elle l'était déjà (doublon). Atomique."""
+        ...
+
+    def release(self, org_unit: str, fingerprint: str) -> None: ...
+
+    def reserve(
+        self, org_unit: str, source: str, slot: str, source_quota: int, unit_quota: int
+    ) -> bool:
+        """Compte un document dans la fenêtre `slot` si la source et l'UO sont sous leur
+        quota ; `False` sinon, sans rien compter. Atomique."""
+        ...
+
+
+class IngestionQueue(Protocol):
+    def enqueue(self, job: IngestionJob) -> None:
+        """Lève `OSError` si la file est indisponible."""
+        ...
+
+
+class IngestionAudit(Protocol):
+    def record(self, action: str, org_unit: str, *, outcome: str, resource: str = "") -> None:
+        """Ni contenu ni nom de fichier : `resource` vaut `<source>/<empreinte>`."""
+        ...
+
+
+class QuotaAlerts(Protocol):
+    def quota_reached(self, org_unit: str, source: str) -> None: ...
+
+
+class DocumentRunStarter(Protocol):
+    def start(self, org_unit: str, inputs: dict[str, str]) -> str:
+        """Démarre le traitement `document_recu` ; rend son identifiant."""
         ...

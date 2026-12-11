@@ -38,6 +38,15 @@ FIN
   chmod 0400 odoo-db.env odoo.env erpnext-db.env erpnext.env erpnext-*.env erp-connexion.txt
 fi
 
+# Ingestion des documents, profil `documents` (S14) : même logique que les ERP.
+if [ ! -f documents.env ]; then
+  documents_s3=$(hex 24)
+  echo "export MINIO_ROOT_PASSWORD=$documents_s3" > documents-s3.env
+  echo "export MORPHIC_S3_SECRET_KEY=$documents_s3" > documents.env
+  chown 65532 documents-s3.env; chown 10001 documents.env
+  chmod 0400 documents-s3.env documents.env
+fi
+
 [ -f .genere ] && exit 0
 
 # Keycloak : administrateur et mot de passe commun des comptes de démonstration.

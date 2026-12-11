@@ -12,6 +12,11 @@ products:
   documents:
     auto_validate_threshold: 1.0
     max_auto_amount: 0
+    # Bornes de l'ingestion (S14) : au-delà, refus (taille, pages) ou attente (quota).
+    ingestion:
+      max_size_mb: 20
+      max_pages: 50
+      quota_per_hour: 200
     # Types livrés avec le produit (S13). Champs : modèle canonique du noyau partagé
     # (morphic.shared_kernel.documents). Prudents : rien ne se valide sans humain.
     types:

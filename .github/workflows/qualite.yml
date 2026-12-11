@@ -29,10 +29,31 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # Ingestion des documents (S14) : file et registre Redis, boîte IMAP de test.
+      redis:
+        image: redis:8-alpine@sha256:2bde1a2433be5f310d1be735ac9024348caee9e03de84e20f17bc324d8c04177
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+      greenmail:
+        image: greenmail/standalone:2.1.5@sha256:8a2024725c7b1ce8f720644bccb6f237781992a8cbf283023446eb7d29326ad0
+        ports:
+          - 3025:3025
+          - 3143:3143
     env:
       SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       MORPHIC_TEST_DATABASE_URL: postgresql://morphic@localhost:5432/morphic
+      MORPHIC_TEST_REDIS_URL: redis://localhost:6379
+      MORPHIC_TEST_IMAP_HOST: localhost
+      MORPHIC_TEST_IMAP_PORT: "3143"
+      MORPHIC_TEST_IMAP_SMTP_PORT: "3025"
+      MORPHIC_TEST_S3_ENDPOINT: http://localhost:9000
+      MORPHIC_TEST_S3_ACCESS_KEY: morphic
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -55,6 +76,24 @@ jobs:
 
       - name: Architecture
         run: make arch
+
+      # MinIO demande des arguments, qu'un conteneur de service ne peut pas recevoir.
+      - name: Stockage S3 et boîte IMAP de test
+        run: |
+          secret="$(openssl rand -hex 16)"
+          echo "::add-mask::$secret"
+          echo "MORPHIC_TEST_S3_SECRET_KEY=$secret" >> "$GITHUB_ENV"
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=morphic -e MINIO_ROOT_PASSWORD="$secret" \
+            cgr.dev/chainguard/minio@sha256:f0c756e741c11dc1f85618403c28c39915cd5618ce41437aac80dfdfc4579d6d \
+            server /data
+          for _ in $(seq 60); do
+            curl -fsS http://localhost:9000/minio/health/ready >/dev/null 2>&1 \
+              && (echo > /dev/tcp/localhost/3143) 2>/dev/null && exit 0
+            sleep 1
+          done
+          echo "MinIO ou GreenMail ne répond pas" >&2; exit 1
+        shell: bash
 
       - name: Tests et rapports
         run: make reports
