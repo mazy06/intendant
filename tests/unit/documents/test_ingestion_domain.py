@@ -85,6 +85,20 @@ def test_a_tiny_attachment_is_ignored_not_refused() -> None:
     assert (result.verdict, result.reason) == ("ignore", "trop petit pour être un document")
 
 
+def test_a_small_structured_einvoice_is_admitted() -> None:
+    """Non-régression S15 : une facture électronique XML pèse souvent moins de 10 Ko."""
+    xml = b"<?xml version='1.0'?><rsm:CrossIndustryInvoice>" + b"x" * 3000
+
+    assert screen(_file(xml, "facture.xml"), LIMITS, pages=None) == Screening.admitted(Mime.XML)
+
+
+def test_a_small_text_pdf_is_admitted() -> None:
+    """Non-régression S15 : les PDF texte du générateur pèsent environ 2,5 Ko."""
+    pdf = b"%PDF-1.7\n" + b"x" * 2500
+
+    assert screen(_file(pdf, "facture.pdf"), LIMITS, pages=1) == Screening.admitted(Mime.PDF)
+
+
 def test_pages_are_only_required_for_a_pdf() -> None:
     xml = b"<?xml version='1.0'?>" + b"x" * MIN_USEFUL_BYTES
 
