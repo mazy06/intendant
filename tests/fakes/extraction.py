@@ -9,9 +9,8 @@ from decimal import Decimal
 
 from intendant.documents.application.errors import ExtractionUnavailableError
 from intendant.documents.application.extraction import ExtractionReply
-from intendant.documents.application.ports import DEFAULT_EXTRACTION_CONTEXT, ExtractionContext
 from intendant.documents.domain.document_type import DocumentType
-from intendant.documents.domain.extraction import Box
+from intendant.documents.domain.extraction import DEFAULT_EXTRACTION_CONTEXT, Box, ExtractionContext
 
 
 @dataclass(frozen=True, slots=True)

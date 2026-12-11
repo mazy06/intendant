@@ -26,6 +26,7 @@ from intendant.documents.application.ingestion import (
     WAIT_STEP,
     WORKFLOW_INPUTS,
 )
+from intendant.documents.application.validation import DECISION_STEP, pending_pieces
 from intendant.documents.domain.pdf_lot import LOT_AMBIGU
 from intendant.documents.infrastructure.fields_schema import JsonSchemaFieldsChecker
 from intendant.documents.infrastructure.pack import (
@@ -231,7 +232,7 @@ def build_workflow_services(
     )
     resolve = build_pack_services(pack_dir, env, otel).resolve
     store = _workflow_store(pack_dir, env)
-    lecture, extraction, controles = _document_steps(pack_dir, env, otel)
+    lecture, extraction, controles, decision = _document_steps(pack_dir, env, otel)
     runner = LangGraphRunner(
         {
             WORKFLOW: approbation_definition(PackApprovalPolicy(resolve)),
@@ -245,7 +246,8 @@ def build_workflow_services(
                 OPTIONAL_INPUTS,
                 step=lecture,
                 followup=extraction,
-                following=(controles,),
+                following=(controles, decision),
+                review_waits=(VALIDATION_WAIT_STEP, CONTROLS_REVIEW_STEP),
             ),
         },
         StepJournal(audit, tracer),
@@ -258,16 +260,19 @@ def build_workflow_services(
         inspect_runs=runner.inspect_runs,
         inspect_run=runner.inspect_run,
         close=store.close,
+        lock=store.lock,
+        resume_review=runner.resume_review,
     )
 
 
 def _document_steps(
     pack_dir: Path, env: Mapping[str, str], otel: TracerProvider
-) -> tuple[ProductStep, ProductStep, ProductStep]:
+) -> tuple[ProductStep, ProductStep, ProductStep, ProductStep]:
     """Les étapes produit délèguent le traitement au contexte documents."""
     from intendant.bootstrap.ingestion import (  # noqa: PLC0415 (cycle de composition)
         build_document_controls,
         build_document_extraction,
+        build_document_validation,
         build_einvoice_reading,
     )
 
@@ -280,6 +285,7 @@ def _document_steps(
     reading = build_einvoice_reading(pack_dir, env)
     extraction = build_document_extraction(pack_dir, env)
     controls = build_document_controls(pack_dir, env)
+    validation = build_document_validation(pack_dir, env)
     tracer = OtelTracer(otel, product="documents")
     destinations = {
         Next.CONTROLS: CONTROLS_STEP,
@@ -306,14 +312,23 @@ def _document_steps(
     def check(org_unit: str, inputs: Mapping[str, str], previous: Mapping[str, Any]) -> StepResult:
         with tracer.span("documents.controles", org_unit):
             data = controls.execute(org_unit, inputs["empreinte"], previous)
-        outcome = data["bilan_controles"]
-        wait = VALIDATION_WAIT_STEP if outcome == "conforme" else CONTROLS_REVIEW_STEP
-        return StepResult(outcome, wait, data)
+        return StepResult(data["bilan_controles"], DECISION_STEP, data)
+
+    def decide(org_unit: str, inputs: Mapping[str, str], previous: Mapping[str, Any]) -> StepResult:
+        with tracer.span("documents.validation", org_unit):
+            data = validation.propose(org_unit, inputs["empreinte"], previous)
+        if not pending_pieces(data):
+            return StepResult("automatique", None, data, decision="approuve_auto")
+        wait = (
+            VALIDATION_WAIT_STEP if data["bilan_controles"] == "conforme" else CONTROLS_REVIEW_STEP
+        )
+        return StepResult("en_attente", wait, data, versioned_review=True)
 
     return (
         ProductStep(EINVOICE_STEP, read, (CONTROLS_WAIT_STEP,)),
         ProductStep(EXTRACTION_STEP, extract, (CONTROLS_WAIT_STEP, LOT_REVIEW_STEP)),
-        ProductStep(CONTROLS_STEP, check, (VALIDATION_WAIT_STEP, CONTROLS_REVIEW_STEP)),
+        ProductStep(CONTROLS_STEP, check),
+        ProductStep(DECISION_STEP, decide, (VALIDATION_WAIT_STEP, CONTROLS_REVIEW_STEP)),
     )
 
 

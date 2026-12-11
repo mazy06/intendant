@@ -14,6 +14,16 @@ export const routes: Routes = [
     title: 'Pièces reçues · Intendant',
   },
   {
+    path: 'validations/:id',
+    loadComponent: () => import('./documents/validation-page').then((m) => m.ValidationPage),
+    title: 'Valider une pièce · Intendant',
+  },
+  {
+    path: 'validations',
+    loadComponent: () => import('./documents/validation-page').then((m) => m.ValidationPage),
+    title: 'Validations · Intendant',
+  },
+  {
     path: 'profil',
     loadComponent: () => import('./workspace/profile/profile-page').then((m) => m.ProfilePage),
     title: 'Mon profil · Intendant',

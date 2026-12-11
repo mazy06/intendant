@@ -26,6 +26,7 @@ from intendant.documents.application.ports import (
     IngestionLedger,
     IngestionQueue,
 )
+from intendant.documents.application.validation import DocumentValidation
 from intendant.documents.infrastructure.duplicate_index import (
     PostgresDuplicateIndex,
     SqliteDuplicateIndex,
@@ -178,6 +179,21 @@ def build_document_controls(pack_dir: Path, env: Mapping[str, str]) -> CheckDocu
         AuditClock(),
         documents_audit(pack_dir, env),
     )
+
+
+def build_document_validation(pack_dir: Path, env: Mapping[str, str]) -> DocumentValidation:
+    log = JsonlAuditLog(pack_dir / AUDIT_LOG)
+
+    def audit(actor: str, org_unit: str, reference: str, outcome: str, version: int) -> None:
+        AuditRecorder(log, AuditClock(), actor, DOCUMENTS_PRODUCT).record(
+            "documents.validation",
+            org_unit,
+            outcome=outcome,
+            resource=reference,
+            details={"version": version},
+        )
+
+    return DocumentValidation(build_document_catalog(pack_dir, env), audit)
 
 
 def document_store(pack_dir: Path, env: Mapping[str, str]) -> DocumentStore:

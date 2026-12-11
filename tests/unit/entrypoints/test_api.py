@@ -20,6 +20,7 @@ from intendant.bootstrap.cli import app as cli
 from intendant.bootstrap.ingestion import build_ingestion_services, document_store
 from intendant.bootstrap.services import build_pack_services, build_scim_source
 from intendant.documents.domain.ingestion import IngestionJob, Mime, fingerprint, storage_key
+from intendant.socle.identite.infrastructure.jwt_verifier import JwtTokenVerifier
 from tests.fakes.oidc import FakeProvider, fake_provider, oidc_env
 
 pytestmark = pytest.mark.unit
@@ -47,6 +48,18 @@ def _client(pack: Path, **env: str) -> TestClient:
 def provider() -> Iterator[FakeProvider]:
     with fake_provider() as running:
         yield running
+
+
+def test_validation_roles_come_from_the_signed_access_token(provider: FakeProvider) -> None:
+    env = oidc_env(provider)
+    verifier = JwtTokenVerifier(
+        env["INTENDANT_OIDC_ISSUER"], env["INTENDANT_OIDC_AUDIENCE"], provider.jwks_url
+    )
+    assert verifier.verify(provider.token(BRUNO, intendant_roles=["comptable"])).roles == {
+        "comptable"
+    }
+    assert verifier.verify(provider.token(BRUNO, intendant_roles="comptable")).roles == frozenset()
+    assert verifier.verify(provider.token(BRUNO, roles=["comptable"])).roles == frozenset()
 
 
 @pytest.fixture

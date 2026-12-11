@@ -18,10 +18,11 @@ from pathlib import Path
 from fastapi import FastAPI
 from opentelemetry.trace import TracerProvider
 
-from intendant.bootstrap.ingestion import document_store
+from intendant.bootstrap.ingestion import build_document_validation, document_store
 from intendant.bootstrap.services import AUDIT_LOG, build_pack_services, build_workflow_services
 from intendant.documents.application.ingestion import DOCUMENT_WORKFLOW
 from intendant.documents.entrypoints.http import build_documents_router
+from intendant.documents.entrypoints.validation import build_validation_router
 from intendant.organisation.entrypoints.http import build_configuration_router
 from intendant.organisation.infrastructure.health import PackHealthProbe
 from intendant.organisation.public import ReadEffectiveConfiguration
@@ -99,6 +100,14 @@ def create_app(
             JsonlAuditLog(pack_dir / AUDIT_LOG).records,
             inspect_run=inspect_document_run,
             read_file=document_store(pack_dir, env).get,
+        )
+    )
+    app.include_router(
+        build_validation_router(
+            identity,
+            lambda: build_workflow_services(pack_dir, env, tracer_provider),
+            readable_units,
+            build_document_validation(pack_dir, env),
         )
     )
     app.include_router(build_profile_router(identity, avatars.read, avatars.write))

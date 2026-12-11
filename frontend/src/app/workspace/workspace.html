@@ -70,6 +70,22 @@
         </a>
         <a
           class="navigation-link"
+          routerLink="/validations"
+          aria-label="Validations"
+          [attr.title]="sidebarRail() ? 'Validations' : null"
+          routerLinkActive="current"
+          ariaCurrentWhenActive="page"
+          (click)="navigationOpen.set(false)"
+        >
+          <svg class="navigation-document-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M14.75 8a6.75 6.75 0 1 1-13.5 0 6.75 6.75 0 0 1 13.5 0ZM5 8l2 2 4-4" />
+          </svg>
+          @if (!sidebarRail()) {
+            Validations
+          }
+        </a>
+        <a
+          class="navigation-link"
           routerLink="/design-system"
           aria-label="Design System"
           [attr.title]="sidebarRail() ? 'Design System' : null"

@@ -5,11 +5,13 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import Any
 
 from intendant.documents.domain.einvoice import visual_forms
+from intendant.documents.domain.supplier_memory import SupplierHint
 
 Box = tuple[float, float, float, float]
 Locate = Callable[[int, str], tuple[Box, ...]]
@@ -21,6 +23,16 @@ _NUMBER = re.compile(r"(?<![\w.,+-])[+-]?\d+(?:(?:[.,]| (?=\d{3}(?!\d)))\d+)*(?!
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _IBAN = re.compile(r"[a-z]{2}[0-9]{2}[a-z0-9]{11,30}")
 _CURRENCIES = {"EUR": "€", "GBP": "£"}
+
+
+@dataclass(frozen=True, slots=True)
+class ExtractionContext:
+    known_fields: tuple[str, ...] | None = None
+    first_page: int | None = None
+    supplier_hints: tuple[SupplierHint, ...] = ()
+
+
+DEFAULT_EXTRACTION_CONTEXT = ExtractionContext()
 
 
 def verified_fields(
@@ -52,7 +64,7 @@ def xml_proofs(
     """Conserve l'origine XML. Une position visuelle exige une correspondance unique."""
     proofs: dict[str, Any] = {}
     for name, value in fields.items():
-        for path, leaf in _leaves(value, name):
+        for path, leaf in field_leaves(value, name):
             zones = []
             if path == name and isinstance(leaf, str) and locate and len(leaf) <= _MAX_QUOTE:
                 zones = _xml_zones(name, leaf, pages, locate)
@@ -81,7 +93,7 @@ def _field_evidence(
     value: Any, path: str, proofs: Mapping[str, Any], locate: Locate
 ) -> dict[str, Any]:
     result: dict[str, Any] = {}
-    for leaf_path, leaf_value in _leaves(value, path):
+    for leaf_path, leaf_value in field_leaves(value, path):
         evidence = _evidence(leaf_value, proofs.get(leaf_path), locate)
         if evidence is None:
             return {}
@@ -89,13 +101,13 @@ def _field_evidence(
     return result
 
 
-def _leaves(value: Any, path: str) -> Iterator[tuple[str, Any]]:
+def field_leaves(value: Any, path: str) -> Iterator[tuple[str, Any]]:
     if isinstance(value, dict) and value:
         for name, child in value.items():
-            yield from _leaves(child, f"{path}.{name}")
+            yield from field_leaves(child, f"{path}.{name}")
     elif isinstance(value, list) and value:
         for index, child in enumerate(value):
-            yield from _leaves(child, f"{path}.{index}")
+            yield from field_leaves(child, f"{path}.{index}")
     else:
         yield path, value
 

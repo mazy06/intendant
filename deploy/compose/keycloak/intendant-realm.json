@@ -15,6 +15,15 @@
   "accessTokenLifespan": 300,
   "ssoSessionIdleTimeout": 1800,
   "defaultSignatureAlgorithm": "RS256",
+  "roles": {
+    "realm": [
+      {"name": "comptable"},
+      {"name": "manager"},
+      {"name": "daf"},
+      {"name": "manager_bu"},
+      {"name": "daf_france"}
+    ]
+  },
   "clients": [
     {
       "clientId": "intendant-web",
@@ -42,6 +51,18 @@
       ],
       "optionalClientScopes": [],
       "protocolMappers": [
+        {
+          "name": "roles-validation-intendant",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "intendant_roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
         {
           "name": "audience-intendant-api",
           "protocol": "openid-connect",
@@ -109,6 +130,7 @@
       "firstName": "Admin",
       "lastName": "Local",
       "enabled": true,
+      "realmRoles": ["comptable", "manager", "daf", "manager_bu", "daf_france"],
       "credentials": [
         {
           "type": "password",
@@ -124,6 +146,7 @@
       "firstName": "Alice",
       "lastName": "Martin",
       "enabled": true,
+      "realmRoles": ["comptable"],
       "credentials": [
         {
           "type": "password",
@@ -139,6 +162,7 @@
       "firstName": "Bruno",
       "lastName": "Petit",
       "enabled": true,
+      "realmRoles": ["comptable"],
       "credentials": [
         {
           "type": "password",
@@ -154,6 +178,7 @@
       "firstName": "Clara",
       "lastName": "Weber",
       "enabled": true,
+      "realmRoles": ["comptable"],
       "credentials": [
         {
           "type": "password",

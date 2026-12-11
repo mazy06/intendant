@@ -37,7 +37,17 @@ DocumentStatus = Literal[
     "arrete",
     "echec",
 ]
-_DECISIONS: dict[str, DocumentStatus] = {"approuve": "termine", "rejete": "rejete"}
+_DECISIONS: dict[str, DocumentStatus] = {
+    "approuve": "termine",
+    "approuve_auto": "termine",
+    "rejete": "rejete",
+}
+_PIECE_DECISIONS: dict[str, DocumentStatus] = {
+    "automatique": "termine",
+    "validee": "termine",
+    "corrigee": "termine",
+    "rejetee": "rejete",
+}
 _WAITING_STATUSES: dict[str | None, DocumentStatus] = {
     CONTROLS_WAIT_STEP: "attente_controles",
     CONTROLS_REVIEW_STEP: "a_revoir",
@@ -286,8 +296,12 @@ def _piece(
     fields = data.get("champs", {})
     reference = fields.get("numero") if isinstance(fields, dict) else None
     kind = data.get("type")
-    status = _status(run)
-    if run.step == CONTROLS_REVIEW_STEP and data.get("bilan_controles") == "conforme":
+    status = _PIECE_DECISIONS.get(data.get("validation", {}).get("statut"), _status(run))
+    if (
+        status == "a_revoir"
+        and run.step == CONTROLS_REVIEW_STEP
+        and data.get("bilan_controles") == "conforme"
+    ):
         status = "attente_validation"
     return PieceRecue(
         id=f"{run.run_id}--{part['id']}" if part else run.run_id,

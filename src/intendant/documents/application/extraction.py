@@ -14,14 +14,18 @@ from intendant.documents.application.errors import DocumentsError, ExtractionUna
 from intendant.documents.application.ports import (
     DocumentExtractionModel,
     DocumentStore,
-    ExtractionContext,
     IngestionAudit,
     PositionedDocument,
     PositionedReader,
     SupplierMemory,
 )
 from intendant.documents.domain.document_type import DocumentType
-from intendant.documents.domain.extraction import Box, verified_fields, xml_proofs
+from intendant.documents.domain.extraction import (
+    Box,
+    ExtractionContext,
+    verified_fields,
+    xml_proofs,
+)
 from intendant.documents.domain.ingestion import Mime, detect_mime, storage_key
 from intendant.documents.domain.pdf_lot import (
     LOT_AMBIGU,

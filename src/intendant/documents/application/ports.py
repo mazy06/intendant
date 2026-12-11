@@ -4,21 +4,20 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Set
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from intendant.documents.domain.controls import DuplicateKey, SupplierAccount
 from intendant.documents.domain.document_type import DeclaredTypes, DocumentType
 from intendant.documents.domain.einvoice import ElectronicInvoice
-from intendant.documents.domain.extraction import Box
+from intendant.documents.domain.extraction import DEFAULT_EXTRACTION_CONTEXT, Box, ExtractionContext
 from intendant.documents.domain.ingestion import (
     IncomingFile,
     IngestionConfig,
     IngestionJob,
     SourceConfig,
 )
-from intendant.documents.domain.supplier_memory import ApprovedSupplierExample, SupplierHint
+from intendant.documents.domain.supplier_memory import ApprovedSupplierExample
 
 if TYPE_CHECKING:
     from intendant.documents.application.extraction import ExtractionReply
@@ -166,16 +165,6 @@ class PositionedReader(Protocol):
     def open(self, content: bytes) -> AbstractContextManager[PositionedDocument]:
         """Ouvre une source visuelle bornée. Lève ExtractionUnavailableError si inexploitable."""
         ...
-
-
-@dataclass(frozen=True, slots=True)
-class ExtractionContext:
-    known_fields: tuple[str, ...] | None = None
-    first_page: int | None = None
-    supplier_hints: tuple[SupplierHint, ...] = ()
-
-
-DEFAULT_EXTRACTION_CONTEXT = ExtractionContext()
 
 
 class DocumentExtractionModel(Protocol):

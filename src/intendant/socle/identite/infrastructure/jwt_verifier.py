@@ -58,4 +58,10 @@ class JwtTokenVerifier:
             raise AuthenticationError("jeton invalide")
         if self._user_claim == "email" and claims.get("email_verified") is not True:
             raise AuthenticationError("jeton invalide")
-        return Identity(str(claims["sub"]), user_name)
+        raw_roles = claims.get("intendant_roles")
+        roles = (
+            frozenset(role for role in raw_roles if isinstance(role, str))
+            if isinstance(raw_roles, list)
+            else frozenset()
+        )
+        return Identity(str(claims["sub"]), user_name, roles)

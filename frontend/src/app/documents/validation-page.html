@@ -1,0 +1,175 @@
+@if (id()) {
+  <a mat-button routerLink="/validations">Retour aux validations</a>
+}
+<header class="ui-page-heading">
+  <h1 #heading tabindex="-1">
+    {{ detail()?.reference ?? (id() ? 'Valider une pièce' : 'Validations') }}
+  </h1>
+  @if (detail(); as piece) {
+    <p>{{ piece.uo }} · {{ piece.type_document }}</p>
+  }
+</header>
+
+@if (loading()) {
+  <app-ui-view-state kind="loading" message="Chargement des validations…" />
+} @else if (loadError()) {
+  <app-ui-view-state
+    kind="error"
+    [message]="loadError()"
+    actionLabel="Réessayer"
+    (action)="load()"
+  />
+} @else if (detail(); as piece) {
+  <div class="validation-layout">
+    <section aria-label="Pièce originale" class="validation-original">
+      @switch (piece.type_mime) {
+        @case ('application/pdf') {
+          <app-received-pdf-preview
+            [pieceId]="piece.id"
+            [range]="piece.plage_pdf ?? null"
+            [highlights]="highlights()"
+            [focusPage]="focusPage()"
+          />
+        }
+        @case ('application/xml') {
+          <app-received-xml-preview [pieceId]="piece.id" />
+        }
+        @default {
+          @if (original(); as url) {
+            @if (piece.type_mime === 'image/png' || piece.type_mime === 'image/jpeg') {
+              <div class="validation-image">
+                <img
+                  #scan
+                  [src]="url"
+                  alt="Image de la pièce originale"
+                  (load)="measureImage(scan)"
+                />
+                @for (mark of imageMarks(); track $index) {
+                  <span
+                    class="validation-mark"
+                    aria-hidden="true"
+                    [style.left.%]="mark.left"
+                    [style.top.%]="mark.top"
+                    [style.width.%]="mark.width"
+                    [style.height.%]="mark.height"
+                  ></span>
+                }
+              </div>
+            } @else {
+              <a matButton="tonal" [href]="url" download="piece-originale.tiff"
+                >Télécharger le TIFF</a
+              >
+            }
+          } @else if (originalError()) {
+            <app-ui-alert tone="warning">L’original est momentanément indisponible.</app-ui-alert>
+          }
+        }
+      }
+    </section>
+
+    <section aria-labelledby="validation-fields" class="ui-panel validation-fields">
+      <h2 id="validation-fields">Champs à vérifier</h2>
+      <ul class="validation-motifs" aria-label="Motifs de revue">
+        @for (motif of piece.motifs; track motif) {
+          <li class="ui-status ui-status-warning">{{ reason(motif) }}</li>
+        }
+      </ul>
+      @for (field of fields(); track field.name) {
+        <div class="ui-field validation-field">
+          <div class="validation-label">
+            <label class="ui-field-label" [for]="'validation-' + field.name">{{
+              field.label
+            }}</label>
+            @if (field.uncertain) {
+              <span class="ui-status ui-status-warning">À vérifier</span>
+            }
+            @if (field.zones.length && piece.type_mime === 'application/pdf') {
+              <button mat-button type="button" (click)="locate(field.zones)">
+                Page {{ field.zones[0].page }}
+              </button>
+            }
+          </div>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <textarea
+              matInput
+              rows="1"
+              [id]="'validation-' + field.name"
+              [readonly]="!field.editable"
+              [disabled]="busy()"
+              [ngModel]="edits()[field.name] ?? field.text"
+              (ngModelChange)="edit(field.name, $event)"
+            ></textarea>
+          </mat-form-field>
+        </div>
+      }
+      <div class="ui-field">
+        <label class="ui-field-label" for="motif-validation">Motif de correction ou de rejet</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <textarea
+            matInput
+            id="motif-validation"
+            rows="2"
+            maxlength="500"
+            [disabled]="busy()"
+            [ngModel]="motif()"
+            (ngModelChange)="motif.set($event)"
+          ></textarea>
+        </mat-form-field>
+      </div>
+      @if (decisionError()) {
+        <app-ui-alert tone="error">{{ decisionError() }}</app-ui-alert>
+      }
+      <div class="validation-actions">
+        <button
+          matButton="tonal"
+          type="button"
+          [disabled]="busy() || dirty()"
+          (click)="decide('rejeter')"
+        >
+          Rejeter
+        </button>
+        <button mat-flat-button type="button" [disabled]="busy()" (click)="decide('valider')">
+          {{ dirty() ? 'Valider les corrections' : 'Valider' }}
+        </button>
+      </div>
+    </section>
+  </div>
+} @else if (queue(); as result) {
+  @if (notice()) {
+    <app-ui-alert tone="success">{{ notice() }}</app-ui-alert>
+  }
+  @if (result.pieces.length) {
+    <ul class="validation-queue">
+      @for (piece of result.pieces; track piece.id) {
+        <li>
+          <a mat-button [routerLink]="['/validations', piece.id]">{{ piece.reference }}</a>
+          <span>{{ piece.uo }} · {{ piece.type_document }}</span>
+          @if (piece.motifs[0]; as motif) {
+            <span class="ui-status ui-status-warning">{{ reason(motif) }}</span>
+          }
+        </li>
+      }
+    </ul>
+  } @else {
+    <app-ui-view-state
+      kind="empty"
+      message="Aucune pièce à valider dans vos unités pour le moment."
+    />
+  }
+  @if (page() > 1 || result.page_suivante) {
+    <nav class="validation-actions" aria-label="Pagination des validations">
+      <button mat-button type="button" [disabled]="page() === 1" (click)="load(page() - 1)">
+        Précédente
+      </button>
+      <span role="status">Page {{ page() }}</span>
+      <button
+        mat-button
+        type="button"
+        [disabled]="!result.page_suivante"
+        (click)="load(page() + 1)"
+      >
+        Suivante
+      </button>
+    </nav>
+  }
+}

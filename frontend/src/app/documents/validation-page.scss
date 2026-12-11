@@ -1,0 +1,88 @@
+.validation-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: var(--space-4, 1rem);
+}
+
+.validation-original,
+.validation-fields {
+  min-inline-size: 0;
+}
+
+.validation-fields {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+  padding: var(--space-4, 1rem);
+}
+
+.validation-fields h2 {
+  font-size: var(--text-section, 0.875rem);
+  font-weight: 400;
+  margin: 0;
+}
+
+.validation-label,
+.validation-motifs,
+.validation-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.validation-actions {
+  justify-content: flex-end;
+}
+
+.validation-queue,
+.validation-motifs {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.validation-queue li {
+  display: grid;
+  grid-template-columns: minmax(8rem, 0.6fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  border-block-end: var(--border-subtle);
+  padding: 0.45rem 0;
+}
+
+.validation-queue a {
+  justify-self: start;
+}
+
+.validation-queue li > span:not(.ui-status) {
+  color: var(--muted);
+}
+
+.validation-image {
+  position: relative;
+}
+
+.validation-image img {
+  display: block;
+  inline-size: 100%;
+}
+
+.validation-mark {
+  position: absolute;
+  background: oklch(90% 0.14 90 / 0.45);
+  border: 1px solid oklch(56% 0.14 72);
+  pointer-events: none;
+}
+
+@media (max-width: 760px) {
+  .validation-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .validation-queue li {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 0.25rem;
+  }
+}
