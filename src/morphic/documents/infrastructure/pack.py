@@ -4,11 +4,10 @@ de document pour `morphic pack validate` (port `PackRule` du contexte organisati
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
 
 from morphic.documents.application.catalog import DocumentTypeCatalog
 from morphic.documents.application.errors import DocumentsError
-from morphic.documents.domain.document_type import DeclaredTypes
+from morphic.documents.domain.document_type import AutoLimits, DeclaredTypes
 from morphic.organisation.public import (
     ConfigViolation,
     EffectiveConfiguration,
@@ -19,6 +18,17 @@ from morphic.organisation.public import (
 )
 
 TYPES = "products.documents.types"
+MAX_AUTO_AMOUNT = "products.documents.max_auto_amount"
+THRESHOLD = "products.documents.auto_validate_threshold"
+
+
+def _limits(configuration: EffectiveConfiguration) -> AutoLimits | None:
+    """Limites de l'UO ; toujours présentes avec les valeurs par défaut du produit."""
+    ceiling = configuration.values.get(MAX_AUTO_AMOUNT)
+    threshold = configuration.values.get(THRESHOLD)
+    if not isinstance(ceiling, int | float) or not isinstance(threshold, int | float):
+        return None
+    return AutoLimits(ceiling, threshold)
 
 
 def _declared(configuration: EffectiveConfiguration) -> DeclaredTypes:
@@ -33,7 +43,10 @@ def _declared(configuration: EffectiveConfiguration) -> DeclaredTypes:
         if path.startswith(prefix)
     }
     return DeclaredTypes(
-        types if isinstance(types, Mapping) else {}, origins, configuration.sources
+        types if isinstance(types, Mapping) else {},
+        origins,
+        configuration.sources,
+        _limits(configuration),
     )
 
 
@@ -59,9 +72,8 @@ class DocumentTypesPackRule:
         self._catalog = catalog
 
     def check(self, configuration: EffectiveConfiguration) -> tuple[ConfigViolation, ...]:
-        declared: Mapping[str, Any] = _declared(configuration).types
         violations = []
-        for problem in self._catalog.check(declared):
+        for problem in self._catalog.check(_declared(configuration)):
             type_path = f"{TYPES}.{problem.document_type}"
             path = f"{type_path}.{problem.parameter}"
             try:

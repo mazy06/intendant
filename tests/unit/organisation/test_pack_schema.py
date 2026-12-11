@@ -223,3 +223,7 @@ def test_missing_required_parameter_is_reported_with_its_path() -> None:
     found = _found(_pack(), _overlay(connectors={"erp": {"type": "odoo"}}))
 
     assert found == [("overlays/fr.yaml", "connectors.erp.endpoint", "paramètre obligatoire")]
+
+
+def test_required_fields_of_a_type_are_a_growing_set() -> None:
+    assert PARAMETERS[f"{TYPES}*.fields.required"]["x-morphic-fusion"] == "ensemble_croissant"

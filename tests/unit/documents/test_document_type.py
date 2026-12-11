@@ -8,6 +8,7 @@ import pytest
 
 from morphic.documents.domain.document_type import (
     Action,
+    AutoLimits,
     Control,
     HumanReview,
     TypeProblem,
@@ -143,3 +144,56 @@ def test_problem_is_printable() -> None:
     problem = TypeProblem("frais", "action", "paramètre obligatoire manquant")
 
     assert str(problem) == "frais.action : paramètre obligatoire manquant"
+
+
+# Plafond et seuil globaux de l'UO : aucun type ne valide plus largement
+
+
+def _limit_problems(limits: AutoLimits, **overrides: Any) -> list[tuple[str, str]]:
+    found = read_document_types({"frais": _type(**overrides)}, limits)[1]
+    return [(p.parameter, p.reason) for p in found]
+
+
+def test_a_type_cannot_exceed_the_ceiling_of_its_org_unit() -> None:
+    limits = AutoLimits(max_auto_amount=50, auto_validate_threshold=0.9)
+
+    assert _limit_problems(limits, max_auto_amount=100) == [
+        (
+            "max_auto_amount",
+            "100 dépasse le plafond de l'UO (products.documents.max_auto_amount : 50)",
+        )
+    ]
+
+
+def test_a_type_cannot_go_below_the_threshold_of_its_org_unit() -> None:
+    limits = AutoLimits(max_auto_amount=1000, auto_validate_threshold=0.95)
+
+    assert _limit_problems(limits, auto_validate_threshold=0.9) == [
+        (
+            "auto_validate_threshold",
+            "0.9 est sous le seuil de l'UO (products.documents.auto_validate_threshold : 0.95)",
+        )
+    ]
+
+
+def test_a_type_within_the_limits_of_its_org_unit_is_valid() -> None:
+    limits = AutoLimits(max_auto_amount=100, auto_validate_threshold=0.9)
+
+    assert _limit_problems(limits) == []
+
+
+def test_a_type_without_its_own_limits_uses_the_cautious_defaults() -> None:
+    declared = _type()
+    del declared["max_auto_amount"], declared["auto_validate_threshold"]
+
+    assert _limit_problems(AutoLimits(max_auto_amount=0, auto_validate_threshold=1.0)) == [
+        (
+            "max_auto_amount",
+            "100 dépasse le plafond de l'UO (products.documents.max_auto_amount : 0)",
+        ),
+        (
+            "auto_validate_threshold",
+            "0.9 est sous le seuil de l'UO (products.documents.auto_validate_threshold : 1.0)",
+        ),
+    ]
+    assert read_document_types({"frais": declared}, AutoLimits(0, 1.0))[1] == ()

@@ -54,3 +54,17 @@ Fonctionnalité: Types de document déclarés dans le pack
     Quand on valide le pack
     Alors le pack est invalide
     Et la violation vise "pack.yaml" et "products.documents.types.facture.human_review_always" pour "règle fixe du produit"
+
+  @securite
+  Scénario: Une UO ne peut pas retirer un champ obligatoire d'un type
+    Étant donné que la surcharge "exemple-france/bu-services" fixe "products.documents.types.note_de_frais.fields.required" à {"$replace": ["salarie", "date", "devise", "motif"]}
+    Quand on valide le pack
+    Alors le pack est invalide
+    Et la violation vise "overlays/exemple-france/bu-services.yaml" et "products.documents.types.note_de_frais.fields.required" pour "retire ['montant_ttc']"
+
+  @securite
+  Scénario: Un type déclaré par une BU ne valide pas au-delà du plafond de son UO
+    Étant donné que la surcharge "exemple-france/bu-services" déclare le type "bon_de_livraison" validé sans humain jusqu'à 100000
+    Quand on valide le pack
+    Alors le pack est invalide
+    Et la violation vise "overlays/exemple-france/bu-services.yaml" et "products.documents.types.bon_de_livraison.max_auto_amount" pour "dépasse le plafond de l'UO"

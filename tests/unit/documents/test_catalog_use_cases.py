@@ -67,7 +67,7 @@ def test_lists_the_types_of_an_org_unit_with_their_origin() -> None:
 
 
 def test_an_invalid_field_schema_is_a_problem() -> None:
-    problems = _catalog().check({"frais": FRAIS | {"fields": {"type": "objet"}}})
+    problems = _catalog().check(DeclaredTypes({"frais": FRAIS | {"fields": {"type": "objet"}}}))
 
     assert [str(p) for p in problems] == ["frais.fields : type inconnu 'objet'"]
 

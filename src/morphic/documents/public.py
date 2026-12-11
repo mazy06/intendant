@@ -9,6 +9,7 @@ from morphic.documents.application.errors import (
 from morphic.documents.domain.document_type import (
     Action,
     ApprovalTier,
+    AutoLimits,
     Control,
     DocumentType,
     HumanReview,
@@ -18,6 +19,7 @@ from morphic.documents.domain.document_type import (
 __all__ = [
     "Action",
     "ApprovalTier",
+    "AutoLimits",
     "CatalogView",
     "Control",
     "DocumentType",

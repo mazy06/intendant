@@ -60,6 +60,26 @@ def surcharge_fixe(monde: Monde, org_unit: str, path: str, valeur: str) -> None:
     _edit(monde.pack_dir / "overlays" / f"{org_unit}.yaml", path, json.loads(valeur))
 
 
+@given(
+    parsers.parse(
+        'la surcharge "{org_unit}" déclare le type "{name}" validé sans humain jusqu\'à {montant:d}'
+    )
+)
+def nouveau_type(monde: Monde, org_unit: str, name: str, montant: int) -> None:
+    declared = {
+        "label": "Type ajouté par la BU",
+        "fields": {"type": "object", "required": ["numero"]},
+        "controls": ["date_valide"],
+        "human_review_always": ["changement_iban"],
+        "auto_validate_threshold": 0.99,
+        "max_auto_amount": montant,
+        "action": "export_csv",
+        "approval": [{"roles": ["manager_bu"]}],
+    }
+    path = f"products.documents.types.{name}"
+    _edit(monde.pack_dir / "overlays" / f"{org_unit}.yaml", path, declared)
+
+
 @given(parsers.parse('le groupe fixe "{path}" à {valeur}'))
 def groupe_fixe(monde: Monde, path: str, valeur: str) -> None:
     _edit(monde.pack_dir / "pack.yaml", f"defaults.{path}", json.loads(valeur))

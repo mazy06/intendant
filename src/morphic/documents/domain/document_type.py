@@ -82,6 +82,20 @@ class TypeProblem:
         return f"{self.document_type}.{self.parameter} : {self.reason}"
 
 
+# Valeurs prudentes d'un type qui ne fixe ni plafond ni seuil : rien ne se valide sans humain.
+DEFAULT_MAX_AUTO_AMOUNT = 0
+DEFAULT_THRESHOLD = 1.0
+
+
+@dataclass(frozen=True, slots=True)
+class AutoLimits:
+    """Plafond et seuil de validation automatique de l'UO (`products.documents`) : aucun
+    type ne peut valider sans humain plus largement que son UO."""
+
+    max_auto_amount: float
+    auto_validate_threshold: float
+
+
 @dataclass(frozen=True, slots=True)
 class DeclaredTypes:
     """Types déclarés dans la configuration effective d'une UO, avant vérification.
@@ -93,6 +107,7 @@ class DeclaredTypes:
     types: Mapping[str, Any]
     origins: Mapping[str, str] = field(default_factory=dict)
     sources: tuple[str, ...] = ()  # fichiers du pack, de la base du produit vers la feuille
+    limits: AutoLimits | None = None
 
     def origin(self, path: str) -> str | None:
         """Fichier qui a fixé la valeur ; pour une section (les champs d'un type), le plus bas
@@ -112,14 +127,14 @@ class _InvalidError(Exception):
 
 
 def read_document_types(
-    declared: Mapping[str, Any],
+    declared: Mapping[str, Any], limits: AutoLimits | None = None
 ) -> tuple[tuple[DocumentType, ...], tuple[TypeProblem, ...]]:
     """Types valides, triés par nom, et problèmes des autres. Complexité : O(T x P) pour
     T types de P paramètres."""
     types: list[DocumentType] = []
     problems: list[TypeProblem] = []
     for name in sorted(declared):
-        found = _problems(name, declared[name])
+        found = _problems(name, declared[name], limits)
         if found:
             problems += found
         else:
@@ -127,7 +142,7 @@ def read_document_types(
     return tuple(types), tuple(problems)
 
 
-def _problems(name: str, values: Mapping[str, Any]) -> list[TypeProblem]:
+def _problems(name: str, values: Mapping[str, Any], limits: AutoLimits | None) -> list[TypeProblem]:
     missing = [TypeProblem(name, p, "paramètre obligatoire manquant") for p in sorted(REQUIRED)]
     missing = [m for m in missing if m.parameter not in values]
     if missing:
@@ -138,7 +153,32 @@ def _problems(name: str, values: Mapping[str, Any]) -> list[TypeProblem]:
             check(values)
         except _InvalidError as invalid:
             problems.append(TypeProblem(name, invalid.parameter, invalid.reason))
+    if limits is not None:
+        problems += [TypeProblem(name, *found) for found in _limit_problems(values, limits)]
     return problems
+
+
+def _limit_problems(values: Mapping[str, Any], limits: AutoLimits) -> list[tuple[str, str]]:
+    ceiling = values.get("max_auto_amount", DEFAULT_MAX_AUTO_AMOUNT)
+    threshold = values.get("auto_validate_threshold", DEFAULT_THRESHOLD)
+    found = []
+    if ceiling > limits.max_auto_amount:
+        found.append(
+            (
+                "max_auto_amount",
+                f"{ceiling} dépasse le plafond de l'UO "
+                f"(products.documents.max_auto_amount : {limits.max_auto_amount})",
+            )
+        )
+    if threshold < limits.auto_validate_threshold:
+        found.append(
+            (
+                "auto_validate_threshold",
+                f"{threshold} est sous le seuil de l'UO "
+                f"(products.documents.auto_validate_threshold : {limits.auto_validate_threshold})",
+            )
+        )
+    return found
 
 
 def _check_controls(values: Mapping[str, Any]) -> None:
@@ -194,8 +234,8 @@ def _document_type(name: str, values: Mapping[str, Any]) -> DocumentType:
         fields=values["fields"],
         controls=tuple(Control(c) for c in values["controls"]),
         human_review_always=tuple(HumanReview(r) for r in values["human_review_always"]),
-        auto_validate_threshold=float(values.get("auto_validate_threshold", 1.0)),
-        max_auto_amount=float(values.get("max_auto_amount", 0)),
+        auto_validate_threshold=float(values.get("auto_validate_threshold", DEFAULT_THRESHOLD)),
+        max_auto_amount=float(values.get("max_auto_amount", DEFAULT_MAX_AUTO_AMOUNT)),
         action=Action(values["action"]),
         approval=_tiers(values["approval"]),
         canonical=values.get("canonical"),

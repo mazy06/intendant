@@ -18,15 +18,16 @@ Le produit A applique une seule mécanique à plusieurs types de document : fact
 | Règles hors fusion | Port `PackRule` déclaré par `organisation`, implémenté par `documents`, branché dans `bootstrap` | `organisation` qui importe `documents` | Le socle de configuration ne connaît aucun produit ; `pack validate` applique les règles de chaque produit |
 
 ## Décision
-- La politique de fusion accepte `*` pour exactement un segment ; un chemin exact l'emporte. Pour chaque type : `controls` et `human_review_always` en `ensemble_croissant`, `auto_validate_threshold` en `plancher`, `max_auto_amount` en `plafond`.
+- La politique de fusion accepte `*` pour exactement un segment ; un chemin exact l'emporte. Pour chaque type : `controls`, `human_review_always` et `fields.required` en `ensemble_croissant`, `auto_validate_threshold` en `plancher`, `max_auto_amount` en `plafond`.
+- Aucun type ne valide sans humain plus largement que son UO : son plafond ne dépasse pas `products.documents.max_auto_amount` et son seuil n'est pas sous `products.documents.auto_validate_threshold`. Sans cela, une BU qui déclare un nouveau type échapperait au plafond du groupe, puisque la fusion n'a rien à comparer pour une valeur nouvelle.
 - Les types `facture`, `avoir` et `bon_de_commande` sont livrés dans les valeurs par défaut du produit, prudents (aucune validation automatique) ; le groupe les ajuste et en ajoute.
-- Le contexte `documents` vérifie, sur la configuration effective de chaque UO, ce que la fusion ne sait pas exprimer : la règle fixe « un changement d'IBAN passe toujours par un humain », qui s'impose même au groupe ; les paliers ; les champs du modèle canonique visé ; le JSON Schema des champs (méta-schéma, noms en snake_case, aucune référence externe).
+- Le contexte `documents` vérifie, sur la configuration effective de chaque UO, ce que la fusion ne sait pas exprimer : la règle fixe « un changement d'IBAN passe toujours par un humain », qui s'impose même au groupe ; les paliers ; les champs du modèle canonique visé ; le JSON Schema des champs (méta-schéma, noms en snake_case, aucune référence externe : `$ref`, `$dynamicRef` et `$recursiveRef` restent locaux, `$id` et les ancres sont interdits, et le validateur reçoit un registre vide, si bien qu'aucune référence n'est jamais récupérée sur le réseau ou le disque).
 - Chaque violation est rattachée au fichier qui a fixé la valeur fautive ; pour une section (les champs d'un type), au plus bas fichier qui y a fixé une valeur. La configuration effective garde pour cela l'ordre des fichiers fusionnés.
 - Le modèle canonique des documents d'achat vit dans le noyau partagé ([modèles canoniques](../modeles-canoniques.md)) : mêmes noms de champs que la vérité terrain du générateur (S10).
 
 ## Conséquences
 - Positives : un type de document est une donnée du pack, vérifiée par `morphic pack validate` en CI ; `morphic documents types` montre le type effectif et l'origine de chaque valeur.
-- Négatives : un contrôle vraiment nouveau demande du code ; les champs d'un type fusionnent feuille par feuille, ce qui impose des noms de champs sans point.
+- Négatives : un contrôle vraiment nouveau demande du code ; les champs d'un type fusionnent feuille par feuille, ce qui impose des noms de champs sans point. Hormis les champs obligatoires, une UO peut modifier la forme d'un champ (motif, longueur) : c'est une décision de format, pas de sécurité, et les champs canoniques restent obligatoires.
 - Dette : les paramètres `products.documents.auto_validate_threshold`, `max_auto_amount` et `approval_chain` de S1 et S6 coexistent avec ceux des types ; l'orchestration lira ceux du type à partir de S18.
 
 ## Revue

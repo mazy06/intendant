@@ -312,7 +312,40 @@
         },
         "fields": {
           "type": "object",
-          "description": "Champs du document, en JSON Schema (draft 2020-12) ; noms de champs en snake_case, aucune référence externe."
+          "description": "Champs du document, en JSON Schema (draft 2020-12) ; noms de champs en snake_case, aucune référence externe.",
+          "properties": {
+            "required": {
+              "description": "Champs obligatoires ; une UO peut en ajouter, jamais en retirer.",
+              "x-morphic-fusion": "ensemble_croissant",
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "uniqueItems": true
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "$replace": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      },
+                      "uniqueItems": true
+                    }
+                  },
+                  "required": [
+                    "$replace"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
         },
         "controls": {
           "description": "Contrôles déterministes du catalogue du produit ; une UO peut en ajouter, jamais en retirer.",
