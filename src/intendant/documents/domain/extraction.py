@@ -129,7 +129,7 @@ def _zones(value: Any, citation: Any, locate: Locate) -> Iterator[dict[str, Any]
         or "\x00" in quote
     ):
         return
-    if _corroborates(value, quote):
+    if corroborates(value, quote):
         for box in locate(page, quote):
             yield {"page": page, "boite": list(box)}
 
@@ -142,7 +142,7 @@ def _contains(text: str, literal: str) -> bool:
     return bool(literal and re.search(rf"(?<![\w-]){re.escape(literal)}(?![\w-])", text))
 
 
-def _corroborates(value: Any, quote: str) -> bool:
+def corroborates(value: Any, quote: str) -> bool:
     text = _normalized(quote)
     if type(value) is bool:
         literals = ("oui", "ja", "true") if value else ("non", "nein", "false")

@@ -134,7 +134,7 @@ def test_inline_queue_turns_a_failed_start_into_an_unavailable_queue() -> None:
 
 def test_run_starter_names_the_refused_request() -> None:
     class Start:
-        def execute(self, request: RunRequest) -> Any:  # noqa: ARG002
+        def execute(self, request: RunRequest, *, dedupe_key: str | None = None) -> Any:  # noqa: ARG002
             raise InvalidRunRequestError("entrées manquantes : cle")
 
     with pytest.raises(DocumentsError, match="entrées manquantes"):

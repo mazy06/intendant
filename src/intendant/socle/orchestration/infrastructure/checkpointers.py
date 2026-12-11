@@ -5,10 +5,14 @@ L'adresse de la base peut contenir un mot de passe : elle n'apparaît dans aucun
 
 from __future__ import annotations
 
+import fcntl
 import os
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, ExitStack, contextmanager
 from dataclasses import dataclass
+from functools import partial
+from hashlib import sha256
 from pathlib import Path
 
 import psycopg
@@ -28,6 +32,7 @@ class CheckpointStoreError(OrchestrationError):
 class CheckpointStore:
     saver: BaseCheckpointSaver[str]
     close: Callable[[], None]
+    lock: Callable[[str], AbstractContextManager[None]]
 
 
 def postgres_store(url: str) -> CheckpointStore:
@@ -46,20 +51,49 @@ def postgres_store(url: str) -> CheckpointStore:
         saver.setup()
     except psycopg.Error:
         raise CheckpointStoreError("base des traitements (Postgres) injoignable") from None
-    return CheckpointStore(saver, connection.close)
+    return CheckpointStore(saver, connection.close, partial(_postgres_lock, url))
 
 
 def sqlite_store(path: Path) -> CheckpointStore:
     """Fichier local 0600, dossier exclu de Git ; un lien symbolique est refusé."""
     try:
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        ignore = path.parent / ".gitignore"
-        if not ignore.exists():
-            ignore.write_text("*\n", encoding="utf-8")
-        os.close(os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600))
-        connection = sqlite3.connect(path, check_same_thread=False)
-        saver = SqliteSaver(connection)
-        saver.setup()
+        with _sqlite_lock(path, "setup"):
+            ignore = path.parent / ".gitignore"
+            if not ignore.exists():
+                ignore.write_text("*\n", encoding="utf-8")
+            os.close(os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600))
+            connection = sqlite3.connect(path, check_same_thread=False)
+            saver = SqliteSaver(connection)
+            saver.setup()
     except (OSError, sqlite3.Error):
         raise CheckpointStoreError(f"{path.name} : base des traitements inutilisable") from None
-    return CheckpointStore(saver, connection.close)
+    return CheckpointStore(saver, connection.close, partial(_sqlite_lock, path))
+
+
+@contextmanager
+def _postgres_lock(url: str, run_id: str) -> Iterator[None]:
+    # Une connexion dédiée laisse le checkpointer écrire pendant que le verrou de session tient.
+    key = int.from_bytes(sha256(run_id.encode()).digest()[:8], signed=True)
+    with ExitStack() as stack:
+        try:
+            session = stack.enter_context(psycopg.connect(url, autocommit=True, connect_timeout=5))
+            session.execute("SELECT pg_advisory_lock(%s)", (key,))
+        except psycopg.Error:
+            raise CheckpointStoreError("verrou de traitement (Postgres) indisponible") from None
+        yield
+
+
+@contextmanager
+def _sqlite_lock(path: Path, run_id: str) -> Iterator[None]:
+    # Les 256 partitions limitent le nombre de fichiers de verrouillage dans le pack.
+    shard = sha256(run_id.encode()).hexdigest()[:2]
+    lock = path.with_suffix(f".{shard}.lock")
+    with ExitStack() as stack:
+        try:
+            fd = os.open(lock, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+            stack.callback(os.close, fd)
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        except OSError:
+            raise CheckpointStoreError("verrou de traitement (SQLite) indisponible") from None
+        yield

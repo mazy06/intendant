@@ -128,3 +128,52 @@ Fonctionnalité: Extraire les données d'une pièce reçue
     Quand on relève les sources de "exemple-france/bu-services"
     Alors le document est signalé pour le motif "sans_source_visuelle"
     Et aucun appel n'est envoyé au fournisseur
+
+  Scénario: Deux factures distinctes deviennent deux pièces référencées dans le PDF original
+    Étant donné une route sensible pour le traitement des factures
+    Et un lot PDF de deux factures séparées par une page de garde
+    Et un découpage rejoué avec des preuves propres à chaque facture
+    Quand on relève les sources de "exemple-france/bu-services"
+    Alors le traitement du document est en attente de contrôles
+    Et les deux pièces et la page de garde gardent leur position dans le PDF original
+    Et chaque pièce est consultable sur sa plage dans le PDF conservé
+    Et la relève du même lot conserve les références sans nouvel appel au modèle
+
+  Plan du scénario: Un découpage ambigu ne publie aucune pièce
+    Étant donné une route sensible pour le traitement des factures
+    Et un lot PDF de deux factures séparées par une page de garde
+    Et un découpage rejoué "<motif>"
+    Quand on relève les sources de "exemple-france/bu-services"
+    Alors le lot reste en attente de revue avec son original
+    Et la classification est le seul appel envoyé au modèle
+
+    Exemples:
+      | motif                   |
+      | déclaré ambigu          |
+      | avec plages superposées |
+      | avec une page oubliée   |
+      | avec une ancre absente  |
+
+  Scénario: Deux factures sur la même page restent groupées pour relecture
+    Étant donné une route sensible pour le traitement des factures
+    Et deux factures affichées sur une seule page
+    Et un découpage rejoué qui attribue la même page aux deux factures
+    Quand on relève les sources de "exemple-france/bu-services"
+    Alors le lot reste en attente de revue avec son original
+    Et la classification est le seul appel envoyé au modèle
+
+  Scénario: Une citation d'une autre pièce ne peut pas justifier un champ obligatoire
+    Étant donné une route sensible pour le traitement des factures
+    Et un lot PDF de deux factures séparées par une page de garde
+    Et un découpage rejoué dont le montant de la seconde pièce cite la première
+    Quand on relève les sources de "exemple-france/bu-services"
+    Alors le document est signalé pour le motif "champs_invalides"
+    Et aucune pièce du lot n'est publiée
+
+  Scénario: Deux reprises simultanées du même lot réutilisent un seul résultat
+    Étant donné une route sensible pour le traitement des factures
+    Et un lot PDF de deux factures séparées par une page de garde blanche
+    Et un découpage rejoué avec des preuves propres à chaque facture
+    Quand deux travailleurs traitent simultanément le même lot
+    Alors le traitement du document est en attente de contrôles
+    Et les deux pièces et la page de garde gardent leur position dans le PDF original

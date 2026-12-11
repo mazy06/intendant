@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from hashlib import sha256
 from typing import Any
@@ -19,10 +19,18 @@ from intendant.documents.application.ports import (
     PositionedReader,
 )
 from intendant.documents.domain.document_type import DocumentType
-from intendant.documents.domain.extraction import verified_fields, xml_proofs
+from intendant.documents.domain.extraction import Box, verified_fields, xml_proofs
 from intendant.documents.domain.ingestion import Mime, detect_mime, storage_key
+from intendant.documents.domain.pdf_lot import (
+    LOT_AMBIGU,
+    PdfLot,
+    PdfPages,
+    normalize_number,
+    read_lot,
+)
 
 EXTRACTION_STEP = "extraction_pdf"  # identifiant enregistré dans les traitements existants
+LOT_REVIEW_STEP = "attente_revue_lot"
 _FINGERPRINT = re.compile(r"[0-9a-f]{64}")
 _ZERO = Decimal(0)
 _XML_METADATA = ("format", "type", "incoherences", "revues")
@@ -47,6 +55,18 @@ class _Source:
     document: PositionedDocument
     mime: Mime
     previous: Mapping[str, Any]
+    pages_pdf: PdfPages | None = None
+
+    @property
+    def pages(self) -> tuple[str, ...]:
+        if pages := self.pages_pdf:
+            return self.document.pages[pages.first - 1 : pages.last]
+        return self.document.pages
+
+    def locate(self, page: int, quote: str) -> tuple[Box, ...]:
+        if self.pages_pdf and not self.pages_pdf.contains(page):
+            return ()
+        return self.document.locate(page, quote)
 
     @property
     def xml_fields(self) -> Mapping[str, Any]:
@@ -103,7 +123,7 @@ class ExtractDocument:
     ) -> ExtractionResult:
         try:
             content = self._read_original(inputs)
-            return self._extract_visual(org_unit, content, previous)
+            return self._extract_visual(org_unit, content, previous, inputs["empreinte"])
         except (KeyError, OSError):
             return _blocked("stockage_indisponible")
         except ExtractionUnavailableError as error:
@@ -112,7 +132,7 @@ class ExtractDocument:
             return _blocked("catalogue_indisponible")
 
     def _extract_visual(
-        self, org_unit: str, content: bytes, previous: Mapping[str, Any]
+        self, org_unit: str, content: bytes, previous: Mapping[str, Any], fingerprint: str
     ) -> ExtractionResult:
         mime = detect_mime(content)
         if mime is None or mime is Mime.XML:
@@ -122,7 +142,7 @@ class ExtractDocument:
             source = _Source(document, mime, previous)
             if previous:
                 return self._complement(org_unit, source, types)
-            return self._classify(org_unit, source, types)
+            return self._classify(org_unit, source, types, fingerprint)
 
     def _read_original(self, inputs: Mapping[str, str]) -> bytes:
         content = self.store.get(inputs["cle"])
@@ -131,21 +151,83 @@ class ExtractDocument:
         return content
 
     def _classify(
-        self, org_unit: str, source: _Source, types: tuple[DocumentType, ...]
+        self, org_unit: str, source: _Source, types: tuple[DocumentType, ...], fingerprint: str
     ) -> ExtractionResult:
         classification = self.model.classify(org_unit, source.document.pages, types)
         cost = classification.cost_eur
         payload = classification.payload
         if payload is None or type(payload.get("piece_unique")) is not bool:
             return _blocked("classification_invalide", cost)
-        if not payload["piece_unique"]:
-            return _blocked("piece_unique_non_etablie", cost)
+        if (
+            not payload["piece_unique"]
+            or payload.get("ambigu", False) is not False
+            or bool(payload.get("plages"))
+        ):
+            return self._extract_lot(org_unit, source, types, classification, fingerprint)
         chosen = next(
             (candidate for candidate in types if candidate.name == payload.get("type")), None
         )
         if chosen is None:
             return _blocked("type_inconnu", cost)
         return self._fields(org_unit, source, chosen, cost)
+
+    def _extract_lot(
+        self,
+        org_unit: str,
+        source: _Source,
+        types: tuple[DocumentType, ...],
+        classification: ExtractionReply,
+        fingerprint: str,
+    ) -> ExtractionResult:
+        if source.mime is not Mime.PDF:
+            return _blocked("piece_unique_non_etablie", classification.cost_eur)
+        catalogue = {kind.name: kind for kind in types}
+        lot = read_lot(
+            classification.payload or {}, len(source.pages), catalogue.keys(), source.locate
+        )
+        if lot is None:
+            return _review_lot(classification.cost_eur)
+        return self._lot_fields(
+            org_unit, source, lot, catalogue, classification.cost_eur, fingerprint=fingerprint
+        )
+
+    def _lot_fields(  # noqa: PLR0913 (le coût et la référence parent restent communs au lot)
+        self,
+        org_unit: str,
+        source: _Source,
+        lot: PdfLot,
+        catalogue: Mapping[str, DocumentType],
+        cost: Decimal,
+        *,
+        fingerprint: str,
+    ) -> ExtractionResult:
+        pieces: list[dict[str, Any]] = []
+        for piece in lot.pieces:
+            portion = replace(source, pages_pdf=piece.pages)
+            result = self._fields(org_unit, portion, catalogue[piece.kind], cost)
+            cost = Decimal(result.data["cout_llm_eur"])
+            if result.reason:
+                return result
+            number = result.data["champs"].get("numero")
+            if not isinstance(number, str) or normalize_number(number) != piece.number:
+                return _review_lot(cost)
+            pieces.append(
+                {
+                    "id": piece.pages.reference(org_unit, fingerprint),
+                    **piece.pages.data(),
+                    "type": result.data["type"],
+                    "champs": result.data["champs"],
+                    "preuves": result.data["preuves"],
+                }
+            )
+        return ExtractionResult(
+            None,
+            {
+                "pieces": pieces,
+                "pages_hors_piece": [pages.data() for pages in lot.outside],
+                "cout_llm_eur": str(cost),
+            },
+        )
 
     def _complement(
         self, org_unit: str, source: _Source, types: tuple[DocumentType, ...]
@@ -157,6 +239,8 @@ class ExtractDocument:
             else _blocked("type_inconnu")
         )
         if result.reason:
+            if result.reason == "piece_unique_non_etablie":
+                result.data["revues"] = [*source.previous.get("revues", ()), LOT_AMBIGU]
             return _with_partial(result, source.previous, source.xml_evidence())
         return result
 
@@ -166,9 +250,10 @@ class ExtractDocument:
         try:
             answer = self.model.extract(
                 org_unit,
-                source.document.pages,
+                source.pages,
                 chosen,
                 known_fields=tuple(sorted(source.xml_fields)) if source.previous else None,
+                first_page=source.pages_pdf.first if source.pages_pdf else None,
             )
         except ExtractionUnavailableError as error:
             return _blocked(error.reason, cost)
@@ -186,7 +271,7 @@ class ExtractDocument:
         xml_fields = source.xml_fields
         candidates = {name: value for name, value in fields.items() if name not in xml_fields}
         retained, evidence = verified_fields(
-            candidates, proofs, source.document.locate, pixels=source.mime.is_image
+            candidates, proofs, source.locate, pixels=source.mime.is_image
         )
         valid = self.catalog.fields.verified_document(chosen.fields, {**xml_fields, **retained})
         required = xml_fields.keys() | set(source.previous.get("manquants", ()))
@@ -231,3 +316,10 @@ def _with_partial(
 
 def _blocked(reason: str, cost: Decimal = _ZERO) -> ExtractionResult:
     return ExtractionResult(reason, {"motif_extraction": reason, "cout_llm_eur": str(cost)})
+
+
+def _review_lot(cost: Decimal) -> ExtractionResult:
+    return ExtractionResult(
+        LOT_AMBIGU,
+        {"motif_extraction": LOT_AMBIGU, "cout_llm_eur": str(cost), "revues": [LOT_AMBIGU]},
+    )

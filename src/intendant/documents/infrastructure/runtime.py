@@ -113,7 +113,9 @@ class OrchestrationRunStarter:
 
     def start(self, org_unit: str, inputs: dict[str, str]) -> str:
         try:
-            return self._start.execute(RunRequest(DOCUMENT_WORKFLOW, org_unit, inputs)).run_id
+            return self._start.execute(
+                RunRequest(DOCUMENT_WORKFLOW, org_unit, inputs), dedupe_key=inputs.get("empreinte")
+            ).run_id
         except OrchestrationError as error:
             raise DocumentsError(f"traitement non démarré : {error}") from error
 

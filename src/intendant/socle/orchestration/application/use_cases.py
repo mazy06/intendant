@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
+from hashlib import sha256
 from types import TracebackType
 
 from intendant.socle.orchestration.application.ports import (
@@ -16,10 +17,12 @@ from intendant.socle.orchestration.application.ports import (
 from intendant.socle.orchestration.domain.run import (
     Decision,
     DecisionRefusedError,
+    InvalidRunRequestError,
     OrchestrationError,
     RunInspection,
     RunRequest,
     RunState,
+    UnknownRunError,
     check_decision,
 )
 
@@ -88,9 +91,24 @@ class StartWorkflow:
     ids: RunIds
     audit: OrchestrationAudit
     tracer: OrchestrationTracer
+    lock: Callable[[str], AbstractContextManager[None]] | None = None
 
-    def execute(self, request: RunRequest) -> RunState:
-        run_id = self.ids.new(request.workflow)
+    def execute(self, request: RunRequest, *, dedupe_key: str | None = None) -> RunState:
+        if dedupe_key is None:
+            return self._start(request, self.ids.new(request.workflow))
+        if self.lock is None:
+            raise InvalidRunRequestError("démarrage idempotent sans verrou de traitement")
+        key = sha256(f"{request.workflow}:{request.org_unit}:{dedupe_key}".encode()).hexdigest()[
+            :32
+        ]
+        run_id = f"{request.workflow}-{key}"
+        with self.lock(run_id):
+            try:
+                return self.runner.state(run_id)
+            except UnknownRunError:
+                return self._start(request, run_id)
+
+    def _start(self, request: RunRequest, run_id: str) -> RunState:
         with self.tracer.span(
             START_ACTION, request.org_unit, attributes={"intendant.workflow": request.workflow}
         ):

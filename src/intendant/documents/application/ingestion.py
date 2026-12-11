@@ -191,7 +191,7 @@ class ProcessIngestionJob:
             "cle": job.key,
             "empreinte": job.fingerprint,
             "source": job.source,
-            "type_mime": job.mime,
+            "type_mime": str(job.mime),
         }
         if job.sender:
             inputs["expediteur"] = job.sender

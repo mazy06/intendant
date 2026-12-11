@@ -1,15 +1,20 @@
 """Consultation des métadonnées des pièces admises dans les UO de l'utilisateur."""
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 from pydantic import BaseModel
 
 from intendant.documents.application.einvoice import CONTROLS_WAIT_STEP, EINVOICE_STEP
-from intendant.documents.application.extraction import EXTRACTION_STEP, document_reference_matches
+from intendant.documents.application.extraction import (
+    EXTRACTION_STEP,
+    LOT_REVIEW_STEP,
+    document_reference_matches,
+)
 from intendant.documents.application.ingestion import RECORD_STEP, WAIT_STEP
 from intendant.documents.domain.ingestion import Mime, detect_mime, fingerprint
+from intendant.documents.domain.pdf_lot import LOT_AMBIGU
 from intendant.organisation.public import OrganisationError
 from intendant.socle.audit.public import AuditEvent, CorruptRecord
 from intendant.socle.identite.public import Identity
@@ -17,13 +22,28 @@ from intendant.socle.orchestration.public import OrchestrationError, RunInspecti
 
 PAGE_SIZE = 30
 DocumentStatus = Literal[
-    "en_cours", "attente_extraction", "attente_controles", "termine", "rejete", "arrete", "echec"
+    "en_cours",
+    "attente_extraction",
+    "attente_controles",
+    "a_revoir",
+    "termine",
+    "rejete",
+    "arrete",
+    "echec",
 ]
 _DECISIONS: dict[str, DocumentStatus] = {"approuve": "termine", "rejete": "rejete"}
+_WAITING_STATUSES: dict[str | None, DocumentStatus] = {
+    CONTROLS_WAIT_STEP: "attente_controles",
+    LOT_REVIEW_STEP: "a_revoir",
+}
 StepStatus = Literal[
     "terminee", "en_attente", "en_cours", "bloquee", "a_venir", "non_requise", "non_executee"
 ]
-_ACTIVE_STATES: dict[DocumentStatus, StepStatus] = {"echec": "bloquee", "en_cours": "en_cours"}
+_ACTIVE_STATES: dict[DocumentStatus, StepStatus] = {
+    "echec": "bloquee",
+    "en_cours": "en_cours",
+    "a_revoir": "bloquee",
+}
 _STEP_LABELS = {
     RECORD_STEP: "Enregistrement de la pièce",
     EINVOICE_STEP: "Lecture électronique",
@@ -31,6 +51,7 @@ _STEP_LABELS = {
     CONTROLS_WAIT_STEP: "Contrôles métier",
 }
 _REASONS = {
+    LOT_AMBIGU: "Les limites entre les pièces du PDF doivent être vérifiées.",
     "xml_non_sur": "Le XML a été refusé à la lecture par les règles de sécurité.",
     "reference_invalide": "La référence de stockage de la pièce est invalide.",
     "stockage_indisponible": "La pièce n'a pas pu être lue dans le stockage.",
@@ -68,6 +89,11 @@ class EtapePiece(BaseModel):
     statut: StepStatus
 
 
+class PlagePdf(BaseModel):
+    debut: int
+    fin: int
+
+
 class PieceRecue(BaseModel):
     id: str
     uo: str
@@ -78,6 +104,7 @@ class PieceRecue(BaseModel):
     statut: DocumentStatus
     etapes: list[EtapePiece]
     motif: str | None
+    plage_pdf: PlagePdf | None = None
 
 
 class PiecesRecues(BaseModel):
@@ -120,8 +147,9 @@ def build_documents_router(  # noqa: PLR0913 (dépendances des deux routes injec
             raise HTTPException(503, "consultation des pièces indisponible") from None
         return PiecesRecues(
             pieces=[
-                _piece(run, steps.get(run.run_id, {}), refusals.get(_source_key(run)))
+                piece
                 for run in batch
+                for piece in _pieces(run, steps.get(run.run_id, {}), refusals.get(_source_key(run)))
             ],
             page_suivante=len(runs) > PAGE_SIZE,
         )
@@ -144,12 +172,15 @@ def build_documents_router(  # noqa: PLR0913 (dépendances des deux routes injec
     )
     def original(
         user: Annotated[Identity, Depends(identity)],
-        piece_id: Annotated[str, Path(pattern=r"^document_recu-[0-9a-f]{32}$")],
+        piece_id: Annotated[str, Path(pattern=r"^document_recu-[0-9a-f]{32}(--[0-9a-f]{32})?$")],
     ) -> Response:
         try:
             units = readable_units(user.user_name)
-            run = inspect_run(piece_id, units) if units else None
+            run_id, _, reference = piece_id.partition("--")
+            run = inspect_run(run_id, units) if units else None
             if run is None or not document_reference_matches(run.org_unit, run.inputs):
+                raise HTTPException(404, "pièce indisponible")
+            if reference and not any(p["id"] == reference for p in _lot_pieces(run)):
                 raise HTTPException(404, "pièce indisponible")
             content = read_file(run.inputs["cle"])
         except KeyError:
@@ -205,13 +236,33 @@ def _history(
     return steps, refusals
 
 
-def _piece(run: RunInspection, history: Mapping[str, str], refusal: str | None) -> PieceRecue:
-    fields = run.data.get("champs", {})
+def _lot_pieces(run: RunInspection) -> list[dict[str, Any]]:
+    pieces = run.data.get("pieces")
+    return pieces if isinstance(pieces, list) else []
+
+
+def _pieces(
+    run: RunInspection, history: Mapping[str, str], refusal: str | None
+) -> list[PieceRecue]:
+    if parts := _lot_pieces(run):
+        return [_piece(run, history, refusal, part=part) for part in parts]
+    return [_piece(run, history, refusal)]
+
+
+def _piece(
+    run: RunInspection,
+    history: Mapping[str, str],
+    refusal: str | None,
+    *,
+    part: Mapping[str, Any] | None = None,
+) -> PieceRecue:
+    data = part if part is not None else run.data
+    fields = data.get("champs", {})
     reference = fields.get("numero") if isinstance(fields, dict) else None
-    kind = run.data.get("type")
+    kind = data.get("type")
     status = _status(run)
     return PieceRecue(
-        id=run.run_id,
+        id=f"{run.run_id}--{part['id']}" if part else run.run_id,
         uo=run.org_unit,
         source=run.inputs["source"],
         reference=reference
@@ -225,13 +276,14 @@ def _piece(run: RunInspection, history: Mapping[str, str], refusal: str | None) 
             for step, label in _STEP_LABELS.items()
         ],
         motif=_reason(run, status, history, refusal),
+        plage_pdf=PlagePdf(debut=part["debut"], fin=part["fin"]) if part else None,
     )
 
 
 def _step_status(
     step: str, run: RunInspection, history: Mapping[str, str], status: DocumentStatus
 ) -> StepStatus:
-    active_step = EXTRACTION_STEP if run.step == WAIT_STEP else run.step
+    active_step = EXTRACTION_STEP if run.step in {WAIT_STEP, LOT_REVIEW_STEP} else run.step
     if step == active_step:
         return _ACTIVE_STATES.get(status, "en_attente")
     if step in history:
@@ -252,7 +304,9 @@ def _reason(
     if status == "echec":
         return "Une erreur technique a interrompu le traitement."
     motif = run.data.get("motif_extraction")
-    if status == "attente_extraction" and isinstance(motif, str):
+    if status in {"attente_extraction", "a_revoir"} and isinstance(motif, str):
+        if status == "a_revoir":
+            motif = LOT_AMBIGU
         return _REASONS.get(motif, "L'extraction automatique n'a pas abouti pour cette pièce.")
     return None
 
@@ -261,7 +315,7 @@ def _status(run: RunInspection) -> DocumentStatus:
     if run.failed:
         return "echec"
     if run.waiting:
-        return "attente_controles" if run.step == CONTROLS_WAIT_STEP else "attente_extraction"
+        return _WAITING_STATUSES.get(run.step, "attente_extraction")
     if run.step is not None:
         return "en_cours"
     return _DECISIONS.get(run.outcome or "", "arrete")

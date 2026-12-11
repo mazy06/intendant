@@ -17,6 +17,7 @@ const statusLabels: Record<PieceRecue['statut'], string> = {
   en_cours: 'Traitement en cours',
   attente_extraction: 'En attente d’extraction',
   attente_controles: 'En attente de contrôles',
+  a_revoir: 'Lot à revoir',
   termine: 'Traitement terminé',
   rejete: 'Pièce rejetée',
   arrete: 'Traitement arrêté',
@@ -65,6 +66,9 @@ export class ReceivedPiecesPage implements OnInit {
   protected readonly pieces = computed(() => (this.results()?.pieces ?? []).map(toEvidence));
   protected readonly mimeById = computed(
     () => new Map(this.results()?.pieces.map((piece) => [piece.id, piece.type_mime])),
+  );
+  protected readonly rangeById = computed(
+    () => new Map(this.results()?.pieces.map((piece) => [piece.id, piece.plage_pdf])),
   );
 
   ngOnInit(): void {
@@ -116,7 +120,8 @@ export class ReceivedPiecesPage implements OnInit {
       if (!viewer.closed) {
         const url = URL.createObjectURL(file);
         window.setTimeout(() => URL.revokeObjectURL(url), 120_000);
-        viewer.location.replace(url);
+        const range = this.rangeById().get(pieceId);
+        viewer.location.replace(range ? `${url}#page=${range.debut}` : url);
       }
     } catch (error) {
       viewer.close();
@@ -137,13 +142,21 @@ function toEvidence(piece: PieceRecue): EvidenceDetail {
   const format = mimeLabels[piece.type_mime] ?? piece.type_mime;
   const state = statusLabels[piece.statut];
   const unit = piece.uo || 'Groupe';
+  const range = piece.plage_pdf;
+  const pages = range
+    ? range.debut === range.fin
+      ? `Page ${range.debut}`
+      : `Pages ${range.debut} à ${range.fin}`
+    : '';
   return {
     id: piece.id,
     reference: piece.reference,
     title: piece.type_document?.replaceAll('_', ' ') ?? `Document ${format}`,
-    origin: unit,
+    origin: pages ? `${unit} · ${pages}` : unit,
     state,
-    detail: `${piece.reference} · ${state} · Source ${piece.source} · ${unit} · ${format}`,
+    detail: [piece.reference, state, `Source ${piece.source}`, unit, format, pages]
+      .filter(Boolean)
+      .join(' · '),
     verified: piece.statut === 'termine',
     steps: piece.etapes,
     reason: piece.motif,

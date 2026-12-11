@@ -1,9 +1,19 @@
-import { Component, ElementRef, effect, inject, input, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 
 import { Api } from '../api/api';
 import { lirePieceOriginale } from '../api/fn/documents/lire-piece-originale';
+import { PlagePdf } from '../api/models/plage-pdf';
 import { UiViewState } from '../ui/view-state/view-state';
 
 const PDF_ASSETS = '/pdfjs/';
@@ -18,12 +28,12 @@ const ZOOM_STEP = 25;
     <section aria-label="Aperçu du PDF original" class="ui-panel">
       @if (pdf(); as document) {
         <div class="pdf-toolbar">
-          @if (document.numPages > 1) {
+          @if (lastPage() > firstPage()) {
             <div class="pdf-navigation" role="group" aria-label="Pages du PDF">
               <button
                 mat-button
                 type="button"
-                [disabled]="page() === 1"
+                [disabled]="page() === firstPage()"
                 (click)="page.set(page() - 1)"
               >
                 Précédente
@@ -32,7 +42,7 @@ const ZOOM_STEP = 25;
               <button
                 mat-button
                 type="button"
-                [disabled]="page() === document.numPages"
+                [disabled]="page() === lastPage()"
                 (click)="page.set(page() + 1)"
               >
                 Suivante
@@ -148,7 +158,10 @@ export class ReceivedPdfPreview {
   private readonly sheet = viewChild<ElementRef<HTMLCanvasElement>>('sheet');
 
   readonly pieceId = input.required<string>();
+  readonly range = input<PlagePdf | null>(null);
   protected readonly pdf = signal<PDFDocumentProxy | null>(null);
+  protected readonly firstPage = computed(() => this.range()?.debut ?? 1);
+  protected readonly lastPage = computed(() => this.range()?.fin ?? this.pdf()?.numPages ?? 1);
   protected readonly page = signal(1);
   protected readonly zoom = signal(FIT_ZOOM);
   protected readonly fitZoom = FIT_ZOOM;
@@ -160,10 +173,12 @@ export class ReceivedPdfPreview {
   constructor() {
     effect((onCleanup) => {
       const pieceId = this.pieceId();
+      const firstPage = this.firstPage();
+      const lastPage = this.range()?.fin;
       let active = true;
       let loading: PDFDocumentLoadingTask | undefined;
       this.pdf.set(null);
-      this.page.set(1);
+      this.page.set(firstPage);
       this.zoom.set(FIT_ZOOM);
       this.rendering.set(true);
       this.rendered.set(false);
@@ -192,6 +207,9 @@ export class ReceivedPdfPreview {
           useWasm: false,
         });
         const document = await loading.promise;
+        if (lastPage !== undefined && lastPage > document.numPages) {
+          throw new Error('Plage PDF indisponible');
+        }
         if (active) this.pdf.set(document);
       };
 
