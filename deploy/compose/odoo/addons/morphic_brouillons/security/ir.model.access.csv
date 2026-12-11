@@ -1,0 +1,14 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_po_drafts,purchase.order lecture,purchase.model_purchase_order,group_drafts_only,1,0,0,0
+access_po_line_drafts,purchase.order.line lecture,purchase.model_purchase_order_line,group_drafts_only,1,0,0,0
+access_picking_drafts,stock.picking lecture,stock.model_stock_picking,group_drafts_only,1,0,0,0
+access_move_drafts,stock.move lecture,stock.model_stock_move,group_drafts_only,1,0,0,0
+access_partner_drafts,res.partner lecture,base.model_res_partner,group_drafts_only,1,0,0,0
+access_product_drafts,product.product lecture,product.model_product_product,group_drafts_only,1,0,0,0
+access_template_drafts,product.template lecture,product.model_product_template,group_drafts_only,1,0,0,0
+access_analytic_drafts,account.analytic.account lecture,analytic.model_account_analytic_account,group_drafts_only,1,0,0,0
+access_journal_drafts,account.journal lecture,account.model_account_journal,group_drafts_only,1,0,0,0
+access_account_drafts,account.account lecture,account.model_account_account,group_drafts_only,1,0,0,0
+access_tax_drafts,account.tax lecture,account.model_account_tax,group_drafts_only,1,0,0,0
+access_invoice_drafts,account.move brouillons,account.model_account_move,group_drafts_only,1,1,1,0
+access_invoice_line_drafts,account.move.line brouillons,account.model_account_move_line,group_drafts_only,1,1,1,1

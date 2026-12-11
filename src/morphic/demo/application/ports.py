@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Protocol
 
 from morphic.demo.domain.documents import BusinessDocument, RenderedDocument
+from morphic.demo.domain.injection import EntityLoad, InjectionReport
 from morphic.demo.domain.model import DemoDataset
 
 
@@ -23,4 +24,24 @@ class DatasetWriter(Protocol):
     def write(self, dataset: DemoDataset, documents: Sequence[RenderedDocument], out: Path) -> None:
         """Écrit le jeu dans `out`. Lève `OutputNotOwnedError` si `out` contient des fichiers
         qu'une génération précédente n'a pas produits : rien n'est alors écrit."""
+        ...
+
+
+class DatasetReader(Protocol):
+    def read(self, folder: Path) -> tuple[EntityLoad, ...]:
+        """Chargements par entité d'un jeu écrit par `morphic demo generate`. Lève
+        `DatasetNotFoundError` si `folder` n'en contient pas."""
+        ...
+
+
+class ErpInjector(Protocol):
+    """ERP d'une entité. Rejouable : un objet déjà présent (même clé métier) n'est ni recréé ni
+    modifié, il est compté comme existant."""
+
+    @property
+    def name(self) -> str: ...
+
+    def inject(self, load: EntityLoad) -> InjectionReport:
+        """Crée fournisseurs, produits, UO, puis commandes confirmées et leurs réceptions.
+        Lève `ErpInjectionError` si l'ERP est injoignable ou refuse une écriture."""
         ...

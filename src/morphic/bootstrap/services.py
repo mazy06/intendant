@@ -13,9 +13,12 @@ from typing import TYPE_CHECKING
 
 from opentelemetry.trace import TracerProvider
 
+from morphic.demo.infrastructure.dataset_reader import JsonFilesDatasetReader
+from morphic.demo.infrastructure.erpnext import ErpNextClient, ErpNextInjector
 from morphic.demo.infrastructure.files import JsonFilesDatasetWriter
+from morphic.demo.infrastructure.odoo import OdooClient, OdooInjector
 from morphic.demo.infrastructure.rendering import PdfDocumentRenderer
-from morphic.demo.public import GenerateDemoGroup
+from morphic.demo.public import ErpInjector, GenerateDemoGroup, InjectDemoGroup
 from morphic.organisation.infrastructure.approval_policy import PackApprovalPolicy
 from morphic.organisation.infrastructure.audit import SocleAuditTrail
 from morphic.organisation.infrastructure.directory import JsonDirectoryRepository, ScimExportReader
@@ -253,3 +256,19 @@ def _secret_resolver(env: Mapping[str, str]) -> SchemeSecretResolver:
 def build_demo_generator() -> GenerateDemoGroup:
     """Générateur du groupe fictif, écrit en fichiers (S9)."""
     return GenerateDemoGroup(JsonFilesDatasetWriter(), PdfDocumentRenderer())
+
+
+def build_demo_injector(env: Mapping[str, str] | None = None) -> InjectDemoGroup:
+    """Injection du groupe fictif dans les ERP du profil `erp` (S12). Une entité n'a d'ERP que
+    si ses variables sont définies (fichiers `*-injection.env` du volume des secrets)."""
+    env = os.environ if env is None else env
+    erps: dict[str, ErpInjector] = {}
+    odoo = [env.get(f"MORPHIC_ODOO_{name}") for name in ("URL", "DATABASE", "API_KEY")]
+    if all(odoo):
+        url, database, key = (value or "" for value in odoo)
+        erps["exemple-france"] = OdooInjector(OdooClient(url, database, key))
+    erpnext = [env.get(f"MORPHIC_ERPNEXT_{name}") for name in ("URL", "API_KEY", "API_SECRET")]
+    if all(erpnext):
+        url, key, secret = (value or "" for value in erpnext)
+        erps["exemple-deutschland"] = ErpNextInjector(ErpNextClient(url, key, secret))
+    return InjectDemoGroup(JsonFilesDatasetReader(), erps)

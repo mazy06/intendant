@@ -1,4 +1,4 @@
-"""Commandes `morphic demo` : génération du groupe fictif."""
+"""Commandes `morphic demo` : génération du groupe fictif et injection dans les ERP."""
 
 from __future__ import annotations
 
@@ -11,17 +11,25 @@ import typer
 
 from morphic.demo.public import (
     PROFILES,
+    DatasetNotFoundError,
     DefectKind,
+    ErpInjectionError,
     GenerateDemoGroup,
+    InjectDemoGroup,
+    InjectionResult,
     InvalidDefectRatesError,
     OutputNotOwnedError,
     UnknownProfileError,
 )
 
 EXIT_REFUSED = 2
+EXIT_ERP_FAILED = 1
 
 
-def build_demo_cli(generator_factory: Callable[[], GenerateDemoGroup]) -> typer.Typer:
+def build_demo_cli(
+    generator_factory: Callable[[], GenerateDemoGroup],
+    injector_factory: Callable[[], InjectDemoGroup],
+) -> typer.Typer:
     cli = typer.Typer(
         help="Groupe fictif de démonstration (données et vérité terrain).", no_args_is_help=True
     )
@@ -62,7 +70,35 @@ def build_demo_cli(generator_factory: Callable[[], GenerateDemoGroup]) -> typer.
             f"{report.documents} documents d'achat, dont {report.defects} avec un défaut volontaire"
         )
 
+    @cli.command()
+    def inject(
+        source: Annotated[
+            Path, typer.Option("--from", help="Dossier écrit par `morphic demo generate`")
+        ],
+    ) -> None:
+        """Injecte fournisseurs, produits, UO, commandes et réceptions du jeu dans l'ERP de
+        chaque entité (Odoo pour la France, ERPNext pour l'Allemagne). Rejouable : ce qui est
+        déjà dans l'ERP n'est pas recréé."""
+        try:
+            result = injector_factory().execute(source)
+        except DatasetNotFoundError as error:
+            typer.echo(f"Injection refusée : {error}", err=True)
+            raise typer.Exit(EXIT_REFUSED) from error
+        except ErpInjectionError as error:
+            typer.echo(f"Injection interrompue : {error}. Relancez-la pour la reprendre.", err=True)
+            raise typer.Exit(EXIT_ERP_FAILED) from error
+        _print_injection(result)
+
     return cli
+
+
+def _print_injection(result: InjectionResult) -> None:
+    for report in result.reports:
+        created = ", ".join(f"{n} {kind}" for kind, n in report.created.items()) or "rien"
+        existing = sum(report.existing.values())
+        typer.echo(f"{report.entity} → {report.erp} : créés {created} ; déjà présents {existing}")
+    for entity in result.skipped:
+        typer.echo(f"{entity} : aucun ERP configuré, rien d'injecté", err=True)
 
 
 def _defect_overrides(path: Path | None, *, without: bool) -> dict[str, object]:

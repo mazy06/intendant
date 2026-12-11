@@ -1,0 +1,87 @@
+# .github/workflows/demo-erp.yml — profil `erp` de bout en bout (S12, ADR-0014), chaque nuit et
+# à la demande : démarrage d'Odoo et d'ERPNext, génération, injection, suites de contrat et de
+# sécurité sur les vrais ERP. Échoue si le groupe complet prend plus de 15 minutes.
+# Hors des PR : les images des ERP pèsent plus de 7 Go.
+name: Démo ERP
+
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  demo-erp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      LIMITE_SECONDES: 900
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Libérer de la place pour les images des ERP
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Installer uv et les dépendances
+        run: |
+          pip install uv
+          uv sync --all-extras
+
+      - name: Démarrer le chronomètre
+        run: echo "DEBUT=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Démarrer Odoo et ERPNext
+        run: docker compose --profile erp up -d --wait odoo erpnext-frontend erpnext-worker
+
+      - name: Générer et injecter le groupe
+        run: |
+          mkdir -p "$RUNNER_TEMP/secrets"
+          for f in odoo-injection odoo-produit-a erpnext-injection erpnext-produit-a; do
+            docker compose run --rm --no-deps -T secrets cat "/secrets/$f.env" > "$RUNNER_TEMP/secrets/$f.env"
+          done
+          uv run morphic demo generate --seed 42 --profile eti-standard --out "$RUNNER_TEMP/demo"
+          set -a
+          . "$RUNNER_TEMP/secrets/odoo-injection.env"
+          . "$RUNNER_TEMP/secrets/erpnext-injection.env"
+          set +a
+          uv run morphic demo inject --from "$RUNNER_TEMP/demo"
+
+      - name: Vérifier la durée (15 minutes au plus)
+        run: |
+          duree=$(( $(date +%s) - DEBUT ))
+          echo "Groupe complet en ${duree} s (limite ${LIMITE_SECONDES} s)" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$duree" -le "$LIMITE_SECONDES"
+
+      - name: Rejeu sans création
+        run: |
+          set -a
+          . "$RUNNER_TEMP/secrets/odoo-injection.env"
+          . "$RUNNER_TEMP/secrets/erpnext-injection.env"
+          set +a
+          uv run morphic demo inject --from "$RUNNER_TEMP/demo" | tee rejeu.txt
+          test "$(grep -c 'créés rien' rejeu.txt)" -eq 2
+
+      - name: Suites de contrat et de sécurité sur les vrais ERP
+        run: |
+          s="$RUNNER_TEMP/secrets"
+          export MORPHIC_TEST_ODOO_URL="$(. "$s/odoo-injection.env"; echo "$MORPHIC_ODOO_URL")"
+          export MORPHIC_TEST_ODOO_DATABASE="$(. "$s/odoo-injection.env"; echo "$MORPHIC_ODOO_DATABASE")"
+          export MORPHIC_TEST_ODOO_API_KEY="$(. "$s/odoo-injection.env"; echo "$MORPHIC_ODOO_API_KEY")"
+          export MORPHIC_TEST_ODOO_PRODUIT_A_API_KEY="$(. "$s/odoo-produit-a.env"; echo "$MORPHIC_ODOO_API_KEY")"
+          export MORPHIC_TEST_ERPNEXT_URL="$(. "$s/erpnext-injection.env"; echo "$MORPHIC_ERPNEXT_URL")"
+          export MORPHIC_TEST_ERPNEXT_API_KEY="$(. "$s/erpnext-injection.env"; echo "$MORPHIC_ERPNEXT_API_KEY")"
+          export MORPHIC_TEST_ERPNEXT_API_SECRET="$(. "$s/erpnext-injection.env"; echo "$MORPHIC_ERPNEXT_API_SECRET")"
+          export MORPHIC_TEST_ERPNEXT_PRODUIT_A_API_KEY="$(. "$s/erpnext-produit-a.env"; echo "$MORPHIC_ERPNEXT_API_KEY")"
+          export MORPHIC_TEST_ERPNEXT_PRODUIT_A_API_SECRET="$(. "$s/erpnext-produit-a.env"; echo "$MORPHIC_ERPNEXT_API_SECRET")"
+          uv run pytest -m contract -rs tests/contract/test_erp_injector_contract.py \
+            tests/contract/test_odoo_accounts_security.py tests/contract/test_erpnext_accounts_security.py
+
+      - name: Journaux des ERP en cas d'échec
+        if: failure()
+        run: docker compose --profile erp logs --no-color --tail 200 odoo-init odoo erpnext-init erpnext
