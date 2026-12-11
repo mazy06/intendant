@@ -70,3 +70,17 @@ Fonctionnalité: Ingestion depuis un dossier surveillé et une boîte email
     Étant donné la surcharge "exemple-france/bu-services" fixe "products.documents.ingestion.max_size_mb" à 50
     Quand on valide le pack
     Alors le pack est refusé pour "products.documents.ingestion.max_size_mb"
+
+  @securite @multi-bu
+  Scénario: Une BU ne peut pas désigner un serveur de messagerie
+    Étant donné la surcharge "exemple-france/bu-services" déclare une boîte IMAP vers "imap.pirate.test"
+    Quand on valide le pack
+    Alors le pack est refusé pour "products.documents.sources.boite.host"
+
+  @securite @multi-bu
+  Scénario: Une BU ne peut pas relever le dossier d'une autre UO
+    Étant donné la surcharge "exemple-france/bu-services" fixe le dossier "depot" à "depot/exemple-deutschland/bu-equipements"
+    Quand on valide le pack
+    Alors le pack est refusé pour "products.documents.sources.depot.path"
+    Et on relève les sources de "exemple-france/bu-services"
+    Et la relève se termine avec le code 2

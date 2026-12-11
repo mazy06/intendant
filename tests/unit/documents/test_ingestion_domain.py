@@ -19,6 +19,7 @@ from morphic.documents.domain.ingestion import (
     hour_slot,
     read_sources,
     screen,
+    source_problems,
 )
 
 pytestmark = pytest.mark.unit
@@ -132,6 +133,10 @@ def test_sources_are_read_and_sorted() -> None:
             {"x": {"kind": "imap", "host": "h"}},
             "x : paramètre obligatoire manquant : user, password",
         ),
+        (
+            {"x": {"kind": "imap", "host": "h", "user": "u", "password": "p", "tls": "aucun"}},
+            "x : connexion IMAP chiffrée obligatoire",
+        ),
     ],
 )
 def test_invalid_sources_are_named(declared: dict[str, object], message: str) -> None:
@@ -145,3 +150,48 @@ def test_an_oversized_file_is_refused_from_its_declared_size_without_its_content
     result = screen(huge, LIMITS, pages=None)
 
     assert (result.verdict, result.code) == ("refuse", "taille")
+
+
+BU = "overlays/exemple-france/bu-services.yaml"
+
+
+@pytest.mark.parametrize(
+    ("values", "origins", "expected"),
+    [
+        ({"d.path": "depot/exemple-france/bu-services"}, {"d.path": BU}, []),
+        ({"d.path": "depot/exemple-france/bu-services/fr"}, {"d.path": BU}, []),
+        ({"d.path": "/srv/factures"}, {"d.path": "pack.yaml"}, []),
+        ({"b.host": "imap.exemple.test"}, {"b.host": "pack.yaml"}, []),
+        (
+            {"d.path": "depot/exemple-deutschland/bu-equipements"},
+            {"d.path": BU},
+            [("d.path", "dossier d'une UO : relatif, sous depot/exemple-france/bu-services/")],
+        ),
+        (
+            {"d.path": "depot/exemple-france/bu-services/../../exemple-deutschland"},
+            {"d.path": BU},
+            [("d.path", "dossier d'une UO : relatif, sous depot/exemple-france/bu-services/")],
+        ),
+        (
+            {"d.path": "/srv/factures"},
+            {"d.path": "overlays/exemple-france/_entite.yaml"},
+            [("d.path", "dossier d'une UO : relatif, sous depot/exemple-france/")],
+        ),
+        (
+            {"b.host": "pirate.test", "b.password": "env://IMAP_DE"},
+            {"b.host": BU, "b.password": BU},
+            [
+                ("b.host", "boîte IMAP réservée au groupe"),
+                ("b.password", "boîte IMAP réservée au groupe"),
+            ],
+        ),
+        ({"b.kind": "imap"}, {"b.kind": BU}, [("b.kind", "boîte IMAP réservée au groupe")]),
+    ],
+)
+def test_a_unit_may_only_declare_a_folder_of_its_own(
+    values: dict[str, object], origins: dict[str, str], expected: list[tuple[str, str]]
+) -> None:
+    problems = source_problems(values, origins)
+
+    assert [(p.parameter, p.reason) for p in problems] == expected
+    assert all(p.file == origins[p.parameter] for p in problems)

@@ -15,9 +15,11 @@ from __future__ import annotations
 import email
 import email.policy
 import imaplib
+import os
 import re
 import shutil
 import ssl
+import stat
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
@@ -40,11 +42,30 @@ class FolderSource:
 
     def read(self) -> Iterator[IncomingFile]:
         for path in sorted(self._root.iterdir()):
-            if path.name.startswith(".") or path.is_symlink() or not path.is_file():
+            if path.name.startswith("."):
                 continue
-            size = path.stat().st_size
-            content = path.read_bytes() if size <= self._max_bytes else b""
-            yield IncomingFile(self._name, path.name, path.name, content, size)
+            loaded = self._load(path)
+            if loaded is not None:
+                content, size = loaded
+                yield IncomingFile(self._name, path.name, path.name, content, size)
+
+    def _load(self, path: Path) -> tuple[bytes, int] | None:
+        """Une seule ouverture, sans suivre de lien ; taille et contenu lus sur le même
+        descripteur, au plus `max_bytes + 1` octets : un fichier remplacé ou qui grossit
+        entre-temps ne contourne ni la borne ni le refus des liens."""
+        try:
+            descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        except OSError:  # lien symbolique, fichier disparu ou illisible
+            return None
+        info = os.fstat(descriptor)
+        if not stat.S_ISREG(info.st_mode):  # dossier, tube, périphérique
+            os.close(descriptor)
+            return None
+        with os.fdopen(descriptor, "rb") as file:
+            content = file.read(self._max_bytes + 1)
+        if len(content) > self._max_bytes:
+            return b"", max(info.st_size, len(content))
+        return content, len(content)
 
     def settle(self, file: IncomingFile, outcome: Settlement) -> None:
         if outcome == "attente":
