@@ -24,6 +24,7 @@ Fonctionnalité: Générateur déterministe du groupe fictif
     Quand on génère le profil "eti-standard" avec la graine 42
     Alors l'annuaire contient "bruno.petit@exemple-industries.test" dans les groupes "GRP-FR-SERVICES, GRP-FR-EQUIPEMENTS"
     Et l'annuaire contient "david.roux@exemple-industries.test" inactif
+    Et l'annuaire contient "admin@intendant.test" dans les groupes "GRP-ADMIN-LOCAL-FR, GRP-ADMIN-LOCAL-DE"
 
   Plan du scénario: L'annuaire généré donne exactement les droits de la vérité terrain
     Quand on génère le profil "<profil>" avec la graine 42

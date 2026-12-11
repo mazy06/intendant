@@ -48,7 +48,9 @@ def test_user_names_are_unique_ascii_and_in_the_reserved_domain(dataset: DemoDat
     names = [u.user_name for u in dataset.users]
     assert len(set(names)) == len(names)
     assert all(n.isascii() for n in names)
-    assert all(n.endswith("@exemple-industries.test") for n in names)
+    assert {name for name in names if not name.endswith("@exemple-industries.test")} == {
+        "admin@intendant.test"
+    }
 
 
 def test_german_bu_staff_have_german_names(dataset: DemoDataset) -> None:
@@ -97,6 +99,14 @@ def test_expected_rights_follow_groups_and_descendants(dataset: DemoDataset) -> 
     )
     assert rights["david.roux@exemple-industries.test"] == ()
     assert rights["emma.klein@exemple-industries.test"] == ()
+    assert rights["admin@intendant.test"] == (
+        "exemple-deutschland",
+        "exemple-deutschland/bu-equipements",
+        "exemple-france",
+        "exemple-france/bu-equipements",
+        "exemple-france/bu-services",
+        "exemple-france/bu-services/comptabilite",
+    )
 
 
 def test_small_company_profile_has_a_single_french_entity() -> None:

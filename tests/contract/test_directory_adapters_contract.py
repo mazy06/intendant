@@ -52,12 +52,18 @@ def _write_export(folder: Path, users: list[object], groups: list[object]) -> Pa
 def test_demo_export_is_read_keeping_only_what_the_directory_needs() -> None:
     export = ScimExportReader(DEMO_EXPORT).read()
 
-    assert len(export.users) == 5
+    assert len(export.users) == 6
     assert [u.active for u in export.users].count(False) == 1
     alice = next(u for u in export.users if u.id == "u-001")
     assert alice.user_name == "alice.martin@exemple-industries.test"
     services = next(g for g in export.groups if g.display_name == "GRP-FR-SERVICES")
     assert services.user_ids == ("u-001", "u-002")
+    admin = next(u for u in export.users if u.user_name == "admin@intendant.test")
+    assert admin.active
+    assert {g.display_name for g in export.groups if admin.id in g.user_ids} == {
+        "GRP-ADMIN-LOCAL-FR",
+        "GRP-ADMIN-LOCAL-DE",
+    }
 
 
 def test_active_defaults_to_true_and_group_members_are_counted(tmp_path: Path) -> None:

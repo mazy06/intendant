@@ -44,6 +44,7 @@ class Persona:
     language: str
     active: bool
     groups: tuple[str, ...]
+    user_name: str | None = None
 
 
 @dataclass(frozen=True)
@@ -61,8 +62,8 @@ class Profile:
     """Proportions des défauts volontaires, surchargeables à la génération."""
 
     def org_units_of(self, entity: EntitySpec) -> tuple[str, ...]:
-        """UO de l'annuaire rattachées à l'entité, triées : elles passent les commandes."""
-        paths = {path for _, path in self.group_units}
+        """UO opérationnelles du profil qui passent les commandes pour l'entité."""
+        paths = {unit.org_unit for unit in self.units if unit.org_unit is not None}
         return tuple(
             sorted(p for p in paths if p == entity.path or p.startswith(f"{entity.path}/"))
         )
@@ -116,6 +117,15 @@ _PERSONAS = (
         active=True,
         groups=(ALL_STAFF,),
     ),
+    Persona(
+        id="u-admin-local",
+        given_name="Admin",
+        family_name="Local",
+        language="fr",
+        active=True,
+        groups=("GRP-ADMIN-LOCAL-FR", "GRP-ADMIN-LOCAL-DE"),
+        user_name="admin@intendant.test",
+    ),
 )
 
 PROFILES: dict[str, Profile] = {
@@ -159,6 +169,8 @@ PROFILES: dict[str, Profile] = {
             ("GRP-FR-COMPTA", "exemple-france/bu-services/comptabilite"),
             ("GRP-FR-EQUIPEMENTS", "exemple-france/bu-equipements"),
             ("GRP-DE-EQUIPEMENTS", "exemple-deutschland/bu-equipements"),
+            ("GRP-ADMIN-LOCAL-FR", "exemple-france"),
+            ("GRP-ADMIN-LOCAL-DE", "exemple-deutschland"),
         ),
         personas=_PERSONAS,
     ),
