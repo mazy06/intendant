@@ -1,0 +1,61 @@
+"""Adaptateur `IngestionConfigSource` : bornes et sources d'une UO, lues dans sa
+configuration d'exécution (pack valide, secrets résolus, résolution auditée)."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from morphic.documents.application.errors import DocumentsError
+from morphic.documents.domain.ingestion import (
+    IngestionConfig,
+    IngestionLimits,
+    InvalidSourceError,
+    read_sources,
+)
+from morphic.organisation.public import (
+    InvalidOrgUnitPathError,
+    OrganisationError,
+    OrgUnitPath,
+    ResolveRuntimeConfiguration,
+    RuntimeConfiguration,
+)
+
+INGESTION = "products.documents.ingestion"
+SOURCES = "products.documents.sources"
+
+
+class PackIngestionConfig:
+    def __init__(self, runtime: ResolveRuntimeConfiguration) -> None:
+        self._runtime = runtime
+
+    def for_unit(self, org_unit: str) -> IngestionConfig:
+        try:
+            runtime = self._runtime.execute(OrgUnitPath(org_unit), SOURCES)
+        except (OrganisationError, InvalidOrgUnitPathError) as error:
+            raise DocumentsError(str(error)) from error
+        try:
+            return IngestionConfig(
+                IngestionLimits.from_config(_section(runtime, INGESTION)),
+                read_sources(_tree(_section(runtime, SOURCES))),
+            )
+        except InvalidSourceError as error:
+            raise DocumentsError(f"source mal déclarée, {error}") from error
+
+
+def _section(runtime: RuntimeConfiguration, prefix: str) -> dict[str, Any]:
+    """Valeurs sous `prefix`, secrets résolus (`SecretValue`), chemin relatif à `prefix`."""
+    start = f"{prefix}."
+    return {
+        path[len(start) :]: runtime.value(path)
+        for path in runtime.configuration.values
+        if path.startswith(start)
+    }
+
+
+def _tree(flat: Mapping[str, Any]) -> dict[str, Any]:
+    tree: dict[str, Any] = {}
+    for path, value in flat.items():
+        name, _, key = path.partition(".")
+        tree.setdefault(name, {})[key] = value
+    return tree

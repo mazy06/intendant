@@ -276,6 +276,46 @@
                   "additionalProperties": {
                     "$ref": "#/$defs/type_document"
                   }
+                },
+                "ingestion": {
+                  "type": "object",
+                  "description": "Bornes de l'ingestion des documents reçus (S14).",
+                  "additionalProperties": false,
+                  "properties": {
+                    "max_size_mb": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 100,
+                      "description": "Taille maximale d'un document, en Mio.",
+                      "default": 20,
+                      "x-morphic-fusion": "plafond"
+                    },
+                    "max_pages": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000,
+                      "description": "Nombre maximal de pages d'un PDF.",
+                      "default": 50,
+                      "x-morphic-fusion": "plafond"
+                    },
+                    "quota_per_hour": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Documents admis par heure pour l'UO, toutes sources confondues ; au-delà, ils attendent dans leur source.",
+                      "default": 200,
+                      "x-morphic-fusion": "plafond"
+                    }
+                  }
+                },
+                "sources": {
+                  "type": "object",
+                  "description": "Sources relevées pour l'UO : dossier surveillé ou boîte IMAP, par nom.",
+                  "propertyNames": {
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/source_document"
+                  }
                 }
               }
             }
@@ -474,6 +514,70 @@
               }
             }
           }
+        }
+      }
+    },
+    "source_document": {
+      "type": "object",
+      "description": "Source de documents. Le mot de passe d'une boîte est une référence de secret.",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "dossier",
+            "imap"
+          ],
+          "description": "Type de source."
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Dossier surveillé ; relatif au pack s'il n'est pas absolu."
+        },
+        "host": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Serveur IMAP."
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "Port IMAP (993 en TLS implicite, 143 sinon)."
+        },
+        "tls": {
+          "type": "string",
+          "enum": [
+            "implicite",
+            "starttls",
+            "aucun"
+          ],
+          "default": "implicite",
+          "description": "Chiffrement de la connexion IMAP ; « aucun » réservé à un serveur du réseau interne."
+        },
+        "user": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Compte de la boîte."
+        },
+        "password": {
+          "type": "string",
+          "pattern": "^(env|vault)://",
+          "description": "Référence de secret du mot de passe, jamais le mot de passe."
+        },
+        "mailbox": {
+          "type": "string",
+          "minLength": 1,
+          "default": "INBOX",
+          "description": "Dossier IMAP relevé."
+        },
+        "quota_per_hour": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 100,
+          "description": "Documents admis par heure pour cette source.",
+          "x-morphic-fusion": "plafond"
         }
       }
     }

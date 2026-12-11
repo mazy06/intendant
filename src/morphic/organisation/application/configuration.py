@@ -166,16 +166,20 @@ class ResolveRuntimeConfiguration:
     audit: AuditTrail
     tracer: Tracer = NO_TRACING
 
-    def execute(self, org_unit: OrgUnitPath) -> RuntimeConfiguration:
+    def execute(self, org_unit: OrgUnitPath, scope: str = "") -> RuntimeConfiguration:
         """Lève `InvalidPackError` si le pack est invalide pour cette UO,
         `MissingSecretsError` (toutes les références manquantes) si un secret est introuvable.
+
+        `scope` : section dont les secrets sont résolus (`products.documents.sources`, par
+        exemple) ; vide pour toute la configuration. Moindre privilège : un usage ne lit que
+        ses secrets, et n'échoue pas faute d'un secret qui ne le concerne pas.
 
         Résolution des secrets auditée, acceptée ou refusée ; l'événement compte les secrets,
         il ne cite ni référence ni valeur. Sans audit écrit, aucun secret n'est rendu.
         """
         with self.tracer.span(SECRETS_ACTION, org_unit.value):
             try:
-                runtime = self._resolve(org_unit)
+                runtime = self._resolve(org_unit, scope)
             except OrganisationError:
                 self.audit.record(SECRETS_ACTION, org_unit.value, outcome="refuse")
                 raise
@@ -187,7 +191,7 @@ class ResolveRuntimeConfiguration:
             )
             return runtime
 
-    def _resolve(self, org_unit: OrgUnitPath) -> RuntimeConfiguration:
+    def _resolve(self, org_unit: OrgUnitPath, scope: str) -> RuntimeConfiguration:
         resolution = self.resolve.execute(org_unit)
         if resolution.violations:
             count = len(resolution.violations)
@@ -199,7 +203,12 @@ class ResolveRuntimeConfiguration:
             raise InvalidPackError(f"{bad} : {error}") from error
         resolved: dict[str, SecretValue] = {}
         missing: list[str] = []
-        for path, reference in references.items():
+        in_scope = {
+            path: reference
+            for path, reference in references.items()
+            if not scope or path == scope or path.startswith(f"{scope}.")
+        }
+        for path, reference in in_scope.items():
             try:
                 resolved[path] = SecretValue(self.secrets.resolve(reference))
             except SecretNotFoundError:

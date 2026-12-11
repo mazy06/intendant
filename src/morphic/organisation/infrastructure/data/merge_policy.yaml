@@ -13,3 +13,7 @@ strategies:
   products.documents.types.*.human_review_always: ensemble_croissant
   products.documents.types.*.auto_validate_threshold: plancher
   products.documents.types.*.max_auto_amount: plafond
+  products.documents.ingestion.max_size_mb: plafond
+  products.documents.ingestion.max_pages: plafond
+  products.documents.ingestion.quota_per_hour: plafond
+  products.documents.sources.*.quota_per_hour: plafond

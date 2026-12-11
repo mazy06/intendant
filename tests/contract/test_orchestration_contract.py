@@ -37,12 +37,14 @@ from morphic.socle.orchestration.infrastructure.checkpointers import (
     sqlite_store,
 )
 from morphic.socle.orchestration.infrastructure.runner import LangGraphRunner, UuidRunIds
+from morphic.socle.orchestration.infrastructure.waiting_graph import waiting_definition
 from tests.fakes.audit import InMemoryAuditLog
 from tests.fakes.llm import RecordingLlmTracer
 
 pytestmark = pytest.mark.contract
 
 DATABASE_URL = os.environ.get("MORPHIC_TEST_DATABASE_URL")
+WAITING = "en_attente_de_suite"
 CEILINGS = {"fr": Decimal(5000), "de": Decimal(2000), "de/equipements": Decimal(2000)}
 
 
@@ -69,7 +71,14 @@ class Harness:
         self.store = open_store()
         journal = StepJournal(AuditRecorder(log, _Clock(), "local:a", "socle"), self.tracer)
         self.runner = LangGraphRunner(
-            {WORKFLOW: approbation_definition(_Policies())}, journal, self.store.saver
+            {
+                WORKFLOW: approbation_definition(_Policies()),
+                WAITING: waiting_definition(
+                    WAITING, "enregistrement", "attente", ["cle"], ["expediteur"]
+                ),
+            },
+            journal,
+            self.store.saver,
         )
 
     def restart(self) -> Harness:
@@ -243,3 +252,35 @@ def test_postgres_database_not_in_utf8_is_refused() -> None:
 
     with pytest.raises(CheckpointStoreError, match="UTF8"):
         postgres_store(url)
+
+
+# Graphe générique « enregistrer, puis attendre » (point d'entrée du produit A, S14)
+
+
+def test_waiting_workflow_records_then_pauses_and_survives_a_restart(harness: Harness) -> None:
+    run_id = UuidRunIds().new(WAITING)
+    state = harness.runner.start(run_id, RunRequest(WAITING, "fr", {"cle": "fr/abc", "x": "1"}))
+
+    assert (state.status, state.step) == (RunStatus.EN_ATTENTE, "attente")
+    assert harness.steps(run_id) == [("enregistrement", "termine")]
+    resumed = harness.restart().runner.resume(run_id, Decision.APPROUVE)
+    assert resumed.status is RunStatus.TERMINE
+
+
+def test_waiting_workflow_keeps_only_the_inputs_it_expects(harness: Harness) -> None:
+    run_id = UuidRunIds().new(WAITING)
+    harness.runner.start(
+        run_id, RunRequest(WAITING, "fr", {"cle": "fr/abc", "expediteur": "a@b.test", "x": "1"})
+    )
+
+    saved = harness.store.saver.get_tuple({"configurable": {"thread_id": run_id}})
+    assert saved is not None
+    assert saved.checkpoint["channel_values"]["inputs"] == {
+        "cle": "fr/abc",
+        "expediteur": "a@b.test",
+    }
+
+
+def test_waiting_workflow_requires_its_inputs(harness: Harness) -> None:
+    with pytest.raises(InvalidRunRequestError, match="cle"):
+        harness.runner.start("r-1", RunRequest(WAITING, "fr", {}))

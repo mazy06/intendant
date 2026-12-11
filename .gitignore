@@ -26,3 +26,7 @@ prive/
 /demo/
 /demo-*/
 /.cache/
+# Dossiers surveillés du pack de démonstration (S14) : documents déposés et classés
+packs/*/depot/**
+!packs/*/depot/**/
+!packs/*/depot/**/.gitkeep

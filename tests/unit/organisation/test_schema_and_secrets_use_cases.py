@@ -135,6 +135,18 @@ def test_every_missing_secret_is_listed_by_reference_only() -> None:
     assert raised.value.references == ["env://ODOO_FR_URL", "vault://secret/llm#modele"]
 
 
+def test_runtime_resolves_only_the_secrets_of_its_scope() -> None:
+    entity = {
+        "connectors": {"erp": {"type": "odoo", "endpoint": "env://ODOO_FR_URL"}},
+        "llm": {"default": "env://LLM_MODELE"},
+    }
+
+    runtime = _runtime(_pack(entity), {"env://LLM_MODELE": "m"}).execute(OrgUnitPath(BU), "llm")
+
+    assert runtime.secret_paths() == ("llm.default",)
+    assert runtime.value(ENDPOINT) == "env://ODOO_FR_URL"  # hors du périmètre : non résolu
+
+
 def test_runtime_refuses_an_invalid_pack() -> None:
     pack = _pack({"budgets": {"llm_monthly_eur": 500}})
 

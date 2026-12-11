@@ -6,6 +6,11 @@ from morphic.documents.application.errors import (
     InvalidDocumentTypesError,
     UnknownDocumentTypeError,
 )
+from morphic.documents.application.ingestion import (
+    IngestionReport,
+    IngestSources,
+    ProcessIngestionJob,
+)
 from morphic.documents.domain.document_type import (
     Action,
     ApprovalTier,
@@ -26,7 +31,10 @@ __all__ = [
     "DocumentTypeCatalog",
     "DocumentsError",
     "HumanReview",
+    "IngestSources",
+    "IngestionReport",
     "InvalidDocumentTypesError",
+    "ProcessIngestionJob",
     "TypeProblem",
     "UnknownDocumentTypeError",
 ]
