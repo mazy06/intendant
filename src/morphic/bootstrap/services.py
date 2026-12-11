@@ -32,7 +32,12 @@ from morphic.documents.infrastructure.pack import (
     IngestionSourcesPackRule,
     PackDocumentTypes,
 )
-from morphic.documents.public import DocumentTypeCatalog
+from morphic.documents.public import (
+    CONTROLS_WAIT_STEP,
+    EINVOICE_STEP,
+    DocumentTypeCatalog,
+    Next,
+)
 from morphic.organisation.infrastructure.approval_policy import PackApprovalPolicy
 from morphic.organisation.infrastructure.audit import SocleAuditTrail
 from morphic.organisation.infrastructure.directory import JsonDirectoryRepository, ScimExportReader
@@ -71,6 +76,7 @@ from morphic.socle.orchestration.public import (
 
 if TYPE_CHECKING:
     from morphic.socle.orchestration.infrastructure.checkpointers import CheckpointStore
+    from morphic.socle.orchestration.infrastructure.waiting_graph import ProductStep
 
 _PRODUCT_DATA = Path(__file__).resolve().parents[1] / "organisation" / "infrastructure" / "data"
 _MODEL_CATALOG = (
@@ -218,9 +224,15 @@ def build_workflow_services(
     runner = LangGraphRunner(
         {
             WORKFLOW: approbation_definition(PackApprovalPolicy(resolve)),
-            # Produit A (S14) : document reçu, enregistré, en attente de son extraction.
+            # Produit A : document reçu, enregistré (S14), facture électronique lue sans
+            # LLM (S15), puis en attente de ses contrôles ou de son extraction.
             DOCUMENT_WORKFLOW: waiting_definition(
-                DOCUMENT_WORKFLOW, RECORD_STEP, WAIT_STEP, WORKFLOW_INPUTS, OPTIONAL_INPUTS
+                DOCUMENT_WORKFLOW,
+                RECORD_STEP,
+                WAIT_STEP,
+                WORKFLOW_INPUTS,
+                OPTIONAL_INPUTS,
+                step=_einvoice_step(pack_dir, env),
             ),
         },
         StepJournal(audit, tracer),
@@ -232,6 +244,24 @@ def build_workflow_services(
         runs=GetRun(runner),
         close=store.close,
     )
+
+
+def _einvoice_step(pack_dir: Path, env: Mapping[str, str]) -> ProductStep:
+    """L'étape produit du socle appelle le cas d'usage du contexte documents."""
+    from morphic.bootstrap.ingestion import build_einvoice_reading  # noqa: PLC0415 (cycle)
+    from morphic.socle.orchestration.infrastructure.waiting_graph import (  # noqa: PLC0415
+        ProductStep,
+        StepResult,
+    )
+
+    reading = build_einvoice_reading(pack_dir, env)
+    waits = {Next.CONTROLS: CONTROLS_WAIT_STEP, Next.EXTRACTION: WAIT_STEP, Next.REFUSAL: None}
+
+    def run(org_unit: str, inputs: Mapping[str, str]) -> StepResult:
+        result = reading.execute(org_unit, inputs)
+        return StepResult(result.outcome, waits[result.next], result.data)
+
+    return ProductStep(EINVOICE_STEP, run, (CONTROLS_WAIT_STEP,))
 
 
 def _workflow_store(pack_dir: Path, env: Mapping[str, str]) -> CheckpointStore:

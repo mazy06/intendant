@@ -26,6 +26,14 @@ class FileSystemDocumentStore:
         with os.fdopen(descriptor, "wb") as file:
             file.write(content)
 
+    def get(self, key: str) -> bytes:
+        try:
+            descriptor = os.open(self._root / key, os.O_RDONLY | os.O_NOFOLLOW)
+        except FileNotFoundError as error:
+            raise KeyError(key) from error
+        with os.fdopen(descriptor, "rb") as file:
+            return file.read()
+
 
 class S3DocumentStore:
     def __init__(self, client: Minio, bucket: str) -> None:
@@ -39,3 +47,16 @@ class S3DocumentStore:
             )
         except S3Error as error:
             raise OSError(f"stockage S3 : {error.code}") from error
+
+    def get(self, key: str) -> bytes:
+        try:
+            response = self._client.get_object(self._bucket, key)
+        except S3Error as error:
+            if error.code == "NoSuchKey":
+                raise KeyError(key) from error
+            raise OSError(f"stockage S3 : {error.code}") from error
+        try:
+            return bytes(response.read())
+        finally:
+            response.close()
+            response.release_conn()

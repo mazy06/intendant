@@ -7,7 +7,7 @@ import os
 import sqlite3
 import stat
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -37,7 +37,11 @@ from morphic.socle.orchestration.infrastructure.checkpointers import (
     sqlite_store,
 )
 from morphic.socle.orchestration.infrastructure.runner import LangGraphRunner, UuidRunIds
-from morphic.socle.orchestration.infrastructure.waiting_graph import waiting_definition
+from morphic.socle.orchestration.infrastructure.waiting_graph import (
+    ProductStep,
+    StepResult,
+    waiting_definition,
+)
 from tests.fakes.audit import InMemoryAuditLog
 from tests.fakes.llm import RecordingLlmTracer
 
@@ -61,6 +65,21 @@ class _Clock:
         return datetime(2026, 12, 10, tzinfo=UTC)
 
 
+ROUTED = "attente_aiguillee"
+
+
+def _route(org_unit: str, inputs: Mapping[str, str]) -> StepResult:
+    """Étape produit de test : la clé dit où aller ; `boom` fait échouer l'étape."""
+    key = inputs["cle"]
+    if key.endswith("boom"):
+        raise RuntimeError("lecture impossible")
+    if key.endswith("ok"):
+        return StepResult("lue", "attente_controles", {"uo": org_unit, "montant": "12.50"})
+    if key.endswith("non"):
+        return StepResult("refuse", None)
+    return StepResult("non_lue", "attente")
+
+
 class Harness:
     """Un « processus » : sa propre connexion à la base et son propre exécuteur."""
 
@@ -75,6 +94,13 @@ class Harness:
                 WORKFLOW: approbation_definition(_Policies()),
                 WAITING: waiting_definition(
                     WAITING, "enregistrement", "attente", ["cle"], ["expediteur"]
+                ),
+                ROUTED: waiting_definition(
+                    ROUTED,
+                    "enregistrement",
+                    "attente",
+                    ["cle"],
+                    step=ProductStep("lecture", _route, ("attente_controles",)),
                 ),
             },
             journal,
@@ -284,3 +310,63 @@ def test_waiting_workflow_keeps_only_the_inputs_it_expects(harness: Harness) -> 
 def test_waiting_workflow_requires_its_inputs(harness: Harness) -> None:
     with pytest.raises(InvalidRunRequestError, match="cle"):
         harness.runner.start("r-1", RunRequest(WAITING, "fr", {}))
+
+
+# Graphe générique avec une étape produit avant l'attente (produit A, S15)
+
+
+def _data(harness: Harness, run_id: str) -> object:
+    saved = harness.store.saver.get_tuple({"configurable": {"thread_id": run_id}})
+    assert saved is not None
+    return saved.checkpoint["channel_values"].get("data")
+
+
+def test_a_product_step_routes_to_the_wait_it_chooses_and_keeps_its_data(
+    harness: Harness,
+) -> None:
+    run_id = UuidRunIds().new(ROUTED)
+    state = harness.runner.start(run_id, RunRequest(ROUTED, "fr", {"cle": "fr/ok"}))
+
+    assert (state.status, state.step) == (RunStatus.EN_ATTENTE, "attente_controles")
+    assert harness.steps(run_id) == [("enregistrement", "termine"), ("lecture", "lue")]
+    assert _data(harness, run_id) == {"uo": "fr", "montant": "12.50"}
+    resumed = harness.restart().runner.resume(run_id, Decision.APPROUVE)
+    assert resumed.status is RunStatus.TERMINE
+    assert harness.steps(run_id)[-1] == ("attente_controles", "approuve")
+
+
+def test_a_product_step_can_fall_back_to_the_default_wait(harness: Harness) -> None:
+    run_id = UuidRunIds().new(ROUTED)
+    state = harness.runner.start(run_id, RunRequest(ROUTED, "fr", {"cle": "fr/abc"}))
+
+    assert (state.status, state.step) == (RunStatus.EN_ATTENTE, "attente")
+    assert harness.steps(run_id)[-1] == ("lecture", "non_lue")
+
+
+def test_a_product_step_can_end_the_run(harness: Harness) -> None:
+    run_id = UuidRunIds().new(ROUTED)
+    state = harness.runner.start(run_id, RunRequest(ROUTED, "fr", {"cle": "fr/non"}))
+
+    assert state.status is RunStatus.TERMINE
+    assert harness.steps(run_id) == [("enregistrement", "termine"), ("lecture", "refuse")]
+
+
+def test_a_failing_product_step_fails_the_run_without_auditing_it(harness: Harness) -> None:
+    run_id = UuidRunIds().new(ROUTED)
+    with pytest.raises(RuntimeError):
+        harness.runner.start(run_id, RunRequest(ROUTED, "fr", {"cle": "fr/boom"}))
+
+    state = harness.runner.state(run_id)
+    assert (state.status, state.step) == (RunStatus.ECHEC, "lecture")
+    assert harness.steps(run_id) == [("enregistrement", "termine")]
+
+
+def test_a_product_step_must_route_to_a_declared_wait() -> None:
+    with pytest.raises(ValueError, match="attente"):
+        waiting_definition(
+            ROUTED,
+            "enregistrement",
+            "attente",
+            ["cle"],
+            step=ProductStep("lecture", _route, ("attente",)),
+        )

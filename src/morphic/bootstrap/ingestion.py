@@ -19,13 +19,23 @@ from morphic.bootstrap.services import (
     build_pack_services,
     build_workflow_services,
 )
-from morphic.documents.application.ports import DocumentStore, IngestionLedger, IngestionQueue
+from morphic.documents.application.ports import (
+    DocumentStore,
+    IngestionAudit,
+    IngestionLedger,
+    IngestionQueue,
+)
+from morphic.documents.infrastructure.einvoice import XmlElectronicInvoiceReader
 from morphic.documents.infrastructure.ledger import SqliteIngestionLedger
 from morphic.documents.infrastructure.pack_ingestion import PackIngestionConfig
-from morphic.documents.infrastructure.pages import PdfiumPageCounter
+from morphic.documents.infrastructure.pages import PdfiumPageCounter, PdfiumText
 from morphic.documents.infrastructure.sources import PackSourceReaders
 from morphic.documents.infrastructure.storage import FileSystemDocumentStore
-from morphic.documents.public import IngestSources, ProcessIngestionJob
+from morphic.documents.public import (
+    IngestSources,
+    ProcessIngestionJob,
+    ReadElectronicInvoice,
+)
 from morphic.socle.audit.infrastructure.jsonl_log import JsonlAuditLog
 from morphic.socle.audit.infrastructure.jsonl_log import SystemClock as AuditClock
 from morphic.socle.audit.public import AuditRecorder
@@ -64,17 +74,12 @@ def build_ingestion_services(
         InlineIngestionQueue,
         LoggingQuotaAlerts,
         OrchestrationRunStarter,
-        SocleIngestionAudit,
         SystemClock,
     )
 
     env = os.environ if environ is None else environ
     workflows = build_workflow_services(pack_dir, env)
-    audit = SocleIngestionAudit(
-        AuditRecorder(
-            JsonlAuditLog(pack_dir / AUDIT_LOG), AuditClock(), audit_actor(env), DOCUMENTS_PRODUCT
-        )
-    )
+    audit = documents_audit(pack_dir, env)
     process = ProcessIngestionJob(OrchestrationRunStarter(workflows.start), audit)
     closers: list[Callable[[], None]] = [workflows.close]
     redis_url = env.get("MORPHIC_REDIS_URL", "").strip()
@@ -90,7 +95,7 @@ def build_ingestion_services(
         PackIngestionConfig(build_pack_services(pack_dir, env).runtime),
         PackSourceReaders(pack_dir),
         PdfiumPageCounter(),
-        _store(pack_dir, env),
+        document_store(pack_dir, env),
         ledger,
         queue,
         audit,
@@ -113,7 +118,27 @@ def _redis(url: str, closers: list[Callable[[], None]]) -> tuple[IngestionLedger
     return RedisIngestionLedger(client), queue
 
 
-def _store(pack_dir: Path, env: Mapping[str, str]) -> DocumentStore:
+def documents_audit(pack_dir: Path, env: Mapping[str, str]) -> IngestionAudit:
+    from morphic.documents.infrastructure.runtime import SocleIngestionAudit  # noqa: PLC0415
+
+    return SocleIngestionAudit(
+        AuditRecorder(
+            JsonlAuditLog(pack_dir / AUDIT_LOG), AuditClock(), audit_actor(env), DOCUMENTS_PRODUCT
+        )
+    )
+
+
+def build_einvoice_reading(pack_dir: Path, env: Mapping[str, str]) -> ReadElectronicInvoice:
+    """Étape `lecture_electronique` du traitement `document_recu` (S15)."""
+    return ReadElectronicInvoice(
+        document_store(pack_dir, env),
+        XmlElectronicInvoiceReader(),
+        PdfiumText(),
+        documents_audit(pack_dir, env),
+    )
+
+
+def document_store(pack_dir: Path, env: Mapping[str, str]) -> DocumentStore:
     endpoint = env.get("MORPHIC_S3_ENDPOINT", "").strip()
     if not endpoint:
         return FileSystemDocumentStore(pack_dir / LOCAL_STORE)

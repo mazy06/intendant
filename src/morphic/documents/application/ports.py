@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any, Literal, Protocol
 
 from morphic.documents.domain.document_type import DeclaredTypes
+from morphic.documents.domain.einvoice import ElectronicInvoice
 from morphic.documents.domain.ingestion import (
     IncomingFile,
     IngestionConfig,
@@ -76,6 +77,24 @@ class PageCounter(Protocol):
 class DocumentStore(Protocol):
     def put(self, key: str, content: bytes, mime: str) -> None:
         """Lève `OSError` si le stockage est indisponible."""
+        ...
+
+    def get(self, key: str) -> bytes:
+        """Contenu stocké sous `key` ; `KeyError` s'il n'existe pas, `OSError` si le
+        stockage est indisponible."""
+        ...
+
+
+class ElectronicInvoiceReader(Protocol):
+    def read(self, content: bytes) -> ElectronicInvoice | None:
+        """Facture électronique lue sans LLM, ou `None` si le document n'en est pas une.
+        Lève `UnsafeXmlError` pour un XML piégé ou hors borne."""
+        ...
+
+
+class PdfText(Protocol):
+    def text(self, content: bytes) -> str:
+        """Texte visible d'un PDF, sans rendu ; vide s'il est illisible."""
         ...
 
 

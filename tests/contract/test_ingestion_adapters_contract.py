@@ -196,6 +196,24 @@ def test_disk_store_writes_private_files_under_the_unit(tmp_path: Path) -> None:
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
+def test_disk_store_reads_back_and_reports_a_missing_key(tmp_path: Path) -> None:
+    store = FileSystemDocumentStore(tmp_path)
+    store.put(f"{UO}/abc", b"contenu", "application/pdf")
+
+    assert store.get(f"{UO}/abc") == b"contenu"
+    with pytest.raises(KeyError):
+        store.get(f"{UO}/absent")
+
+
+def test_disk_store_does_not_follow_a_link(tmp_path: Path) -> None:
+    (tmp_path / UO).mkdir(parents=True)
+    (tmp_path / "secret").write_bytes(b"secret")
+    (tmp_path / UO / "lien").symlink_to(tmp_path / "secret")
+
+    with pytest.raises(OSError):  # noqa: PT011 (ELOOP, propre au système)
+        FileSystemDocumentStore(tmp_path).get(f"{UO}/lien")
+
+
 @s3_only
 def test_s3_store_puts_the_object_under_its_unit_prefix() -> None:
     endpoint = str(S3["ENDPOINT"])
@@ -208,7 +226,11 @@ def test_s3_store_puts_the_object_under_its_unit_prefix() -> None:
     bucket = f"morphic-test-{uuid.uuid4().hex[:8]}"
     client.make_bucket(bucket)
     try:
-        S3DocumentStore(client, bucket).put(f"{UO}/abc", b"contenu", "application/pdf")
+        store = S3DocumentStore(client, bucket)
+        store.put(f"{UO}/abc", b"contenu", "application/pdf")
+        assert store.get(f"{UO}/abc") == b"contenu"
+        with pytest.raises(KeyError):
+            store.get(f"{UO}/absent")
         response = client.get_object(bucket, f"{UO}/abc")
         assert response.read() == b"contenu"
         assert response.headers["Content-Type"] == "application/pdf"
