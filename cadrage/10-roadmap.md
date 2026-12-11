@@ -62,12 +62,17 @@
 
 | Ordre | Contenu | Durée indicative |
 |---|---|---|
-| 4 | Produit B — copilote : connecteur `Database`, couche sémantique groupe + surcharges par BU, validation `sqlglot`, droits ligne et colonne par UO, graphiques ; jeu issu du générateur + BIRD ou Spider. Critères : un manager de BU et le contrôleur groupe obtiennent des périmètres différents, 0 requête dangereuse exécutée. Article « text-to-SQL sécurisé dans un groupe multi-BU » | 5 sem. |
-| 5 | Produit D complet : LLM juge calibré, rapports comparatifs, circuit d'activation par BU, budgets, registre des traitements IA ; application à `workflow-agent` | 3 sem. |
-| 6 | Produit A — contrats : type « contrat », référentiel de positions par pays, alertes d'échéance, jeu CUAD | 3 sem. |
-| 7 | Produit C — étapes C2 Support (Zammad natif + mode assistant) et C3 Demandes entrantes | 4 sem. |
-| 8 | Produit B — reporting de gestion et consolidation | 3 sem. |
-| Backlog | Adaptateurs déclaratifs, agent relais en Rust, MCP en façade pour les autres produits, déploiement sur EKS, option E Appels d'offres | — |
+| 4 | **Socle de contexte et d'intégrations** ([15](15-socle-contexte-agents-integrations.md)) : référentiel d'entités sourcé, mémoire de l'organisation généralisée, garde-fous par action, agents déclarés, connecteurs CRM et Microsoft 365 / Google Workspace, webhooks signés, MCP unifié étendu | 4 sem. |
+| 5 | **Produit E1 — agent commercial** ([13](13-produit-commercial.md)) : capture email et agenda, propositions CRM validées, relances, risques, critères de sortie, prévision ; générateur étendu (CRM, emails, transcriptions). Critères : 2 BU, 2 CRM, 2 langues ; 0 envoi externe sans approbation | 5 sem. |
+| 6 | **Produit F1 — espace de travail** ([14](14-produit-espace-de-travail.md)) : tâches et projets humains + agents, boîte d'approbations unifiée, routines, Teams et Slack, objets personnalisables | 4 sem. |
+| 7 | Produit B — copilote : connecteur `Database`, couche sémantique groupe + surcharges par BU, validation `sqlglot`, droits ligne et colonne par UO, graphiques ; jeu issu du générateur + BIRD ou Spider. Critères : un manager de BU et le contrôleur groupe obtiennent des périmètres différents, 0 requête dangereuse exécutée. Article « text-to-SQL sécurisé dans un groupe multi-BU » | 5 sem. |
+| 8 | Produit D complet : LLM juge calibré, rapports comparatifs, circuit d'activation par BU, budgets, registre des traitements IA ; application à `workflow-agent` | 3 sem. |
+| 9 | Produit A — contrats : type « contrat », référentiel de positions par pays, alertes d'échéance, jeu CUAD | 3 sem. |
+| 10 | Produit C — étapes C2 Support (Zammad natif + mode assistant) et C3 Demandes entrantes | 4 sem. |
+| 11 | Produit E2 et F2 : messageries, transcriptions de réunions, brief de compte multi-produits, assistant de réunion, création d'agents par description | 5 sem. |
+| 12 | Produit B — reporting de gestion et consolidation | 3 sem. |
+| 13 | **SaaS mutualisé** ([16](16-offre-et-saas.md)) : multi-locataire, inscription, diagnostic en 15 minutes, forfaits et crédits, Stripe, centre de confiance, hébergement européen souverain | 6 sem. |
+| Backlog | Adaptateurs déclaratifs, agent relais en Rust, déploiement sur EKS, prospection sortante, option G Appels d'offres | — |
 | Documenté seulement | Topologie fédérée régionale, réglementations hors UE | — |
 
 ## Synthèse
@@ -79,7 +84,9 @@
 | 2 Pilote réel | (parallèle) | Déploiement client réel, ROI mesuré, communication métier |
 | 3 Produit C1 | 16 | RAG en production, droits à la recherche, multilingue |
 | **Jalon v1** | **≈ 16 à 21** | — |
-| 4 à 8 | + 18 | Gouvernance des données et text-to-SQL, gouvernance à l'échelle, intégration d'outils hétérogènes, contrôle de gestion |
+| 4 à 6 | + 13 | Moteur de contexte, intégration CRM, agents commerciaux, collaboration humains + agents |
+| 7 à 12 | + 23 | Gouvernance des données et text-to-SQL, gouvernance à l'échelle, intégration d'outils hétérogènes, réunions, contrôle de gestion |
+| 13 SaaS | + 6 | Multi-locataire, produit en libre-service, modèle économique |
 
 ## Risques du projet
 
@@ -92,3 +99,5 @@
 | Données de démo trop propres | Catalogue de défauts volontaires du générateur |
 | Coûts LLM pendant le développement | Rejeu des appels enregistrés, petits modèles en développement, budgets |
 | Démos qui impressionnent sans prouver | Toujours montrer les scores d'évaluation à côté de la démo |
+| Périmètre élargi (E, F, SaaS) qui dilue le produit A | E et F seulement après le jalon v1 ; chaque produit livré mesuré avant le suivant ; revue mensuelle (D14) |
+| Concurrence frontale avec morphic.io et les CRM | Se différencier par le multi-BU, la preuve (évaluations), l'audit, la souveraineté et le contexte multi-produits ; pas de CRM complet (D20) |

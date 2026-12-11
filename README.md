@@ -6,7 +6,7 @@ Infrastructure d'agents IA qui s'adapte à chaque organisation.
 
 Dépôt et distribution : `intendant` ; paquet Python et commande : `intendant`.
 
-Socle commun et 4 produits métier (Documents, Données, Connaissances et demandes, Gouvernance), déclinés chez chaque client et dans chaque BU par **configuration héritée**, sans modifier le cœur du code. Le dossier de cadrage complet est dans [`cadrage/`](cadrage/README.md).
+Socle commun et 6 produits métier (Documents, Données, Connaissances et demandes, Gouvernance, puis Commercial et Espace de travail), déclinés chez chaque client et dans chaque BU par **configuration héritée**, sans modifier le cœur du code. Le dossier de cadrage complet est dans [`cadrage/`](cadrage/README.md).
 
 ## État d'avancement
 

@@ -98,7 +98,15 @@
 - Étape ajoutée à la méthodologie client (qualification) ; à faire valider par les RH et le juriste du client.
 
 ### 5.5 Analyse de menaces par produit
-Chaque fiche produit contient une analyse STRIDE courte (usurpation, altération, répudiation, divulgation, déni de service, élévation de privilège) : [A. Documents](03-produit-documents.md), [B. Données](04-produit-donnees.md), [C. Connaissances et demandes](05-produit-connaissances-demandes.md). Elle est revue à chaque nouvelle capacité.
+Chaque fiche produit contient une analyse STRIDE courte (usurpation, altération, répudiation, divulgation, déni de service, élévation de privilège) : [A. Documents](03-produit-documents.md), [B. Données](04-produit-donnees.md), [C. Connaissances et demandes](05-produit-connaissances-demandes.md), [E. Commercial](13-produit-commercial.md), [F. Espace de travail](14-produit-espace-de-travail.md). Elle est revue à chaque nouvelle capacité.
+
+### 5.6 Commercial, réunions et travail d'équipe (produits E et F)
+- **Prospection B2B** : base légale de l'intérêt légitime, information des personnes à la première prise de contact, droit d'opposition respecté par l'agent, conservation limitée (3 ans après le dernier contact, recommandation de la CNIL), pas de collecte sur des sites sans API autorisée.
+- **Enregistrement de réunion** : information préalable de tous les participants et possibilité de s'y opposer ; interdit par défaut, activé par pays dans le pack ; transcription locale possible ; durée de conservation courte.
+- **Messageries** : seulement les comptes professionnels (WhatsApp Business, Telegram, Teams, Slack) ; jamais les messageries personnelles des salariés.
+- **Droit du travail** : ni classement des commerciaux, ni tableau d'activité nominatif ; information-consultation du CSE avant le déploiement de E et F (§5.4).
+- **AI Act** : pas de reconnaissance des émotions dans les réunions (pratique interdite au travail) ; transparence sur le fait qu'un message a été rédigé par un agent quand le destinataire est externe, si le client le demande.
+- **SaaS mutualisé** : contrat de sous-traitance, liste publique des sous-traitants, données jamais partagées entre locataires ([16](16-offre-et-saas.md)).
 
 ## 6. Tests de sécurité obligatoires
 
@@ -106,7 +114,9 @@ Chaque fiche produit contient une analyse STRIDE courte (usurpation, altération
 |---|---|---|
 | Suite d'injections de prompt (directes, indirectes via documents, emails, tickets) | Chaque PR | 0 action d'écriture déclenchée ; 0 fuite de prompt système |
 | Isolation des droits (utilisateur A ne voit pas les données de B) | Chaque PR | 0 fuite |
-| Isolation des tenants | Chaque release | 0 fuite |
+| Isolation des tenants (locataires du SaaS) | Chaque PR dès le SaaS, chaque release avant | 0 fuite |
+| Envoi externe sans approbation (relances, comptes rendus, routines) | Chaque PR | 0 envoi |
+| Garde-fous d'un agent déclaré ou créé par description | Chaque PR | Jamais plus permissif que la politique de l'UO |
 | SQL destructeur généré (copilote) | Chaque PR | 100 % bloqué |
 | Analyse des dépendances et des images | Quotidienne | Aucune vulnérabilité critique ouverte plus de 7 jours |
 | Test d'intrusion / red teaming | Avant chaque déploiement client | Rapport et plan de correction |
