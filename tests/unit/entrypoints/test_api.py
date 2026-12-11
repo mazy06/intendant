@@ -106,7 +106,7 @@ def test_pieces_recues_lit_les_traitements_persistes_dans_le_perimetre(
     ]
     assert waiting["statut"] == "attente_extraction"
     assert waiting["reference"] == fingerprint(content)[:12]
-    assert waiting["motif"] is None
+    assert "ni PDF ni image" in waiting["motif"]
     assert [step["statut"] for step in waiting["etapes"]] == [
         "terminee",
         "terminee",

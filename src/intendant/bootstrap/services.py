@@ -26,6 +26,7 @@ from intendant.documents.application.ingestion import (
     WAIT_STEP,
     WORKFLOW_INPUTS,
 )
+from intendant.documents.domain.pdf_lot import LOT_AMBIGU
 from intendant.documents.infrastructure.fields_schema import JsonSchemaFieldsChecker
 from intendant.documents.infrastructure.pack import (
     DocumentTypesPackRule,
@@ -36,6 +37,7 @@ from intendant.documents.public import (
     CONTROLS_WAIT_STEP,
     EINVOICE_STEP,
     EXTRACTION_STEP,
+    LOT_REVIEW_STEP,
     DocumentTypeCatalog,
     Next,
     document_reference_matches,
@@ -246,7 +248,7 @@ def build_workflow_services(
         store.saver,
     )
     return WorkflowServices(
-        start=StartWorkflow(runner, UuidRunIds(), audit, tracer),
+        start=StartWorkflow(runner, UuidRunIds(), audit, tracer, lock=store.lock),
         resume=ResumeWorkflow(runner, audit, tracer),
         runs=GetRun(runner),
         inspect_runs=runner.inspect_runs,
@@ -291,12 +293,13 @@ def _document_steps(
         with tracer.span("documents.extraction", org_unit):
             result = extraction.execute(org_unit, inputs, previous)
         if result.reason:
-            return StepResult(result.reason, WAIT_STEP, result.data)
+            wait = LOT_REVIEW_STEP if LOT_AMBIGU in result.data.get("revues", ()) else WAIT_STEP
+            return StepResult(result.reason, wait, result.data)
         return StepResult("extraite", CONTROLS_WAIT_STEP, result.data)
 
     return (
         ProductStep(EINVOICE_STEP, read, (CONTROLS_WAIT_STEP,)),
-        ProductStep(EXTRACTION_STEP, extract, (CONTROLS_WAIT_STEP,)),
+        ProductStep(EXTRACTION_STEP, extract, (CONTROLS_WAIT_STEP, LOT_REVIEW_STEP)),
     )
 
 

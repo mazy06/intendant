@@ -96,14 +96,14 @@ def _page_texts(
                 )
                 scans[index + 1] = scan
                 content = scan.text
-                if not content:
-                    raise ExtractionUnavailableError("ocr_sans_texte")
             remaining -= len(content)
             if remaining < 0:
                 raise ExtractionUnavailableError("pdf_texte_hors_borne")
             pages.append(content)
     if not pages:
         raise ExtractionUnavailableError("page_sans_texte")
+    if not any(pages):
+        raise ExtractionUnavailableError("ocr_sans_texte")
     return tuple(pages), scans
 
 

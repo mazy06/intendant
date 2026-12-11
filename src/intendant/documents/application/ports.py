@@ -179,4 +179,5 @@ class DocumentExtractionModel(Protocol):
         document_type: DocumentType,
         *,
         known_fields: tuple[str, ...] | None = None,
+        first_page: int | None = None,
     ) -> ExtractionReply: ...

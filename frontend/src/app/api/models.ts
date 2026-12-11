@@ -9,6 +9,7 @@ export type { JsonValue } from './models/json-value';
 export type { Parametre } from './models/parametre';
 export type { PieceRecue } from './models/piece-recue';
 export type { PiecesRecues } from './models/pieces-recues';
+export type { PlagePdf } from './models/plage-pdf';
 export type { ProfileName } from './models/profile-name';
 export type { ProfilePhoto } from './models/profile-photo';
 export type { ProfilePhotoUpdate } from './models/profile-photo-update';

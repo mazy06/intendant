@@ -111,4 +111,59 @@ describe('Pièces reçues', () => {
       expect(view.querySelector('.xml-source .value')?.textContent).toBe('"2"');
     });
   });
+
+  it('ouvre le PDF à la première page de la pièce et borne la navigation à sa plage', async () => {
+    const render = vi.fn().mockReturnValue({ promise: Promise.resolve(), cancel: vi.fn() });
+    const getPage = vi.fn().mockResolvedValue({
+      getViewport: () => ({ width: 600, height: 800 }),
+      render,
+    });
+    pdfMock.getDocument.mockReturnValue({
+      promise: Promise.resolve({ numPages: 5, getPage }),
+      destroy: vi.fn().mockResolvedValue(undefined),
+    });
+    const invoke = vi
+      .fn()
+      .mockResolvedValueOnce({
+        pieces: [
+          {
+            id: 'pièce-du-lot',
+            uo: 'exemple-france',
+            source: 'depot',
+            reference: 'FAC-0143',
+            type_mime: 'application/pdf',
+            type_document: 'facture',
+            statut: 'attente_controles',
+            etapes: [
+              { code: 'attente_controles', libelle: 'Contrôles métier', statut: 'en_attente' },
+            ],
+            motif: null,
+            plage_pdf: { debut: 3, fin: 4 },
+          },
+        ],
+        page_suivante: false,
+      })
+      .mockResolvedValueOnce(new Blob(['%PDF-1.7'], { type: 'application/pdf' }));
+    TestBed.configureTestingModule({ providers: [{ provide: Api, useValue: { invoke } }] });
+    const fixture = TestBed.createComponent(ReceivedPiecesPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const view = fixture.nativeElement as HTMLElement;
+    const row = view.querySelector<HTMLButtonElement>('.source-row')!;
+    expect(row.textContent).toContain('Pages 3 à 4');
+    row.click();
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(getPage).toHaveBeenLastCalledWith(3);
+    });
+    const [previous, next] = view.querySelectorAll<HTMLButtonElement>('.pdf-navigation button');
+    expect(previous.disabled).toBe(true);
+    next.click();
+    fixture.detectChanges();
+    expect(next.disabled).toBe(true);
+    await vi.waitFor(() => expect(getPage).toHaveBeenLastCalledWith(4));
+  });
 });

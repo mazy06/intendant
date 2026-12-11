@@ -70,7 +70,7 @@ def test_extrait_les_champs_valides_et_audite_sans_la_valeur() -> None:
     [
         (None, "classification_invalide"),
         ({"type": "hors_catalogue", "piece_unique": True}, "type_inconnu"),
-        ({"type": "ticket", "piece_unique": False}, "piece_unique_non_etablie"),
+        ({"type": "ticket", "piece_unique": False}, "lot_ambigu"),
     ],
 )
 def test_classification_bloquee_sans_second_appel(
@@ -82,7 +82,12 @@ def test_classification_bloquee_sans_second_appel(
     result = use_case.execute(UNIT, INPUTS)
 
     assert result.reason == motif
-    assert result.data == {"motif_extraction": motif, "cout_llm_eur": "0.01"}
+    assert result.data["motif_extraction"] == motif
+    assert result.data["cout_llm_eur"] == "0.01"
+    assert "champs" not in result.data
+    assert "pieces" not in result.data
+    if motif == "lot_ambigu":
+        assert result.data["revues"] == [motif]
     assert model.calls == [(UNIT, "classification")]
 
 

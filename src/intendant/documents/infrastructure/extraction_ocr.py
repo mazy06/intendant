@@ -155,7 +155,12 @@ class TesseractOcr:
             closing(page.render(scale=OCR_SCALE, grayscale=True)) as bitmap,
             bitmap.to_pil() as image,
         ):
-            return self._recognize(image, page.get_size(), deadline)
+            if image.getextrema() == (255, 255):
+                return OcrPage(())
+            result = self._recognize(image, page.get_size(), deadline)
+            if not result.lines:
+                raise ExtractionUnavailableError("ocr_sans_texte")
+            return result
 
     def recognize_image(self, image: Image.Image, *, deadline: float) -> OcrPage:
         with (

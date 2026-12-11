@@ -15,6 +15,7 @@ from intendant.documents.application.errors import (
 )
 from intendant.documents.application.extraction import (
     EXTRACTION_STEP,
+    LOT_REVIEW_STEP,
     ExtractDocument,
     document_reference_matches,
 )
@@ -37,6 +38,7 @@ __all__ = [
     "CONTROLS_WAIT_STEP",
     "EINVOICE_STEP",
     "EXTRACTION_STEP",
+    "LOT_REVIEW_STEP",
     "Action",
     "ApprovalTier",
     "AutoLimits",

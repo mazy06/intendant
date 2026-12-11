@@ -5,11 +5,18 @@ from __future__ import annotations
 import io
 import json
 import subprocess
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from decimal import Decimal
+from functools import partial
+from threading import Barrier
 from typing import Any
 
 import pypdf
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 from pytest_bdd import given, parsers, scenarios, then, when
 from reportlab.lib.utils import ImageReader
@@ -17,7 +24,10 @@ from reportlab.pdfgen.canvas import Canvas
 
 from intendant.bootstrap import ingestion as composition_ingestion
 from intendant.bootstrap import services
+from intendant.documents.domain.ingestion import IngestionJob, Mime, fingerprint, storage_key
+from intendant.documents.entrypoints.http import build_documents_router
 from intendant.documents.infrastructure.extraction_ocr import TesseractOcr
+from intendant.socle.identite.public import Identity
 from intendant.socle.llm.domain.gateway import ModelSpec
 from intendant.socle.llm.public import Prompt, ProviderAnswer
 from intendant.socle.orchestration.infrastructure.checkpointers import sqlite_store
@@ -327,7 +337,7 @@ def extraction_seule(rejeu: Rejeu) -> None:
 def resultat_partiel(monde: Monde) -> None:
     data = _resultat(monde)
     assert "champs" not in data
-    assert data["revues"] == ["incoherence_pdf_xml"]
+    assert "incoherence_pdf_xml" in data["revues"]
     assert data["resultat_partiel"]["champs"]["total_ttc"] == "125.00"
     assert data["resultat_partiel"]["preuves"]["total_ttc"] == {"origine": "xml", "zones": []}
     assert Decimal(data["cout_llm_eur"]) > 0
@@ -374,3 +384,210 @@ def depot_allemand(monde: Monde) -> None:
 @then("les deux appels passent par le modèle local de l'entité allemande")
 def routage_allemand(rejeu: Rejeu) -> None:
     assert [model for model, _ in rejeu.appels] == ["local/modele-heberge-en-allemagne"] * 2
+
+
+@given("un lot PDF de deux factures séparées par une page de garde")
+def depot_lot(monde: Monde) -> None:
+    _deposer_lot(monde, page_blanche=False)
+
+
+@given("un lot PDF de deux factures séparées par une page de garde blanche")
+def depot_lot_blanche(monde: Monde) -> None:
+    _deposer_lot(monde, page_blanche=True)
+
+
+@given("deux factures affichées sur une seule page")
+def deux_factures_meme_page(monde: Monde) -> None:
+    out = io.BytesIO()
+    canvas = Canvas(out, pagesize=(300, 400), invariant=True)
+    canvas.drawString(30, 370, "Facture F-42")
+    canvas.drawString(30, 170, "Facture F-43")
+    canvas.save()
+    _drop(monde, "facture.pdf", out.getvalue())
+
+
+def _deposer_lot(monde: Monde, *, page_blanche: bool) -> None:
+    out = io.BytesIO()
+    canvas = Canvas(out, pagesize=(300, 400), invariant=True)
+    for index, (_, texte) in enumerate(CHAMPS.values()):
+        canvas.drawString(30, 370 - index * 30, texte)
+    canvas.showPage()
+    canvas.drawString(30, 370, "Suite de F-42")
+    canvas.showPage()
+    if not page_blanche:
+        canvas.drawString(30, 370, "Page de garde")
+    canvas.showPage()
+    for index, (_, texte) in enumerate(CHAMPS.values()):
+        canvas.drawString(30, 370 - index * 30, texte.replace("F-42", "F-43"))
+    canvas.save()
+    _drop(monde, "facture.pdf", out.getvalue())
+
+
+def _plan_lot() -> dict[str, Any]:
+    return {
+        "piece_unique": False,
+        "plages": [
+            {"debut": 1, "fin": 2, "type": "facture", "numero": "F-42", "ancre": "Facture F-42"},
+            {"debut": 3, "fin": 3, "type": None},
+            {"debut": 4, "fin": 4, "type": "facture", "numero": "F-43", "ancre": "Facture F-43"},
+        ],
+    }
+
+
+def _rejouer_lot(rejeu: Rejeu, *, citation_externe: bool = False) -> None:
+    _reponses(rejeu, "120.00", page=1)
+    premiere = rejeu.reponses[1]
+    _reponses(rejeu, "120.00", page=4)
+    seconde = json.loads(rejeu.reponses[1].replace("F-42", "F-43"))
+    if citation_externe:
+        seconde["preuves"]["total_ttc"]["citations"][0]["page"] = 1
+    rejeu.reponses[:] = [json.dumps(_plan_lot()), premiere, json.dumps(seconde)]
+
+
+@given("un découpage rejoué avec des preuves propres à chaque facture")
+def lot_valide(rejeu: Rejeu) -> None:
+    _rejouer_lot(rejeu)
+
+
+@given("un découpage rejoué dont le montant de la seconde pièce cite la première")
+def lot_avec_citation_externe(rejeu: Rejeu) -> None:
+    _rejouer_lot(rejeu, citation_externe=True)
+
+
+@given(parsers.parse('un découpage rejoué "{motif}"'))
+def lot_ambigu(rejeu: Rejeu, motif: str) -> None:
+    plan = _plan_lot()
+    plages = plan["plages"]
+    if motif == "déclaré ambigu":
+        plan["ambigu"] = True
+    elif motif == "avec plages superposées":
+        plages[0]["fin"] = 3
+    elif motif == "avec une page oubliée":
+        del plages[1]
+    else:
+        plages[2]["ancre"] = "Facture F-99"
+    rejeu.reponses[:] = [json.dumps(plan)]
+
+
+@given("un découpage rejoué qui attribue la même page aux deux factures")
+def plan_meme_page(rejeu: Rejeu) -> None:
+    plan = _plan_lot()
+    first, _, second = plan["plages"]
+    plan["plages"] = [{**part, "debut": 1, "fin": 1} for part in (first, second)]
+    rejeu.reponses[:] = [json.dumps(plan)]
+
+
+@then("les deux pièces et la page de garde gardent leur position dans le PDF original")
+def lot_decoupe(monde: Monde, rejeu: Rejeu) -> None:
+    data = _resultat(monde)
+    assert data["pages_hors_piece"] == [{"debut": 3, "fin": 3}]
+    first, second = data["pieces"]
+    assert first["id"] != second["id"]
+    assert [
+        (p["debut"], p["fin"], p["champs"]["numero"], p["preuves"]["numero"]["zones"][0]["page"])
+        for p in (first, second)
+    ] == [(1, 2, "F-42", 1), (4, 4, "F-43", 4)]
+    prompts = [json.loads(prompt.data) for _, prompt in rejeu.appels[1:]]
+    assert [(p["premiere_page"], len(p["pages"])) for p in prompts] == [(1, 2), (4, 1)]
+    costs = [
+        dict(e.details)["cout_micro_eur"] for e in _events(monde) if e.action == "llm.complete"
+    ]
+    assert Decimal(data["cout_llm_eur"]) == Decimal(sum(costs)) / 1_000_000 > 0
+
+
+@contextmanager
+def _client_pieces(monde: Monde) -> Iterator[TestClient]:
+    env = {"OTEL_SDK_DISABLED": "true"}
+    workflow = services.build_workflow_services(monde.pack_dir, env)
+    store = composition_ingestion.document_store(monde.pack_dir, env)
+    app = FastAPI()
+    app.include_router(
+        build_documents_router(
+            lambda: Identity("demo", "admin@intendant.test"),
+            lambda _: {UNIT},
+            partial(workflow.inspect_runs, "document_recu"),
+            lambda: _events(monde),
+            inspect_run=partial(workflow.inspect_run, "document_recu"),
+            read_file=store.get,
+        )
+    )
+    try:
+        with TestClient(app) as client:
+            yield client
+    finally:
+        workflow.close()
+
+
+@then("chaque pièce est consultable sur sa plage dans le PDF conservé")
+def lot_consultable(monde: Monde) -> None:
+    original = (monde.folders[UNIT] / "traites" / "facture.pdf").read_bytes()
+    with _client_pieces(monde) as client:
+        response = client.get("/v1/pieces-recues")
+        response.raise_for_status()
+        pieces = response.json()["pieces"]
+        assert [(p["reference"], p["plage_pdf"]) for p in pieces] == [
+            ("F-42", {"debut": 1, "fin": 2}),
+            ("F-43", {"debut": 4, "fin": 4}),
+        ]
+        for piece in pieces:
+            assert client.get(f"/v1/pieces-recues/{piece['id']}/original").content == original
+        unknown = pieces[0]["id"].partition("--")[0] + "--" + "0" * 32
+        assert client.get(f"/v1/pieces-recues/{unknown}/original").status_code == 404
+
+
+@then("la relève du même lot conserve les références sans nouvel appel au modèle")
+def rejeu_lot(monde: Monde, rejeu: Rejeu) -> None:
+    initial = _resultat(monde)
+    rejeu_de_la_releve(monde)
+    assert _resultat(monde) == initial
+    assert len(rejeu.appels) == 3
+
+
+@then("le lot reste en attente de revue avec son original")
+def lot_en_revue(monde: Monde) -> None:
+    _, state = lecture._run(monde)
+    assert state.step == "attente_revue_lot"
+    result = _resultat(monde)
+    assert result["motif_extraction"] == "lot_ambigu"
+    assert result["revues"] == ["lot_ambigu"]
+    assert "pieces" not in result
+    assert (monde.folders[UNIT] / "traites" / "facture.pdf").read_bytes().startswith(b"%PDF-")
+    with _client_pieces(monde) as client:
+        [lot] = client.get("/v1/pieces-recues").json()["pieces"]
+        assert lot["statut"] == "a_revoir"
+        assert "limites entre les pièces" in lot["motif"]
+        assert client.get(f"/v1/pieces-recues/{lot['id']}/original").status_code == 200
+
+
+@then("la classification est le seul appel envoyé au modèle")
+def classification_seule(rejeu: Rejeu) -> None:
+    assert len(rejeu.appels) == 1
+
+
+@then("aucune pièce du lot n'est publiée")
+def aucune_piece(monde: Monde) -> None:
+    assert "pieces" not in _resultat(monde)
+
+
+@when("deux travailleurs traitent simultanément le même lot")
+def deux_workers(monde: Monde) -> None:
+    content = (monde.folders[UNIT] / "facture.pdf").read_bytes()
+    digest = fingerprint(content)
+    key = storage_key(UNIT, digest)
+    env = {"OTEL_SDK_DISABLED": "true", "INTENDANT_ACTOR": "local:worker"}
+    composition_ingestion.document_store(monde.pack_dir, env).put(key, content, Mime.PDF)
+    job = IngestionJob(UNIT, "depot", digest, key, Mime.PDF)
+    barrier = Barrier(2, timeout=10)
+
+    def process() -> str:
+        worker = composition_ingestion.build_ingestion_services(monde.pack_dir, env)
+        try:
+            barrier.wait()
+            return worker.process.execute(job)
+        finally:
+            worker.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(process)
+        second = pool.submit(process)
+        assert first.result(timeout=15) == second.result(timeout=15)

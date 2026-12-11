@@ -171,6 +171,16 @@
             ],
             "title": "Motif"
           },
+          "plage_pdf": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlagePdf"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reference": {
             "title": "Reference",
             "type": "string"
@@ -184,6 +194,7 @@
               "en_cours",
               "attente_extraction",
               "attente_controles",
+              "a_revoir",
               "termine",
               "rejete",
               "arrete",
@@ -245,6 +256,24 @@
           "page_suivante"
         ],
         "title": "PiecesRecues",
+        "type": "object"
+      },
+      "PlagePdf": {
+        "properties": {
+          "debut": {
+            "title": "Debut",
+            "type": "integer"
+          },
+          "fin": {
+            "title": "Fin",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "debut",
+          "fin"
+        ],
+        "title": "PlagePdf",
         "type": "object"
       },
       "ProfileName": {
@@ -592,7 +621,7 @@
             "name": "piece_id",
             "required": true,
             "schema": {
-              "pattern": "^document_recu-[0-9a-f]{32}$",
+              "pattern": "^document_recu-[0-9a-f]{32}(--[0-9a-f]{32})?$",
               "title": "Piece Id",
               "type": "string"
             }

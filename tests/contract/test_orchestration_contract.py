@@ -8,9 +8,11 @@ import sqlite3
 import stat
 import uuid
 from collections.abc import Callable, Iterator, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from threading import Barrier
 from typing import Any
 
 import psycopg
@@ -18,7 +20,7 @@ import pytest
 
 from intendant.socle.audit.public import AuditEvent, AuditRecorder
 from intendant.socle.orchestration.application.errors import PolicyUnavailableError
-from intendant.socle.orchestration.application.use_cases import StepJournal
+from intendant.socle.orchestration.application.use_cases import StartWorkflow, StepJournal
 from intendant.socle.orchestration.domain.run import (
     Decision,
     DecisionRefusedError,
@@ -144,6 +146,33 @@ def _start(h: Harness, org_unit: str, amount: str) -> str:
     run_id = UuidRunIds().new(WORKFLOW)
     h.runner.start(run_id, RunRequest(WORKFLOW, org_unit, {"reference": "R-42", "montant": amount}))
     return run_id
+
+
+def test_concurrent_idempotent_starts_publish_one_run(harness: Harness) -> None:
+    key = uuid.uuid4().hex
+    barrier = Barrier(2, timeout=10)
+
+    def start() -> str:
+        worker = Harness(harness._open, harness.log)
+        try:
+            audit = AuditRecorder(worker.log, _Clock(), "local:a", "socle")
+            service = StartWorkflow(
+                worker.runner, UuidRunIds(), audit, worker.tracer, lock=worker.store.lock
+            )
+            barrier.wait()
+            return service.execute(
+                RunRequest(WAITING, "fr", {"cle": "fr/pdf"}), dedupe_key=key
+            ).run_id
+        finally:
+            worker.store.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        one = pool.submit(start)
+        two = pool.submit(start)
+        run_id = one.result(timeout=15)
+        assert two.result(timeout=15) == run_id
+    assert harness.runner.state(run_id).status is RunStatus.EN_ATTENTE
+    assert harness.steps(run_id) == [("enregistrement", "termine")]
 
 
 def test_amount_under_the_ceiling_finishes_without_pause(harness: Harness) -> None:

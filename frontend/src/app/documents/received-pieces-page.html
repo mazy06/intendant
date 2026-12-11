@@ -44,7 +44,7 @@
 <ng-template #filePreview let-piece>
   @switch (mimeById().get(piece.id)) {
     @case ('application/pdf') {
-      <app-received-pdf-preview [pieceId]="piece.id" />
+      <app-received-pdf-preview [pieceId]="piece.id" [range]="rangeById().get(piece.id) ?? null" />
     }
     @case ('application/xml') {
       <app-received-xml-preview [pieceId]="piece.id" />

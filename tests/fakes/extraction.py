@@ -72,10 +72,12 @@ class ReplayedExtractionModel:
         document_type: DocumentType,
         *,
         known_fields: tuple[str, ...] | None = None,
+        first_page: int | None = None,
     ) -> ExtractionReply:
         assert pages
         assert document_type.fields
         assert known_fields is None or all(known_fields)
+        assert first_page is None or first_page >= 1
         self.calls.append((org_unit, "extraction"))
         if self.failure:
             raise ExtractionUnavailableError(self.failure)
