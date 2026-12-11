@@ -28,6 +28,21 @@ def _check_values(values):
         raise AccessError(_("Ce compte ne programme aucune validation automatique."))
 
 
+def _check_records(moves):
+    """Contrôle des pièces telles qu'enregistrées, valeurs par défaut et contexte compris
+    (`default_auto_post`…) : ce que la vérification des valeurs reçues ne voit pas. Une
+    exception annule toute la transaction."""
+    for move in moves:
+        _check_values(
+            {
+                "state": move.state,
+                "move_type": move.move_type,
+                "auto_post": move.auto_post,
+                "auto_post_until": move.auto_post_until,
+            }
+        )
+
+
 class AccountMove(models.Model):
     _inherit = "account.move"
 
@@ -40,12 +55,18 @@ class AccountMove(models.Model):
                 _check_values(
                     {"move_type": self.env.context.get("default_move_type")} | values
                 )
-        return super().create(vals_list)
+        moves = super().create(vals_list)
+        if _restricted(self.env):
+            _check_records(moves)
+        return moves
 
     def write(self, vals):
-        if _restricted(self.env):
-            _check_values(vals)
-        return super().write(vals)
+        if not _restricted(self.env):
+            return super().write(vals)
+        _check_values(vals)
+        result = super().write(vals)
+        _check_records(self)
+        return result
 
     def _post(self, soft=True):
         if _restricted(self.env):

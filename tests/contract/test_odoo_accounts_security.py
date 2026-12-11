@@ -135,3 +135,33 @@ def test_cannot_touch_a_posted_invoice(odoo: OdooClient) -> None:
     for model, method, params in attempts:
         with pytest.raises(ErpInjectionError, match="refusé"):
             odoo.call(model, method, **params)
+
+
+@pytest.mark.parametrize(
+    ("context", "reason"),
+    [
+        ({"default_auto_post": "at_date"}, "validation automatique"),
+        (
+            {"default_auto_post": "monthly", "default_auto_post_until": "2026-12-31"},
+            "validation automatique",
+        ),
+        ({"default_state": "posted"}, "refusé"),  # règle d'enregistrement : brouillons seulement
+    ],
+)
+def test_context_defaults_do_not_bypass_the_checks(
+    odoo: OdooClient, context: dict[str, str], reason: str
+) -> None:
+    dated = {"invoice_date": "2026-03-01", "date": "2026-03-01"}  # sinon Odoo refuse avant nous
+    values = {"move_type": "in_invoice", "partner_id": _a_supplier(odoo)} | dated
+    with pytest.raises(ErpInjectionError, match=reason):
+        odoo.call("account.move", "create", vals_list=[values], context=context)
+
+
+def test_a_context_default_type_does_not_bypass_the_checks(odoo: OdooClient) -> None:
+    with pytest.raises(ErpInjectionError, match="factures et avoirs fournisseur"):
+        odoo.call(
+            "account.move",
+            "create",
+            vals_list=[{"partner_id": _a_supplier(odoo)}],
+            context={"default_move_type": "out_invoice"},
+        )
