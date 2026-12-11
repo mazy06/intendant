@@ -5,7 +5,7 @@
 - **Contexte(s) métier concerné(s) :** `documents` (nouveau), `organisation`, `shared_kernel`
 
 ## Contexte
-Le produit A applique une seule mécanique à plusieurs types de document : facture, avoir, bon de commande, puis ceux que chaque client ajoute ([fiche 03](../../cadrage/03-produit-documents.md), section 2). « Ajouter un type ne demande pas de code » (S13, [#27](https://github.com/mazy06/morphic-ai/issues/27)). Un type porte des règles de sécurité (seuil de confiance, plafond, contrôles, revue humaine obligatoire) qu'aucune BU ne doit pouvoir assouplir, comme les autres paramètres du pack (S1).
+Le produit A applique une seule mécanique à plusieurs types de document : facture, avoir, bon de commande, puis ceux que chaque client ajoute ([fiche 03](../../cadrage/03-produit-documents.md), section 2). « Ajouter un type ne demande pas de code » (S13, [#27](https://github.com/mazy06/intendant/issues/27)). Un type porte des règles de sécurité (seuil de confiance, plafond, contrôles, revue humaine obligatoire) qu'aucune BU ne doit pouvoir assouplir, comme les autres paramètres du pack (S1).
 
 ## Options étudiées
 | Sujet | Option retenue | Écartée | Raison |

@@ -5,7 +5,7 @@
 - **Contexte(s) métier concerné(s) :** `documents`, `socle.orchestration`
 
 ## Contexte
-La réforme française (Factur-X, UBL, CII) et l'Allemagne (XRechnung) imposent des factures dont les données sont structurées. Les lire avec un LLM coûterait cher et serait moins exact que le XML lui-même (S15, [#29](https://github.com/mazy06/morphic-ai/issues/29)). Le XML vient de l'extérieur : il peut être piégé, et le PDF visible d'une Factur-X peut ne pas dire la même chose que son XML.
+La réforme française (Factur-X, UBL, CII) et l'Allemagne (XRechnung) imposent des factures dont les données sont structurées. Les lire avec un LLM coûterait cher et serait moins exact que le XML lui-même (S15, [#29](https://github.com/mazy06/intendant/issues/29)). Le XML vient de l'extérieur : il peut être piégé, et le PDF visible d'une Factur-X peut ne pas dire la même chose que son XML.
 
 ## Options étudiées
 | Sujet | Option retenue | Écartée | Raison |

@@ -4,15 +4,15 @@
 
 | # | Story | Contexte | Estimation | Dépend de | Issue |
 |---|---|---|---|---|---|
-| S0 | Dépôt, outillage qualité, CI, ADR fondateurs | (tous) | 1 j | — | [#1](https://github.com/mazy06/morphic-ai/issues/1) |
-| **S1** | **Configuration effective d'une UO, avec l'origine de chaque valeur, et refus des surcharges interdites** | `organisation` | 2,5 j | S0 | [#2](https://github.com/mazy06/morphic-ai/issues/2) |
-| S2 | Validation du pack par JSON Schema versionné ; résolution `env://` et `vault://` | `organisation` | 2 j | S1 | [#3](https://github.com/mazy06/morphic-ai/issues/3) |
-| S3 | Import de l'arbre des UO et des utilisateurs depuis un export SCIM ; cohérence avec les surcharges | `organisation` | 2,5 j | S1 | [#4](https://github.com/mazy06/morphic-ai/issues/4) |
-| S4 | Journal d'audit chaîné (hash précédent) et traces OpenTelemetry | `socle` | 2 j | S0 | [#5](https://github.com/mazy06/morphic-ai/issues/5) |
-| S5 | Passerelle LLM : port, routage par UO et confidentialité, coût par UO, budgets avec coupure, adaptateur compatible OpenAI | `socle` | 3 j | S1, S4 | [#6](https://github.com/mazy06/morphic-ai/issues/6) |
-| S6 | Orchestration LangGraph minimale : `WorkflowRunner`, checkpointer Postgres, pause et reprise | `socle` | 2,5 j | S4 | [#7](https://github.com/mazy06/morphic-ai/issues/7) |
-| S7 | `docker compose` : Postgres + pgvector, Redis, Langfuse ; API FastAPI (santé, OpenAPI) | `socle` | 1,5 j | S0 | [#8](https://github.com/mazy06/morphic-ai/issues/8) |
-| S8 | Squelette Angular : connexion OIDC + PKCE, client généré, écran « configuration effective d'une UO » | `frontend` | 3 j | S1, S7 | [#9](https://github.com/mazy06/morphic-ai/issues/9) |
+| S0 | Dépôt, outillage qualité, CI, ADR fondateurs | (tous) | 1 j | — | [#1](https://github.com/mazy06/intendant/issues/1) |
+| **S1** | **Configuration effective d'une UO, avec l'origine de chaque valeur, et refus des surcharges interdites** | `organisation` | 2,5 j | S0 | [#2](https://github.com/mazy06/intendant/issues/2) |
+| S2 | Validation du pack par JSON Schema versionné ; résolution `env://` et `vault://` | `organisation` | 2 j | S1 | [#3](https://github.com/mazy06/intendant/issues/3) |
+| S3 | Import de l'arbre des UO et des utilisateurs depuis un export SCIM ; cohérence avec les surcharges | `organisation` | 2,5 j | S1 | [#4](https://github.com/mazy06/intendant/issues/4) |
+| S4 | Journal d'audit chaîné (hash précédent) et traces OpenTelemetry | `socle` | 2 j | S0 | [#5](https://github.com/mazy06/intendant/issues/5) |
+| S5 | Passerelle LLM : port, routage par UO et confidentialité, coût par UO, budgets avec coupure, adaptateur compatible OpenAI | `socle` | 3 j | S1, S4 | [#6](https://github.com/mazy06/intendant/issues/6) |
+| S6 | Orchestration LangGraph minimale : `WorkflowRunner`, checkpointer Postgres, pause et reprise | `socle` | 2,5 j | S4 | [#7](https://github.com/mazy06/intendant/issues/7) |
+| S7 | `docker compose` : Postgres + pgvector, Redis, Langfuse ; API FastAPI (santé, OpenAPI) | `socle` | 1,5 j | S0 | [#8](https://github.com/mazy06/intendant/issues/8) |
+| S8 | Squelette Angular : connexion OIDC + PKCE, client généré, écran « configuration effective d'une UO » | `frontend` | 3 j | S1, S7 | [#9](https://github.com/mazy06/intendant/issues/9) |
 
 Chaque story est suivie dans son issue GitHub, avec sa Definition of Done ; une PR qui la livre contient « Closes #n ».
 
@@ -86,7 +86,7 @@ Pack `packs/exemple-groupe/` reprenant l'exemple du cadrage ([11](../../cadrage/
 **je veux** une erreur précise dès qu'un paramètre est mal typé ou inconnu, ou qu'un secret est mal référencé ou introuvable
 **afin de** ne jamais déployer un pack incohérent ni écrire un secret en clair.
 
-**Produit / contexte :** socle / `organisation` — **Issue :** [#3](https://github.com/mazy06/morphic-ai/issues/3)
+**Produit / contexte :** socle / `organisation` — **Issue :** [#3](https://github.com/mazy06/intendant/issues/3)
 
 ### Critères d'acceptation
 - `pack.yaml` déclare `schema_version` ; chaque fichier du pack est validé contre le JSON Schema de cette version. Une erreur nomme le fichier, le chemin du paramètre et la règle violée ; le pack est invalide (code 1).
@@ -131,7 +131,7 @@ Rotation des secrets ; autres coffres (AWS Secrets Manager : extension) ; résol
 **je veux** importer les UO et les utilisateurs depuis l'annuaire du client
 **afin que** les droits et la configuration suivent la vraie structure de l'entreprise.
 
-**Produit / contexte :** socle / `organisation` — **Issue :** [#4](https://github.com/mazy06/morphic-ai/issues/4)
+**Produit / contexte :** socle / `organisation` — **Issue :** [#4](https://github.com/mazy06/intendant/issues/4)
 
 ### Critères d'acceptation
 - `intendant directory import <pack> --scim <export>` lit un export SCIM 2.0 (`Users.json`, `Groups.json`, au format `ListResponse`) par le port `DirectorySource`. `directory.yaml` associe un groupe SCIM (son `displayName`) à une UO ; l'annuaire de l'organisation est l'ensemble des UO associées et de leurs ancêtres.
@@ -179,7 +179,7 @@ Export fictif `packs/exemple-groupe/annuaire-demo/` (domaine `exemple-industries
 **je veux** un journal d'audit infalsifiable et des traces de chaque traitement
 **afin de** prouver qui a fait quoi, pour quelle UO, et détecter toute altération.
 
-**Produit / contexte :** socle / `socle.audit`, `socle.observabilite` — **Issue :** [#5](https://github.com/mazy06/morphic-ai/issues/5)
+**Produit / contexte :** socle / `socle.audit`, `socle.observabilite` — **Issue :** [#5](https://github.com/mazy06/intendant/issues/5)
 
 ### Critères d'acceptation
 - Chaque événement d'audit porte le numéro d'ordre, l'horodatage UTC, l'acteur, l'UO (vide pour le groupe), le produit, l'action, le résultat, des compteurs, le hash de l'événement précédent et son propre hash (SHA-256 de tous les champs).
@@ -226,7 +226,7 @@ Pack et export SCIM de démonstration de S3 ; secret fictif passé par l'environ
 **je veux** que chaque appel LLM passe par une passerelle qui route, mesure et plafonne
 **afin de** maîtriser le coût et la confidentialité par UO.
 
-**Produit / contexte :** socle / `socle.llm` — **Issue :** [#6](https://github.com/mazy06/morphic-ai/issues/6)
+**Produit / contexte :** socle / `socle.llm` — **Issue :** [#6](https://github.com/mazy06/intendant/issues/6)
 
 ### Critères d'acceptation
 - Un port `LlmProvider` et trois adaptateurs : Anthropic (SDK officiel), compatible OpenAI (`/chat/completions` : Mistral, vLLM, Ollama, Bedrock via passerelle) et simulé pour la démonstration.
@@ -276,7 +276,7 @@ Pack de démonstration ; fournisseur simulé ; serveur HTTP local qui imite les 
 **je veux** décrire un traitement en étapes qui peut s'interrompre pour une validation humaine et reprendre
 **afin que** les agents restent pilotables et reprennent après une panne.
 
-**Produit / contexte :** socle / `socle.orchestration` — **Issue :** [#7](https://github.com/mazy06/morphic-ai/issues/7) — [ADR-0008](../adr/0008-orchestration-workflowrunner.md)
+**Produit / contexte :** socle / `socle.orchestration` — **Issue :** [#7](https://github.com/mazy06/intendant/issues/7) — [ADR-0008](../adr/0008-orchestration-workflowrunner.md)
 
 ### Critères d'acceptation
 - Port `WorkflowRunner` dans la couche application ; LangGraph n'est importé que dans `socle/orchestration/infrastructure` (contrat d'architecture).
@@ -323,7 +323,7 @@ Pack de démonstration (plafonds 5 000 € groupe, 2 000 € Allemagne) ; Postgr
 **je veux** lancer toute la plateforme avec une seule commande
 **afin de** voir la démonstration tourner en local sans configuration manuelle.
 
-**Produit / contexte :** socle / `socle.sante`, `organisation` (entrypoints), racine de composition — **Issue :** [#8](https://github.com/mazy06/morphic-ai/issues/8) — [ADR-0009](../adr/0009-api-et-demonstration-compose.md)
+**Produit / contexte :** socle / `socle.sante`, `organisation` (entrypoints), racine de composition — **Issue :** [#8](https://github.com/mazy06/intendant/issues/8) — [ADR-0009](../adr/0009-api-et-demonstration-compose.md)
 
 ### Critères d'acceptation (validés à la DoR)
 - `docker compose up` démarre l'API, Postgres + pgvector et Redis ; `docker compose --profile langfuse up` ajoute Langfuse, qui reçoit les traces de l'API (choix validé le 2026-12-10 : Langfuse pèse six conteneurs).
@@ -370,7 +370,7 @@ Pack de démonstration ; faux Redis local (serveur TCP) ; Postgres éphémère e
 **je veux** me connecter avec mon compte d'entreprise et voir la configuration effective de mes UO
 **afin de** savoir quelle valeur s'applique, quel fichier l'a fixée et si je peux la surcharger.
 
-**Produit / contexte :** `socle.identite` (nouveau), `organisation`, `frontend` — **Issue :** [#9](https://github.com/mazy06/morphic-ai/issues/9) — [ADR-0010](../adr/0010-oidc-keycloak-et-interface-angular.md)
+**Produit / contexte :** `socle.identite` (nouveau), `organisation`, `frontend` — **Issue :** [#9](https://github.com/mazy06/intendant/issues/9) — [ADR-0010](../adr/0010-oidc-keycloak-et-interface-angular.md)
 
 ### Critères d'acceptation (validés à la DoR)
 - Connexion OIDC avec PKCE ; aucun jeton dans `localStorage` (Keycloak dans `docker compose up`, choix validé le 2026-12-10).

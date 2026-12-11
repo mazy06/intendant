@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/mazy06/morphic-ai/schemas/pack-v1.schema.json",
+  "$id": "https://github.com/mazy06/intendant/schemas/pack-v1.schema.json",
   "title": "Pack client Intendant, version 1",
   "description": "Valide pack.yaml ; chaque surcharge d'UO est validée contre $defs/parametres. Règles de fusion : x-intendant-fusion (ADR-0003). Références de secrets : env://NOM, vault://<montage>/<chemin>#<clé>.",
   "type": "object",

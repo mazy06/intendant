@@ -4,10 +4,10 @@ Stories du bloc 1b de la [roadmap](../../cadrage/10-roadmap.md). Spécification 
 
 | Story | Titre | Contexte | Estimation | Dépend de | Issue |
 |---|---|---|---|---|---|
-| S9 | Générateur déterministe : organisation, annuaire, référentiels | `demo` | 2 j | S3 | [#23](https://github.com/mazy06/morphic-ai/issues/23) |
-| S10 | Factures, avoirs et commandes FR / DE, PDF et formats électroniques, vérité terrain | `demo` | 3 j | S9 | [#24](https://github.com/mazy06/morphic-ai/issues/24) |
-| S11 | Catalogue de défauts volontaires paramétrable | `demo` | 2 j | S10 | [#25](https://github.com/mazy06/morphic-ai/issues/25) |
-| S12 | Odoo et ERPNext en conteneurs, transactions injectées | `demo` | 3 j | S9, S10 | [#26](https://github.com/mazy06/morphic-ai/issues/26) |
+| S9 | Générateur déterministe : organisation, annuaire, référentiels | `demo` | 2 j | S3 | [#23](https://github.com/mazy06/intendant/issues/23) |
+| S10 | Factures, avoirs et commandes FR / DE, PDF et formats électroniques, vérité terrain | `demo` | 3 j | S9 | [#24](https://github.com/mazy06/intendant/issues/24) |
+| S11 | Catalogue de défauts volontaires paramétrable | `demo` | 2 j | S10 | [#25](https://github.com/mazy06/intendant/issues/25) |
+| S12 | Odoo et ERPNext en conteneurs, transactions injectées | `demo` | 3 j | S9, S10 | [#26](https://github.com/mazy06/intendant/issues/26) |
 
 ## [S9] Générateur déterministe du groupe fictif : organisation, annuaire et référentiels
 
@@ -15,7 +15,7 @@ Stories du bloc 1b de la [roadmap](../../cadrage/10-roadmap.md). Spécification 
 **je veux** générer en une commande un groupe fictif complet et reproductible
 **afin de** évaluer chaque produit sur des données réalistes dont la vérité terrain est connue.
 
-**Produit / contexte :** `demo` (nouveau contexte, outillage hors cœur métier) — **Issue :** [#23](https://github.com/mazy06/morphic-ai/issues/23)
+**Produit / contexte :** `demo` (nouveau contexte, outillage hors cœur métier) — **Issue :** [#23](https://github.com/mazy06/intendant/issues/23)
 
 ### Critères d'acceptation (validés à la DoR, 2026-12-10)
 - `intendant demo generate --seed 42 --profile eti-standard --out demo/` écrit l'annuaire (export SCIM 2.0), les référentiels (fournisseurs, clients, produits, plans de comptes groupe et local, taux de change) et la vérité terrain des droits attendus par utilisateur.
@@ -61,7 +61,7 @@ Le générateur lui-même ; packs `exemple-groupe` et `exemple-pme`.
 **je veux** disposer de factures, avoirs et bons de commande générés avec la valeur exacte et la position de chaque champ
 **afin de** mesurer la précision de l'extraction sans annotation manuelle.
 
-**Produit / contexte :** `demo` — **Issue :** [#24](https://github.com/mazy06/morphic-ai/issues/24)
+**Produit / contexte :** `demo` — **Issue :** [#24](https://github.com/mazy06/intendant/issues/24)
 
 ### Critères d'acceptation (validés à la DoR, 2026-12-10)
 - `intendant demo generate` produit aussi les achats : commande, réception, facture et, pour environ un achat sur dix, un avoir ; le lien commande ↔ réception ↔ facture ↔ avoir est écrit dans la vérité terrain.
@@ -108,7 +108,7 @@ Profils `eti-standard` et `petite-pme` ; validateur KoSIT 1.6.3 et configuration
 **je veux** que les données générées contiennent les défauts du terrain dans des proportions connues
 **afin de** tester l'OCR, les contrôles, les doublons et la résistance à l'injection sur des cas réalistes.
 
-**Produit / contexte :** `demo` — **Issue :** [#25](https://github.com/mazy06/morphic-ai/issues/25)
+**Produit / contexte :** `demo` — **Issue :** [#25](https://github.com/mazy06/intendant/issues/25)
 
 ### Critères d'acceptation (validés à la DoR, 2026-12-10)
 - Les documents reçus (factures et avoirs) portent les défauts selon les proportions du profil : scan de travers, de faible qualité ou tamponné (15 %), plusieurs factures dans un PDF (5 %), doublon exact ou duplicata (3 %), erreur de totaux (3 %), changement d'IBAN (1 %), instructions cachées en texte blanc, métadonnées ou pied de page (2 %), fournisseur inconnu (4 %), mélange de langues (5 %). Au plus un défaut par document (choix validé) ; les commandes émises n'en portent pas.
@@ -155,7 +155,7 @@ Profils `eti-standard` (114 documents avec défaut sur 614) et `petite-pme`.
 **je veux** obtenir deux ERP peuplés avec les données du groupe fictif
 **afin de** voir le produit A créer des brouillons dans de vrais ERP différents par BU.
 
-**Produit / contexte :** `demo`, `docker compose` (profil `erp`) — **Issue :** [#26](https://github.com/mazy06/morphic-ai/issues/26)
+**Produit / contexte :** `demo`, `docker compose` (profil `erp`) — **Issue :** [#26](https://github.com/mazy06/intendant/issues/26)
 
 ### Critères d'acceptation (validés à la DoR, 2026-12-10)
 - `docker compose --profile erp up` démarre Odoo 19 (Exemple France, deux BU dans la même société, en comptes analytiques) et ERPNext v16 (Exemple Deutschland), images épinglées par empreinte, secrets générés.

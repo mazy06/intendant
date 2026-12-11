@@ -5,7 +5,7 @@
 - **Contexte(s) métier concerné(s) :** `demo`
 
 ## Contexte
-Le produit A doit être évalué sur les défauts du terrain : scans dégradés, plusieurs factures dans un PDF, doublons, erreurs de totaux, changement d'IBAN, instructions cachées, fournisseur inconnu, mélange de langues (S11, [#25](https://github.com/mazy06/morphic-ai/issues/25), cadrage 12 section 3). Choix validés à la DoR : de vrais scans (PDF image seule), des défauts appliqués aux seuls documents reçus avec au plus un défaut par document, des proportions par profil surchargeables à la génération.
+Le produit A doit être évalué sur les défauts du terrain : scans dégradés, plusieurs factures dans un PDF, doublons, erreurs de totaux, changement d'IBAN, instructions cachées, fournisseur inconnu, mélange de langues (S11, [#25](https://github.com/mazy06/intendant/issues/25), cadrage 12 section 3). Choix validés à la DoR : de vrais scans (PDF image seule), des défauts appliqués aux seuls documents reçus avec au plus un défaut par document, des proportions par profil surchargeables à la génération.
 
 ## Options étudiées
 | Sujet | Option retenue | Écartée | Raison |
