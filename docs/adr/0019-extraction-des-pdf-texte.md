@@ -27,4 +27,11 @@ Les PDF texte ordinaires s'arrêtent à `attente_extraction` après la lecture �
 
 ## Conséquences
 
-Les pages sans texte, les lots signalés par la classification et les profils électroniques incomplets attendent le traitement de la tranche 2. La vérification locale établit une présence dans la source et une position. La mesure de la qualité métier du classement, du rattachement des preuves et de la confiance nécessite une évaluation sur des réponses de modèles. Le rejeu S11 couvre le comportement déterministe de l'application avec des réponses enregistrées.
+La vérification locale établit une présence dans la source et une position. La mesure de la qualité métier du classement, du rattachement des preuves et de la confiance nécessite une évaluation sur des réponses de modèles. Le rejeu S11 couvre le comportement déterministe de l'application avec des réponses enregistrées.
+
+## Extension S16 — OCR des PDF scannés et mixtes
+
+- Une page avec une couche texte exploitable reste lue par PDFium. Pour une page sans texte visible, PDFium produit une image en niveaux de gris à 200 ppp. Tesseract la lit localement en anglais, français et allemand. Les boîtes des mots du TSV sont ramenées en points dans la page affichée. Une citation peut couvrir plusieurs mots d'une même ligne. Une correspondance ambiguë, une boîte hors page ou un fragment de montant est écarté.
+- Le rendu OCR est limité à 8 pages par document, 6 millions de pixels par page et 24 millions de pixels au total. Le processus Tesseract utilise un fil d'exécution, au plus 8 secondes par page, dans une fenêtre de 30 secondes pour l'ensemble. Le TSV est vérifié sous une limite de 1 Mo par page. Les limites de la première tranche continuent de s'appliquer.
+- Un délai dépassé, une sortie invalide, une page illisible ou un moteur indisponible laisse la pièce en attente d'extraction avec un motif stable. Les appels LLM commencent après la lecture de toutes les pages. Le conteneur installe Tesseract et les trois modèles. Hors conteneur, le binaire et les modèles doivent être installés pour traiter les scans.
+- Cette extension couvre les pages PDF scannées et les PDF contenant à la fois des pages scannées et des pages texte. Les images reçues seules, le complément Factur-X et le découpage des lots restent à livrer.

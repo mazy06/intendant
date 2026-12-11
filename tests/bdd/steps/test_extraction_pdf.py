@@ -4,14 +4,19 @@ from __future__ import annotations
 
 import io
 import json
+import subprocess
 from decimal import Decimal
 from typing import Any
 
 import pytest
+from PIL import Image, ImageDraw
 from pytest_bdd import given, parsers, scenarios, then, when
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen.canvas import Canvas
 
+from intendant.bootstrap import ingestion as composition_ingestion
 from intendant.bootstrap import services
+from intendant.documents.infrastructure.extraction_ocr import TesseractOcr
 from intendant.socle.llm.domain.gateway import ModelSpec
 from intendant.socle.llm.public import Prompt, ProviderAnswer
 from intendant.socle.orchestration.infrastructure.checkpointers import sqlite_store
@@ -84,11 +89,11 @@ def commande_obligatoire(monde: Monde) -> None:
     _edit(_overlay(monde, UNIT), "products.documents.types.facture.fields.required", ["commande"])
 
 
-def _reponses(rejeu: Rejeu, total: str) -> None:
+def _reponses(rejeu: Rejeu, total: str, page: int = 1) -> None:
     valeurs = {champ: valeur for champ, (valeur, _) in CHAMPS.items()}
     valeurs["total_ttc"] = total
     preuves = {
-        champ: {"confiance": 0.96, "citations": [{"page": 1, "texte": texte}]}
+        champ: {"confiance": 0.96, "citations": [{"page": page, "texte": texte}]}
         for champ, (_, texte) in CHAMPS.items()
     }
     rejeu.reponses[:] = [
@@ -105,6 +110,78 @@ def modele_nominal(rejeu: Rejeu) -> None:
 @given("des réponses rejouées qui inventent le total TTC")
 def modele_invente(rejeu: Rejeu) -> None:
     _reponses(rejeu, "999.99")
+
+
+@given("des réponses rejouées qui placent les preuves de la facture en page 2")
+def modele_mixte(rejeu: Rejeu) -> None:
+    _reponses(rejeu, "120.00", page=2)
+
+
+def _deposer_scan(monde: Monde, *, mixte: bool) -> None:
+    out = io.BytesIO()
+    canvas = Canvas(out, pagesize=(300, 400), invariant=True)
+    if mixte:
+        canvas.drawString(30, 370, "Courrier d'accompagnement")
+        canvas.showPage()
+    with Image.new("RGB", (300, 400), "white") as image:
+        draw = ImageDraw.Draw(image)
+        for index, (_, texte) in enumerate(CHAMPS.values()):
+            draw.text((30, 30 + index * 30), texte, fill="black")
+        canvas.drawImage(ImageReader(image), 0, 0)
+    canvas.save()
+    _drop(monde, "facture.pdf", out.getvalue())
+
+
+@given("une facture PDF scannée sans couche texte")
+def depot_scan(monde: Monde) -> None:
+    _deposer_scan(monde, mixte=False)
+
+
+@given("une facture PDF scannée précédée d'une page de texte")
+def depot_mixte(monde: Monde) -> None:
+    _deposer_scan(monde, mixte=True)
+
+
+@given("un résultat OCR rejoué pour la page scannée", target_fixture="appels_ocr")
+def ocr_rejoue(monkeypatch: pytest.MonkeyPatch) -> list[bytes]:
+    appels: list[bytes] = []
+
+    def run(
+        command: list[str], *, input: bytes, **kwargs: Any
+    ) -> subprocess.CompletedProcess[bytes]:
+        appels.append(input)
+        assert command[0] == "tesseract"
+        assert command[-1] == "tsv"
+        assert "deu" in command[command.index("-l") + 1]
+        assert kwargs["timeout"] > 0
+        assert input.startswith(b"\x89PNG")
+        lignes = [
+            "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\t"
+            "left\ttop\twidth\theight\tconf\ttext"
+        ]
+        for ligne, (_, texte) in enumerate(CHAMPS.values(), 1):
+            for position, mot in enumerate(texte.split(), 1):
+                lignes.append(
+                    f"5\t1\t1\t1\t{ligne}\t{position}\t"
+                    f"{position * 70}\t{ligne * 65}\t60\t25\t96\t{mot}"
+                )
+        return subprocess.CompletedProcess(command, 0, "\n".join(lignes).encode())
+
+    monkeypatch.setattr(composition_ingestion, "TesseractOcr", lambda: TesseractOcr(run=run))
+    return appels
+
+
+@given("un OCR local qui dépasse son délai")
+def ocr_expire(monkeypatch: pytest.MonkeyPatch) -> None:
+    def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[bytes]:
+        raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+
+    monkeypatch.setattr(composition_ingestion, "TesseractOcr", lambda: TesseractOcr(run=run))
+
+
+@then("seule la page scannée a été envoyée à l'OCR local")
+def un_seul_appel_ocr(appels_ocr: list[bytes]) -> None:
+    assert len(appels_ocr) == 1
 
 
 def _resultat(monde: Monde) -> dict[str, Any]:

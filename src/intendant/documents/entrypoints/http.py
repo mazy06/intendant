@@ -44,6 +44,11 @@ _REASONS = {
     "budget_refuse": "Le budget disponible ne permet pas cette extraction.",
     "fournisseur_indisponible": "Le service d'extraction est indisponible.",
     "entree_llm_hors_borne": "Le document dépasse la taille admise par le service d'extraction.",
+    "ocr_delai_depasse": "La lecture du scan a dépassé le délai prévu.",
+    "ocr_hors_borne": "Le scan dépasse les limites de lecture de la pièce.",
+    "ocr_indisponible": "Le moteur local de lecture des scans est indisponible.",
+    "ocr_sans_texte": "Aucun texte lisible n'a été détecté sur une page scannée.",
+    "ocr_sortie_invalide": "Les positions lues sur le scan n'ont pas pu être vérifiées.",
 }
 _FILE_FORMATS = {
     Mime.PDF: ("pdf", "application/pdf"),

@@ -28,6 +28,7 @@ from intendant.documents.application.ports import (
 )
 from intendant.documents.infrastructure.einvoice import XmlElectronicInvoiceReader
 from intendant.documents.infrastructure.extraction_llm import GatewayExtractionModel
+from intendant.documents.infrastructure.extraction_ocr import TesseractOcr
 from intendant.documents.infrastructure.extraction_pdf import PdfiumPositionedReader
 from intendant.documents.infrastructure.ledger import SqliteIngestionLedger
 from intendant.documents.infrastructure.pack_ingestion import PackIngestionConfig
@@ -148,7 +149,7 @@ def build_pdf_extraction(pack_dir: Path, env: Mapping[str, str]) -> ExtractTextP
 
     return ExtractTextPdf(
         document_store(pack_dir, env),
-        PdfiumPositionedReader(),
+        PdfiumPositionedReader(TesseractOcr()),
         build_document_catalog(pack_dir, env),
         GatewayExtractionModel(lambda: services.build_llm_gateway(pack_dir, env)),
         documents_audit(pack_dir, env),

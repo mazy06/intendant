@@ -328,3 +328,8 @@ Découpage, signalement des lots ambigus et mémoire fournisseur en lecture seul
 - `document_recu` branche `extraction_pdf` après la lecture électronique pour un PDF ordinaire. Le résultat conforme rejoint `attente_controles`. Un blocage conserve la source et son motif en `attente_extraction`.
 - Une classification et une extraction JSON passent par le modèle sensible autorisé pour l'UO. Le PDF ne fixe ni le type autorisé ni la politique. Le traitement conserve le coût des réponses valides comme rejetées. [ADR-0019](../adr/0019-extraction-des-pdf-texte.md)
 - Les scénarios BDD utilisent le parcours de relève et des réponses rejouées. Ils couvrent le schéma effectif d'une UO, la localisation, le coût, le rejeu sans nouvel appel et le routage sensible en France et en Allemagne.
+
+### Avancement de la tranche 2
+
+- La relève traite les PDF entièrement scannés et les PDF mixtes. Le moteur OCR local restitue les citations avec les numéros de page et les coordonnées sur le PDF original. Un échec OCR conserve la source et arrête le traitement avant les appels LLM. [ADR-0019](../adr/0019-extraction-des-pdf-texte.md)
+- Restent dans cette tranche les images reçues seules, le complément Factur-X et le découpage des lots. La lecture de la mémoire fournisseur relève de la tranche 3.

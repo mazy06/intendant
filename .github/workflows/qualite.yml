@@ -68,6 +68,11 @@ jobs:
           pip install uv
           uv sync --all-extras
 
+      - name: Installer le moteur OCR pour les tests de contrat
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-fra tesseract-ocr-deu
+
       - name: Formatage et lint
         run: make lint
 

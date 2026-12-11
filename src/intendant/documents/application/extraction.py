@@ -1,4 +1,4 @@
-"""Extraction de PDF texte, validation et transmission à l'étape de contrôles."""
+"""Extraction de PDF, validation et transmission à l'étape de contrôles."""
 
 from __future__ import annotations
 
