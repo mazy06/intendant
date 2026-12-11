@@ -27,6 +27,7 @@ class Identity:
 
     subject: str
     user_name: str
+    roles: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
         if not _SUBJECT.fullmatch(self.subject):

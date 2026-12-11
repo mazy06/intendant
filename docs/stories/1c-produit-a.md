@@ -348,3 +348,9 @@ Le produit exécute les contrôles déclarés dans le catalogue effectif après 
 - Les scénarios BDD couvrent les totaux, leur tolérance, les identifiants, les dates et les revues obligatoires du fournisseur. Un cas allemand vérifie le référentiel de son unité.
 - Une copie exacte est détectée par l'ingestion. Un duplicata est signalé par l'index S17, qui conserve la référence de la première pièce et son verdict lors d'un rejeu.
 - Les tests de contrat vérifient les neuf doublons du corpus de démonstration, ainsi que l'isolation entre unités et la concurrence sur SQLite et PostgreSQL.
+
+## [S18] Décision automatique et validation humaine
+
+Une pièce suffisamment fiable, conforme aux contrôles et sous le plafond de son unité peut être approuvée automatiquement. Les autres pièces rejoignent la file « Validations » des comptes habilités. La fiche place l'original à côté des champs à vérifier et surligne les zones disponibles des preuves incertaines. En vue étroite, l'original précède les champs.
+
+La validation, la correction motivée et le rejet motivé s'enregistrent avec l'acteur et la version de la pièce. Les corrections alimentent les candidats d'évaluation. Les décisions restent propres à chaque pièce dans un lot. [ADR-0021](../adr/0021-validation-des-documents.md) · [Issue #32](https://github.com/mazy06/intendant/issues/32)

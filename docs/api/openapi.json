@@ -373,6 +373,103 @@
         "title": "UnitesOrganisationnelles",
         "type": "object"
       },
+      "ValidationDetail": {
+        "properties": {
+          "champs": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Champs",
+            "type": "object"
+          },
+          "champs_modifiables": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Champs Modifiables",
+            "type": "array"
+          },
+          "confiance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confiance"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "motifs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Motifs",
+            "type": "array"
+          },
+          "plage_pdf": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlagePdf"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preuves": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ValidationProof"
+            },
+            "title": "Preuves",
+            "type": "object"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "seuil": {
+            "title": "Seuil",
+            "type": "number"
+          },
+          "type_document": {
+            "title": "Type Document",
+            "type": "string"
+          },
+          "type_mime": {
+            "title": "Type Mime",
+            "type": "string"
+          },
+          "uo": {
+            "title": "Uo",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "uo",
+          "reference",
+          "type_document",
+          "motifs",
+          "confiance",
+          "version",
+          "type_mime",
+          "seuil",
+          "champs",
+          "champs_modifiables",
+          "preuves"
+        ],
+        "title": "ValidationDetail",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -411,6 +508,212 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "ValidationInput": {
+        "additionalProperties": false,
+        "properties": {
+          "corrections": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "maxProperties": 50,
+            "title": "Corrections",
+            "type": "object"
+          },
+          "decision": {
+            "enum": [
+              "valider",
+              "rejeter"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "motif": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motif"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "decision"
+        ],
+        "title": "ValidationInput",
+        "type": "object"
+      },
+      "ValidationPiece": {
+        "properties": {
+          "confiance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confiance"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "motifs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Motifs",
+            "type": "array"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "type_document": {
+            "title": "Type Document",
+            "type": "string"
+          },
+          "uo": {
+            "title": "Uo",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "uo",
+          "reference",
+          "type_document",
+          "motifs",
+          "confiance",
+          "version"
+        ],
+        "title": "ValidationPiece",
+        "type": "object"
+      },
+      "ValidationProof": {
+        "properties": {
+          "confiance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confiance"
+          },
+          "origine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origine"
+          },
+          "zones": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationZone"
+            },
+            "title": "Zones",
+            "type": "array"
+          }
+        },
+        "required": [
+          "zones"
+        ],
+        "title": "ValidationProof",
+        "type": "object"
+      },
+      "ValidationQueue": {
+        "properties": {
+          "page_suivante": {
+            "title": "Page Suivante",
+            "type": "boolean"
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationPiece"
+            },
+            "title": "Pieces",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pieces",
+          "page_suivante"
+        ],
+        "title": "ValidationQueue",
+        "type": "object"
+      },
+      "ValidationResult": {
+        "properties": {
+          "statut": {
+            "title": "Statut",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "statut"
+        ],
+        "title": "ValidationResult",
+        "type": "object"
+      },
+      "ValidationZone": {
+        "properties": {
+          "boite": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Boite",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "unite": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unite"
+          }
+        },
+        "required": [
+          "page",
+          "boite"
+        ],
+        "title": "ValidationZone",
         "type": "object"
       },
       "Vivacite": {
@@ -858,6 +1161,161 @@
         "summary": "UO que l'utilisateur connecté peut consulter",
         "tags": [
           "configuration"
+        ]
+      }
+    },
+    "/v1/validations": {
+      "get": {
+        "operationId": "listerValidations",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationQueue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Queue",
+        "tags": [
+          "validations"
+        ]
+      }
+    },
+    "/v1/validations/{piece_id}": {
+      "get": {
+        "operationId": "lireValidation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "pattern": "^document_recu-[0-9a-f]{32}(--[0-9a-f]{32})?$",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Detail",
+        "tags": [
+          "validations"
+        ]
+      }
+    },
+    "/v1/validations/{piece_id}/decision": {
+      "post": {
+        "operationId": "deciderValidation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "pattern": "^document_recu-[0-9a-f]{32}(--[0-9a-f]{32})?$",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decision",
+        "tags": [
+          "validations"
         ]
       }
     }

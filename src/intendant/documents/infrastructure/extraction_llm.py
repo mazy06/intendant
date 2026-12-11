@@ -10,8 +10,8 @@ from typing import Any
 
 from intendant.documents.application.errors import ExtractionUnavailableError
 from intendant.documents.application.extraction import ExtractionReply
-from intendant.documents.application.ports import DEFAULT_EXTRACTION_CONTEXT, ExtractionContext
 from intendant.documents.domain.document_type import DocumentType
+from intendant.documents.domain.extraction import DEFAULT_EXTRACTION_CONTEXT, ExtractionContext
 from intendant.socle.llm.public import (
     BudgetExceededError,
     CompletionRequest,

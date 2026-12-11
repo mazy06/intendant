@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from hashlib import sha256
 from types import TracebackType
+from typing import Any
 
 from intendant.socle.orchestration.application.ports import (
     OrchestrationAudit,
@@ -164,3 +165,5 @@ class WorkflowServices:
     inspect_runs: Callable[[str, set[str], int, int], list[RunInspection]]
     inspect_run: Callable[[str, str, set[str]], RunInspection | None]
     close: Callable[[], None]
+    lock: Callable[[str], AbstractContextManager[None]]
+    resume_review: Callable[[str, Mapping[str, Any], str | None], RunState]

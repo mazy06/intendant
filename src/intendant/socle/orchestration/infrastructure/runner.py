@@ -42,6 +42,7 @@ class WorkflowDefinition:
 
     build: Callable[[StepJournal], Graph]
     initial_state: Callable[[str, RunRequest], dict[str, Any]]
+    review_waits: tuple[str, ...] = ()
 
 
 class LangGraphRunner:
@@ -71,8 +72,21 @@ class LangGraphRunner:
         current = self.state(run_id)
         if current.status is not RunStatus.EN_ATTENTE:
             raise DecisionRefusedError(f"traitement {run_id} : pas en attente de décision")
+        if current.versioned_review:
+            raise DecisionRefusedError("Cette décision requiert la revue versionnée.")
         self._graphs[current.workflow].invoke(
             Command(resume=decision.value), _config(run_id), durability=_DURABILITY
+        )
+        return self.state(run_id)
+
+    def resume_review(self, run_id: str, data: Mapping[str, Any], outcome: str | None) -> RunState:
+        current = self.state(run_id)
+        if current.status is not RunStatus.EN_ATTENTE or not current.versioned_review:
+            raise DecisionRefusedError("Ce traitement n'attend pas de revue versionnée.")
+        self._graphs[current.workflow].invoke(
+            Command(resume={"data": dict(data), "outcome": outcome}),
+            _config(run_id),
+            durability=_DURABILITY,
         )
         return self.state(run_id)
 
@@ -88,13 +102,16 @@ class LangGraphRunner:
             status = RunStatus.TERMINE
         else:
             status = RunStatus.EN_ATTENTE if waiting else RunStatus.ECHEC
+        step = snapshot.next[0] if snapshot.next else None
         return RunState(
             run_id=run_id,
             workflow=workflow,
             org_unit=values["org_unit"],
             status=status,
-            step=snapshot.next[0] if snapshot.next else None,
+            step=step,
             outcome=values.get("decision"),
+            versioned_review=step in self._definitions[workflow].review_waits
+            and values.get("versioned_review") is True,
         )
 
     def inspect_runs(

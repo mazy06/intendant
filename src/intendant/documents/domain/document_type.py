@@ -11,6 +11,7 @@ from __future__ import annotations
 import itertools
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from decimal import Decimal
 from enum import StrEnum
 from typing import Any
 
@@ -69,9 +70,12 @@ class DocumentType:
     approval: tuple[ApprovalTier, ...]
     canonical: str | None = None
 
-    def approvers_for(self, amount: float) -> tuple[str, ...]:
+    def approvers_for(self, amount: float | Decimal) -> tuple[str, ...]:
         """Rôles du premier palier qui couvre le montant (le dernier n'a pas de limite)."""
-        return next(t.roles for t in self.approval if t.up_to is None or amount <= t.up_to)
+        total = Decimal(str(amount))
+        return next(
+            t.roles for t in self.approval if t.up_to is None or total <= Decimal(str(t.up_to))
+        )
 
 
 @dataclass(frozen=True, slots=True)

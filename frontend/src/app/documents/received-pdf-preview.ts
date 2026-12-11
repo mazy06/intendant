@@ -14,6 +14,7 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs
 import { Api } from '../api/api';
 import { lirePieceOriginale } from '../api/fn/documents/lire-piece-originale';
 import { PlagePdf } from '../api/models/plage-pdf';
+import { ValidationZone } from '../api/models/validation-zone';
 import { UiViewState } from '../ui/view-state/view-state';
 
 const PDF_ASSETS = '/pdfjs/';
@@ -159,6 +160,8 @@ export class ReceivedPdfPreview {
 
   readonly pieceId = input.required<string>();
   readonly range = input<PlagePdf | null>(null);
+  readonly highlights = input<readonly ValidationZone[]>([]);
+  readonly focusPage = input<{ page: number } | null>(null);
   protected readonly pdf = signal<PDFDocumentProxy | null>(null);
   protected readonly firstPage = computed(() => this.range()?.debut ?? 1);
   protected readonly lastPage = computed(() => this.range()?.fin ?? this.pdf()?.numPages ?? 1);
@@ -218,11 +221,21 @@ export class ReceivedPdfPreview {
       });
     });
 
+    effect(() => {
+      const target = this.focusPage()?.page;
+      if (target !== undefined && target >= this.firstPage() && target <= this.lastPage()) {
+        this.page.set(target);
+      }
+    });
+
     effect((onCleanup) => {
       const document = this.pdf();
       const canvas = this.sheet()?.nativeElement;
       const number = this.page();
       const zoom = this.zoom() / FIT_ZOOM;
+      const highlights = this.highlights().filter(
+        (zone) => zone.page === number && zone.unite !== 'px',
+      );
       if (!document || !canvas) return;
 
       let active = true;
@@ -246,6 +259,8 @@ export class ReceivedPdfPreview {
         render = page.render({ canvas, viewport });
         await render.promise;
         if (active) {
+          if (highlights.length)
+            paintHighlights(canvas, highlights, viewport.width / natural.width);
           this.rendered.set(true);
           this.rendering.set(false);
         }
@@ -262,4 +277,29 @@ export class ReceivedPdfPreview {
       Math.min(MAX_ZOOM, Math.max(FIT_ZOOM, zoom + direction * ZOOM_STEP)),
     );
   }
+}
+
+function paintHighlights(
+  canvas: HTMLCanvasElement,
+  highlights: readonly ValidationZone[],
+  scale: number,
+): void {
+  const context = canvas.getContext('2d');
+  if (!context) return;
+  context.save();
+  context.fillStyle = 'oklch(90% .14 90 / .45)';
+  context.strokeStyle = 'oklch(56% .14 72)';
+  for (const {
+    boite: [left, top, right, bottom],
+  } of highlights) {
+    const box: [number, number, number, number] = [
+      left * scale,
+      top * scale,
+      (right - left) * scale,
+      (bottom - top) * scale,
+    ];
+    context.fillRect(...box);
+    context.strokeRect(...box);
+  }
+  context.restore();
 }

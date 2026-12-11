@@ -28,6 +28,7 @@ class WaitingState(TypedDict, total=False):
     data: dict[str, Any]  # données produites par l'étape produit
     next: str  # attente choisie par l'étape produit, ou `END`
     decision: str
+    versioned_review: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +38,8 @@ class StepResult:
     outcome: str
     wait: str | None
     data: Mapping[str, Any] = field(default_factory=dict)
+    decision: str | None = None
+    versioned_review: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,31 +63,32 @@ def waiting_definition(  # noqa: PLR0913 (identifiants du traitement, donnés pa
     step: ProductStep | None = None,
     followup: ProductStep | None = None,
     following: Sequence[ProductStep] = (),
+    review_waits: tuple[str, ...] = (),
 ) -> WorkflowDefinition:
     """`required` : entrées obligatoires ; `optional` : gardées si présentes. Les autres
     entrées sont écartées : l'état ne garde que ce que le traitement attend.
     Chaque étape peut choisir une étape ultérieure parmi `followup` et `following`."""
     routes = _product_routes(wait_step, step, followup, following)
     waits = tuple(dict.fromkeys([wait_step, *(name for node, _ in routes for name in node.waits)]))
+    if not set(review_waits).issubset(waits):
+        raise ValueError("attente de revue non déclarée")
 
     def build(journal: StepJournal) -> Graph:
         def record(state: WaitingState) -> WaitingState:
             with journal.step(state["run_id"], workflow, state["org_unit"], record_step, "termine"):
                 return {}
 
-        def waiting(name: str) -> Any:  # nœud LangGraph : add_node n'accepte pas un Callable
-            def wait(state: WaitingState) -> WaitingState:
-                answer = Decision(interrupt({key: state["inputs"][key] for key in required}))
-                with journal.step(state["run_id"], workflow, state["org_unit"], name, answer.value):
-                    return {"decision": answer.value}
-
-            return wait
-
         graph: Graph = StateGraph(WaitingState)
         graph.add_node(record_step, record)
         for name in waits:
-            graph.add_node(name, waiting(name))
-            graph.add_edge(name, END)
+            graph.add_node(
+                name,
+                _waiting_node(journal, workflow, name, required, versioned=name in review_waits),
+            )
+            if name in review_waits:
+                graph.add_conditional_edges(name, lambda state: state["next"], [name, END])
+            else:
+                graph.add_edge(name, END)
         graph.add_edge(START, record_step)
         for node, destinations in routes:
             _add_product_step(graph, journal, workflow, node, destinations)
@@ -103,7 +107,31 @@ def waiting_definition(  # noqa: PLR0913 (identifiants du traitement, donnés pa
             "inputs": {name: request.inputs[name] for name in kept},
         }
 
-    return WorkflowDefinition(build, initial_state)
+    return WorkflowDefinition(build, initial_state, review_waits)
+
+
+def _waiting_node(
+    journal: StepJournal, workflow: str, name: str, required: Sequence[str], *, versioned: bool
+) -> Any:
+    def wait(state: WaitingState) -> WaitingState:
+        resumed = interrupt({key: state["inputs"][key] for key in required})
+        if versioned and state.get("versioned_review", False):
+            return _review_transition(name, resumed)
+        answer = Decision(resumed)
+        with journal.step(state["run_id"], workflow, state["org_unit"], name, answer.value):
+            return {"decision": answer.value, "next": END}
+
+    return wait
+
+
+def _review_transition(name: str, resumed: Any) -> WaitingState:
+    if not isinstance(resumed, dict) or not isinstance(resumed.get("data"), dict):
+        raise TypeError("reprise de revue invalide")
+    data = resumed["data"]
+    outcome = resumed.get("outcome")
+    if outcome is None:
+        return {"data": data, "next": name}
+    return {"data": data, "next": END, "decision": Decision(outcome).value}
 
 
 def _product_routes(
@@ -145,7 +173,14 @@ def _add_product_step(
         if result.wait is not None and result.wait not in destinations:
             raise ValueError(f"{step.name} : destination non déclarée {result.wait}")
         with journal.step(state["run_id"], workflow, state["org_unit"], step.name, result.outcome):
-            return {"data": dict(result.data), "next": result.wait or END}
+            update: WaitingState = {
+                "data": dict(result.data),
+                "next": result.wait or END,
+                "versioned_review": result.versioned_review,
+            }
+            if result.decision is not None:
+                update["decision"] = result.decision
+            return update
 
     graph.add_node(step.name, run)
     graph.add_conditional_edges(step.name, lambda state: state["next"], [*destinations, END])

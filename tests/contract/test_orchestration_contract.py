@@ -148,6 +148,27 @@ def _start(h: Harness, org_unit: str, amount: str) -> str:
     return run_id
 
 
+def test_legacy_wait_can_resume_after_versioned_review_upgrade(harness: Harness) -> None:
+    run_id = UuidRunIds().new(ROUTED)
+    state = harness.runner.start(run_id, RunRequest(ROUTED, "fr", {"cle": "ok"}))
+    assert state.step == "attente_controles"
+    upgraded = LangGraphRunner(
+        {
+            ROUTED: waiting_definition(
+                ROUTED,
+                "enregistrement",
+                "attente",
+                ["cle"],
+                step=ProductStep("lecture", _route, ("attente_controles",)),
+                review_waits=("attente_controles",),
+            ),
+        },
+        StepJournal(AuditRecorder(harness.log, _Clock(), "local:a", "socle"), harness.tracer),
+        harness.store.saver,
+    )
+    assert upgraded.resume(run_id, Decision.APPROUVE).outcome == "approuve"
+
+
 def test_concurrent_idempotent_starts_publish_one_run(harness: Harness) -> None:
     key = uuid.uuid4().hex
     barrier = Barrier(2, timeout=10)

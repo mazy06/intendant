@@ -64,6 +64,7 @@ class RunState:
     status: RunStatus
     step: str | None
     outcome: str | None
+    versioned_review: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,6 +83,8 @@ def check_decision(run: RunState, decider_unit: str) -> None:
     """L'UO du traitement, ou l'un de ses ancêtres, décide d'un traitement en attente."""
     if run.status is not RunStatus.EN_ATTENTE:
         raise DecisionRefusedError(f"traitement {run.run_id} : pas en attente de décision")
+    if run.versioned_review:
+        raise DecisionRefusedError("Cette décision requiert la revue versionnée.")
     inside = (
         not decider_unit
         or run.org_unit == decider_unit
