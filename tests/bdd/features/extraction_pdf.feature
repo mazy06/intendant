@@ -1,6 +1,6 @@
 # language: fr
 @produit-a @noyau
-Fonctionnalité: Extraire une pièce d'un PDF reçu
+Fonctionnalité: Extraire les données d'une pièce reçue
 
   Contexte:
     Étant donné le pack du groupe Exemple Industries
@@ -80,4 +80,51 @@ Fonctionnalité: Extraire une pièce d'un PDF reçu
     Et un OCR local qui dépasse son délai
     Quand on relève les sources de "exemple-france/bu-services"
     Alors le document est signalé pour le motif "ocr_delai_depasse"
+    Et aucun appel n'est envoyé au fournisseur
+
+  Plan du scénario: L'OCR d'une image reçue seule localise les champs en pixels
+    Étant donné une route sensible pour le traitement des factures
+    Et une facture scannée déposée en "<format>"
+    Et un résultat OCR rejoué pour la page scannée
+    Et des réponses rejouées qui classent et extraient la facture avec ses preuves
+    Quand on relève les sources de "exemple-france/bu-services"
+    Alors le traitement du document est en attente de contrôles
+    Et la preuve du numéro est située en pixels sur l'image originale
+
+    Exemples:
+      | format |
+      | PNG    |
+      | JPEG   |
+      | TIFF   |
+
+  Scénario: Une Factur-X incomplète complète sa TVA sans remplacer son total XML
+    Étant donné une route sensible pour le traitement des factures
+    Et une Factur-X dont le XML n'indique pas la TVA et dont le PDF affiche un autre total
+    Et une réponse rejouée qui complète la TVA mais propose aussi le total du PDF
+    Quand on relève les sources de "exemple-france/bu-services"
+    Alors le traitement du document est en attente de contrôles
+    Et le complément conserve le type, les valeurs et la revue issus du XML
+    Et seul un appel d'extraction a été envoyé au modèle
+
+  Scénario: Une Factur-X dont le complément n'est pas prouvable conserve un résultat partiel
+    Étant donné une route sensible pour le traitement des factures
+    Et une Factur-X dont le XML n'indique pas la TVA et dont le PDF affiche un autre total
+    Et une réponse rejouée dont la TVA ne correspond pas au PDF
+    Quand on relève les sources de "exemple-france/bu-services"
+    Alors le document est signalé pour le motif "champs_invalides"
+    Et la valeur XML est conservée dans un résultat partiel avec sa revue
+
+  Scénario: Un PDF ambigu ne peut pas compléter une Factur-X
+    Étant donné une route sensible pour le traitement des factures
+    Et une Factur-X dont le XML n'indique pas la TVA et dont le PDF affiche un autre total
+    Et une réponse rejouée qui signale plusieurs pièces possibles
+    Quand on relève les sources de "exemple-france/bu-services"
+    Alors le document est signalé pour le motif "piece_unique_non_etablie"
+    Et la valeur XML est conservée dans un résultat partiel avec sa revue
+
+  Scénario: Un XML incomplet seul attend une reprise sans appel au fournisseur
+    Étant donné une route sensible pour le traitement des factures
+    Et la facture électronique incomplète déposée sans PDF
+    Quand on relève les sources de "exemple-france/bu-services"
+    Alors le document est signalé pour le motif "sans_source_visuelle"
     Et aucun appel n'est envoyé au fournisseur

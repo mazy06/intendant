@@ -49,6 +49,9 @@ _REASONS = {
     "ocr_indisponible": "Le moteur local de lecture des scans est indisponible.",
     "ocr_sans_texte": "Aucun texte lisible n'a été détecté sur une page scannée.",
     "ocr_sortie_invalide": "Les positions lues sur le scan n'ont pas pu être vérifiées.",
+    "sans_source_visuelle": "La pièce ne fournit ni PDF ni image pour compléter l'extraction.",
+    "image_illisible": "L'image d'origine n'a pas pu être décodée.",
+    "image_animee": "Les images animées ne sont pas prises en charge pour l'extraction.",
 }
 _FILE_FORMATS = {
     Mime.PDF: ("pdf", "application/pdf"),

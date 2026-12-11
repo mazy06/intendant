@@ -13,7 +13,7 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen.canvas import Canvas
 
 from intendant.documents.application.errors import ExtractionUnavailableError
-from intendant.documents.application.ports import PositionedPdfReader
+from intendant.documents.application.ports import PositionedReader
 from intendant.documents.infrastructure.extraction_ocr import TesseractOcr
 from intendant.documents.infrastructure.extraction_pdf import PdfiumPositionedReader
 from tests.fakes.extraction import FixedPdfReader
@@ -33,7 +33,7 @@ def _pdf(*, additional_text: str = "") -> bytes:
 
 
 @pytest.mark.parametrize("reader", [FixedPdfReader(), PdfiumPositionedReader()])
-def test_lecture_et_localisation(reader: PositionedPdfReader) -> None:
+def test_lecture_et_localisation(reader: PositionedReader) -> None:
     with reader.open(_pdf()) as pdf:
         assert pdf.pages == ("Facture F-42",)
         assert not pdf.locate(0, "Facture F-42")
@@ -46,7 +46,7 @@ def test_lecture_et_localisation(reader: PositionedPdfReader) -> None:
 
 
 @pytest.mark.parametrize("reader", [FixedPdfReader(), PdfiumPositionedReader()])
-def test_pdf_illisible(reader: PositionedPdfReader) -> None:
+def test_pdf_illisible(reader: PositionedReader) -> None:
     with pytest.raises(ExtractionUnavailableError, match="pdf_illisible"), reader.open(b"invalide"):
         pytest.fail("un PDF illisible a été ouvert")
 

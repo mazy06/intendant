@@ -9,7 +9,7 @@ import os
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from opentelemetry.trace import TracerProvider
 
@@ -26,7 +26,6 @@ from intendant.documents.application.ingestion import (
     WAIT_STEP,
     WORKFLOW_INPUTS,
 )
-from intendant.documents.domain.ingestion import Mime
 from intendant.documents.infrastructure.fields_schema import JsonSchemaFieldsChecker
 from intendant.documents.infrastructure.pack import (
     DocumentTypesPackRule,
@@ -232,7 +231,7 @@ def build_workflow_services(
         {
             WORKFLOW: approbation_definition(PackApprovalPolicy(resolve)),
             # Produit A : document reçu, enregistré (S14), facture électronique lue sans
-            # LLM (S15), ou extraction du PDF texte (S16) avant l'attente de contrôles.
+            # LLM (S15), ou extraction visuelle (S16) avant l'attente de contrôles.
             DOCUMENT_WORKFLOW: waiting_definition(
                 DOCUMENT_WORKFLOW,
                 RECORD_STEP,
@@ -261,8 +260,8 @@ def _document_steps(
 ) -> tuple[ProductStep, ProductStep]:
     """Les étapes produit délèguent la lecture et l'extraction au contexte documents."""
     from intendant.bootstrap.ingestion import (  # noqa: PLC0415 (cycle de composition)
+        build_document_extraction,
         build_einvoice_reading,
-        build_pdf_extraction,
     )
 
     # LangGraph se charge uniquement lors de la composition des traitements.
@@ -272,23 +271,25 @@ def _document_steps(
     )
 
     reading = build_einvoice_reading(pack_dir, env)
-    extraction = build_pdf_extraction(pack_dir, env)
+    extraction = build_document_extraction(pack_dir, env)
     tracer = OtelTracer(otel, product="documents")
-    waits = {Next.CONTROLS: CONTROLS_WAIT_STEP, Next.EXTRACTION: WAIT_STEP, Next.REFUSAL: None}
+    destinations = {
+        Next.CONTROLS: CONTROLS_WAIT_STEP,
+        Next.EXTRACTION: EXTRACTION_STEP,
+        Next.REFUSAL: None,
+    }
 
-    def read(org_unit: str, inputs: Mapping[str, str]) -> StepResult:
+    def read(org_unit: str, inputs: Mapping[str, str], _previous: Mapping[str, Any]) -> StepResult:
         if not document_reference_matches(org_unit, inputs):
             return StepResult("reference_invalide", None)
         result = reading.execute(org_unit, inputs)
-        destination = waits[result.next]
-        # Le complément électronique et les formats nécessitant l'OCR attendent la tranche 2.
-        if result.next is Next.EXTRACTION and not result.data and inputs["type_mime"] == Mime.PDF:
-            destination = EXTRACTION_STEP
-        return StepResult(result.outcome, destination, result.data)
+        return StepResult(result.outcome, destinations[result.next], result.data)
 
-    def extract(org_unit: str, inputs: Mapping[str, str]) -> StepResult:
+    def extract(
+        org_unit: str, inputs: Mapping[str, str], previous: Mapping[str, Any]
+    ) -> StepResult:
         with tracer.span("documents.extraction", org_unit):
-            result = extraction.execute(org_unit, inputs)
+            result = extraction.execute(org_unit, inputs, previous)
         if result.reason:
             return StepResult(result.reason, WAIT_STEP, result.data)
         return StepResult("extraite", CONTROLS_WAIT_STEP, result.data)

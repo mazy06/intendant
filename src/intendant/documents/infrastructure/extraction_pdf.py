@@ -7,22 +7,22 @@ from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from ctypes import byref, c_uint
 from dataclasses import dataclass
-from time import monotonic
 
 import pypdfium2 as pdfium
 from pypdfium2 import raw
 
 from intendant.documents.application.errors import ExtractionUnavailableError
-from intendant.documents.application.ports import PositionedPdf
+from intendant.documents.application.ports import PositionedDocument
 from intendant.documents.domain.extraction import Box
-from intendant.documents.infrastructure.extraction_ocr import OCR_SCALE, OcrPage, TesseractOcr
+from intendant.documents.infrastructure.extraction_ocr import (
+    OCR_SCALE,
+    OcrBudget,
+    OcrPage,
+    TesseractOcr,
+)
 
 _MAX_CHARACTERS = 40_000
 _MAX_PAGES = 100
-_MAX_OCR_PAGES = 8
-_MAX_OCR_PAGE_PIXELS = 6_000_000
-_MAX_OCR_PIXELS = 24_000_000
-_OCR_DEADLINE_SECONDS = 30
 _WHITE = 255
 _NEIGHBOURS = 2
 _QUARTER_TURN = 90
@@ -37,7 +37,7 @@ class PdfiumPositionedReader:
     ocr: TesseractOcr | None = None
 
     @contextmanager
-    def open(self, content: bytes) -> Iterator[PositionedPdf]:
+    def open(self, content: bytes) -> Iterator[PositionedDocument]:
         """Lit les pages dans l'ordre et conserve leurs positions d'origine."""
         try:
             with pdfium.PdfDocument(content) as document:
@@ -79,7 +79,7 @@ def _page_texts(
     remaining = _MAX_CHARACTERS
     pages: list[str] = []
     scans: dict[int, OcrPage] = {}
-    budget = _OcrBudget()
+    budget = OcrBudget()
     for index in range(len(document)):
         with closing(document[index]) as page, closing(page.get_textpage()) as text:
             if text.count_chars() > remaining:
@@ -91,7 +91,9 @@ def _page_texts(
             ):
                 if ocr is None:
                     raise ExtractionUnavailableError("page_sans_texte")
-                scan = ocr.recognize(page, deadline=budget.reserve(page))
+                scan = ocr.recognize(
+                    page, deadline=budget.reserve(*page.get_size(), scale=OCR_SCALE)
+                )
                 scans[index + 1] = scan
                 content = scan.text
                 if not content:
@@ -103,33 +105,6 @@ def _page_texts(
     if not pages:
         raise ExtractionUnavailableError("page_sans_texte")
     return tuple(pages), scans
-
-
-@dataclass(slots=True)
-class _OcrBudget:
-    pages: int = 0
-    pixels: int = 0
-    deadline: float | None = None
-
-    def reserve(self, page: pdfium.PdfPage) -> float:
-        width, height = page.get_size()
-        if not all(math.isfinite(side) and side > 0 for side in (width, height)):
-            raise ExtractionUnavailableError("ocr_hors_borne")
-        pixels = math.ceil(width * OCR_SCALE) * math.ceil(height * OCR_SCALE)
-        self.pages += 1
-        self.pixels += pixels
-        if (
-            self.pages > _MAX_OCR_PAGES
-            or pixels > _MAX_OCR_PAGE_PIXELS
-            or self.pixels > _MAX_OCR_PIXELS
-        ):
-            raise ExtractionUnavailableError("ocr_hors_borne")
-        now = monotonic()
-        if self.deadline is None:
-            self.deadline = now + _OCR_DEADLINE_SECONDS
-        if self.deadline <= now:
-            raise ExtractionUnavailableError("ocr_delai_depasse")
-        return self.deadline
 
 
 def _boxes(

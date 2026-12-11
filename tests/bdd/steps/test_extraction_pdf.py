@@ -8,6 +8,7 @@ import subprocess
 from decimal import Decimal
 from typing import Any
 
+import pypdf
 import pytest
 from PIL import Image, ImageDraw
 from pytest_bdd import given, parsers, scenarios, then, when
@@ -43,6 +44,30 @@ CHAMPS = {
     "total_ttc": ("120.00", "Total TTC 120,00"),
     "devise": ("EUR", "Devise EUR"),
 }
+FACTUR_X_INCOMPLETE = b"""
+<rsm:CrossIndustryInvoice
+ xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+ xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+ xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+ <rsm:ExchangedDocument>
+  <ram:ID>F-42</ram:ID><ram:TypeCode>380</ram:TypeCode>
+  <ram:IssueDateTime><udt:DateTimeString format="102">20260301</udt:DateTimeString>
+  </ram:IssueDateTime>
+ </rsm:ExchangedDocument>
+ <rsm:SupplyChainTradeTransaction>
+  <ram:ApplicableHeaderTradeAgreement>
+   <ram:SellerTradeParty><ram:Name>Exemple SA</ram:Name></ram:SellerTradeParty>
+  </ram:ApplicableHeaderTradeAgreement>
+  <ram:ApplicableHeaderTradeSettlement>
+   <ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>
+   <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+    <ram:TaxBasisTotalAmount>100.00</ram:TaxBasisTotalAmount>
+    <ram:GrandTotalAmount>125.00</ram:GrandTotalAmount>
+   </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+  </ram:ApplicableHeaderTradeSettlement>
+ </rsm:SupplyChainTradeTransaction>
+</rsm:CrossIndustryInvoice>
+""".strip()
 
 
 class Rejeu:
@@ -142,6 +167,65 @@ def depot_mixte(monde: Monde) -> None:
     _deposer_scan(monde, mixte=True)
 
 
+@given(parsers.parse('une facture scannée déposée en "{format}"'))
+def depot_image(monde: Monde, format: str) -> None:
+    (monde.folders[UNIT] / "facture.pdf").unlink()
+    out = io.BytesIO()
+    with Image.effect_noise((480, 600), 8) as image:
+        draw = ImageDraw.Draw(image)
+        for index, (_, texte) in enumerate(CHAMPS.values(), 1):
+            draw.text((70, index * 65), texte, fill=0)
+        image.save(out, format=format)
+    _drop(monde, "facture." + format.lower(), out.getvalue())
+
+
+@given("une Factur-X dont le XML n'indique pas la TVA et dont le PDF affiche un autre total")
+def depot_factur_x(monde: Monde) -> None:
+    fichier = monde.folders[UNIT] / "facture.pdf"
+    writer = pypdf.PdfWriter(clone_from=pypdf.PdfReader(io.BytesIO(fichier.read_bytes())))
+    writer.add_attachment("factur-x.xml", FACTUR_X_INCOMPLETE)
+    out = io.BytesIO()
+    writer.write(out)
+    fichier.write_bytes(out.getvalue())
+
+
+@given("la facture électronique incomplète déposée sans PDF")
+def depot_xml(monde: Monde) -> None:
+    (monde.folders[UNIT] / "facture.pdf").unlink()
+    _drop(monde, "facture.xml", FACTUR_X_INCOMPLETE)
+
+
+def _complement(rejeu: Rejeu, *, tva: str) -> None:
+    preuves = {
+        champ: {"confiance": 0.96, "citations": [{"page": 1, "texte": CHAMPS[champ][1]}]}
+        for champ in ("total_tva", "total_ttc")
+    }
+    rejeu.reponses[:] = [
+        json.dumps(
+            {
+                "piece_unique": True,
+                "champs": {"total_tva": tva, "total_ttc": "120.00"},
+                "preuves": preuves,
+            }
+        )
+    ]
+
+
+@given("une réponse rejouée qui complète la TVA mais propose aussi le total du PDF")
+def complement_valide(rejeu: Rejeu) -> None:
+    _complement(rejeu, tva="20.00")
+
+
+@given("une réponse rejouée dont la TVA ne correspond pas au PDF")
+def complement_invalide(rejeu: Rejeu) -> None:
+    _complement(rejeu, tva="21.00")
+
+
+@given("une réponse rejouée qui signale plusieurs pièces possibles")
+def complement_ambigu(rejeu: Rejeu) -> None:
+    rejeu.reponses[:] = [json.dumps({"piece_unique": False})]
+
+
 @given("un résultat OCR rejoué pour la page scannée", target_fixture="appels_ocr")
 def ocr_rejoue(monkeypatch: pytest.MonkeyPatch) -> list[bytes]:
     appels: list[bytes] = []
@@ -206,6 +290,47 @@ def preuve(monde: Monde, numero: str, page: int) -> None:
     gauche, haut, droite, bas = zone["boite"]
     assert 0 <= gauche < droite <= 300
     assert 0 <= haut < bas <= 400
+
+
+@then("la preuve du numéro est située en pixels sur l'image originale")
+def preuve_image(monde: Monde) -> None:
+    data = _resultat(monde)
+    assert data["champs"]["numero"] == "F-42"
+    assert data["preuves"]["numero"]["zones"] == [
+        {"page": 1, "boite": [70, 65, 200, 90], "unite": "px"}
+    ]
+
+
+@then("le complément conserve le type, les valeurs et la revue issus du XML")
+def autorite_xml(monde: Monde) -> None:
+    data = _resultat(monde)
+    assert data["format"] == "factur-x"
+    assert data["type"] == "facture"
+    assert data["champs"]["total_ttc"] == "125.00"
+    assert data["champs"]["total_tva"] == "20.00"
+    assert data["revues"] == ["incoherence_pdf_xml"]
+    assert data["incoherences"] == ["total_ttc"]
+    assert "manquants" not in data
+    assert data["preuves"]["total_ttc"] == {"origine": "xml", "zones": []}
+    assert data["preuves"]["numero"]["origine"] == "xml"
+    assert data["preuves"]["numero"]["zones"][0]["page"] == 1
+    assert data["preuves"]["total_tva"]["zones"][0]["page"] == 1
+
+
+@then("seul un appel d'extraction a été envoyé au modèle")
+def extraction_seule(rejeu: Rejeu) -> None:
+    [(_, prompt)] = rejeu.appels
+    assert "total_ttc" in json.loads(prompt.data)["champs_deja_lus"]
+
+
+@then("la valeur XML est conservée dans un résultat partiel avec sa revue")
+def resultat_partiel(monde: Monde) -> None:
+    data = _resultat(monde)
+    assert "champs" not in data
+    assert data["revues"] == ["incoherence_pdf_xml"]
+    assert data["resultat_partiel"]["champs"]["total_ttc"] == "125.00"
+    assert data["resultat_partiel"]["preuves"]["total_ttc"] == {"origine": "xml", "zones": []}
+    assert Decimal(data["cout_llm_eur"]) > 0
 
 
 @then(parsers.parse('le document est signalé pour le motif "{motif}"'))

@@ -35,8 +35,7 @@ _CLASSIFY = _DOCUMENT_RULE + (
     "Réponds false pour un lot ou en cas de doute. Les types et les libellés sont fournis "
     "dans le catalogue, avec les pages originales numérotées à partir de 1."
 )
-_EXTRACT = _DOCUMENT_RULE + (
-    'Retourne uniquement {"champs": {...}, "preuves": {...}} selon le schéma indiqué. '
+_EXTRACT = (
     "Omet les valeurs absentes, illisibles ou incertaines à sourcer. "
     "Pour chaque valeur simple, indique dans preuves le chemin du champ, "
     "avec des points et des indices de liste à partir de zéro, comme lignes.0.quantite. "
@@ -44,6 +43,12 @@ _EXTRACT = _DOCUMENT_RULE + (
     "Cite le texte exact d'une seule ligne source par citation, avec le libellé si nécessaire "
     "pour distinguer des valeurs identiques. Les numéros de page commencent à 1. "
     "Normalise les dates ISO et les montants décimaux à point comme demandé par le schéma."
+)
+_COMPLEMENT = (
+    "Complète uniquement les champs absents de champs_deja_lus. Ces noms proviennent du XML, "
+    "dont les valeurs font foi. Ajoute la clé booléenne piece_unique. Elle vaut true "
+    "uniquement si le PDF visible contient une seule pièce, et false pour un lot "
+    "ou en cas de doute."
 )
 
 
@@ -68,14 +73,28 @@ class GatewayExtractionModel:
         )
 
     def extract(
-        self, org_unit: str, pages: tuple[str, ...], document_type: DocumentType
+        self,
+        org_unit: str,
+        pages: tuple[str, ...],
+        document_type: DocumentType,
+        *,
+        known_fields: tuple[str, ...] | None = None,
     ) -> ExtractionReply:
+        instructions = (
+            _DOCUMENT_RULE
+            + 'Retourne {"champs": {...}, "preuves": {...}} selon le schéma indiqué. '
+            + _EXTRACT
+        )
+        config: dict[str, Any] = {"schema": document_type.fields}
+        if known_fields is not None:
+            instructions += " " + _COMPLEMENT
+            config["champs_deja_lus"] = known_fields
         return self._complete(
             CompletionRequest(
                 org_unit,
                 "documents",
                 "extraction",
-                _prompt(_EXTRACT, pages, {"schema": document_type.fields}),
+                _prompt(instructions, pages, config),
                 sensitive=True,
                 max_output_tokens=_EXTRACTION_TOKENS,
             )

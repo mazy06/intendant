@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import psycopg
 import pytest
@@ -68,7 +69,8 @@ class _Clock:
 ROUTED = "attente_aiguillee"
 
 
-def _route(org_unit: str, inputs: Mapping[str, str]) -> StepResult:
+def _route(org_unit: str, inputs: Mapping[str, str], previous: Mapping[str, Any]) -> StepResult:
+    assert previous == {}
     """Étape produit de test : la clé dit où aller ; `boom` fait échouer l'étape."""
     key = inputs["cle"]
     if key.endswith("boom"):

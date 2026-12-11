@@ -23,6 +23,7 @@ from intendant.documents.domain.einvoice import (
     UnsafeXmlError,
     canonical_type,
 )
+from intendant.documents.domain.ingestion import Mime, detect_mime
 
 MAX_XML_BYTES = 5 * 1024 * 1024
 EMBEDDED_NAMES = frozenset({"factur-x.xml", "zugferd-invoice.xml", "xrechnung.xml"})
@@ -121,8 +122,11 @@ class XmlElectronicInvoiceReader:
     """Lit un document admis ; `None` s'il n'est pas une facture électronique connue."""
 
     def read(self, content: bytes) -> ElectronicInvoice | None:
-        if content.startswith(b"%PDF-"):
+        mime = detect_mime(content)
+        if mime is Mime.PDF:
             return self._embedded(content)
+        if mime is not None and mime.is_image:
+            return None
         root = _parse(content)
         return None if root is None else _invoice(root)
 

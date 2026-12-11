@@ -29,14 +29,14 @@ from intendant.documents.application.ports import (
 from intendant.documents.infrastructure.einvoice import XmlElectronicInvoiceReader
 from intendant.documents.infrastructure.extraction_llm import GatewayExtractionModel
 from intendant.documents.infrastructure.extraction_ocr import TesseractOcr
-from intendant.documents.infrastructure.extraction_pdf import PdfiumPositionedReader
+from intendant.documents.infrastructure.extraction_visual import PositionedVisualReader
 from intendant.documents.infrastructure.ledger import SqliteIngestionLedger
 from intendant.documents.infrastructure.pack_ingestion import PackIngestionConfig
 from intendant.documents.infrastructure.pages import PdfiumPageCounter, PdfiumText
 from intendant.documents.infrastructure.sources import PackSourceReaders
 from intendant.documents.infrastructure.storage import FileSystemDocumentStore
 from intendant.documents.public import (
-    ExtractTextPdf,
+    ExtractDocument,
     IngestSources,
     ProcessIngestionJob,
     ReadElectronicInvoice,
@@ -143,13 +143,13 @@ def build_einvoice_reading(pack_dir: Path, env: Mapping[str, str]) -> ReadElectr
     )
 
 
-def build_pdf_extraction(pack_dir: Path, env: Mapping[str, str]) -> ExtractTextPdf:
+def build_document_extraction(pack_dir: Path, env: Mapping[str, str]) -> ExtractDocument:
     """Étape S16, sans création d'un client LLM avant le premier appel."""
     from intendant.bootstrap import services  # noqa: PLC0415 (composition circulaire)
 
-    return ExtractTextPdf(
+    return ExtractDocument(
         document_store(pack_dir, env),
-        PdfiumPositionedReader(TesseractOcr()),
+        PositionedVisualReader(TesseractOcr()),
         build_document_catalog(pack_dir, env),
         GatewayExtractionModel(lambda: services.build_llm_gateway(pack_dir, env)),
         documents_audit(pack_dir, env),

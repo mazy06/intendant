@@ -64,16 +64,17 @@ def incoherences(fields: Mapping[str, Any], pdf_text: str) -> tuple[str, ...]:
     return tuple(
         name
         for name in COMPARED_FIELDS
-        if not any(_appears(form, text) for form in _forms(name, str(fields.get(name, ""))))
+        if fields.get(name)
+        and not any(_appears(form, text) for form in visual_forms(name, str(fields[name])))
     )
 
 
-def _forms(name: str, value: str) -> set[str]:
+def visual_forms(name: str, value: str) -> set[str]:
     if not value:
         return set()
-    if name == "date":
+    if name in {"date", "echeance"}:
         return _date_forms(value)
-    if name == "total_ttc":
+    if name in {"total_ht", "total_tva", "total_ttc"}:
         return _amount_forms(value)
     return {_SPACES.sub(" ", value)}
 
