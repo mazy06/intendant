@@ -109,8 +109,13 @@ def xml_piege(monde: Monde, chemin: str) -> None:
 
 @then("le traitement du document est en attente de contrôles")
 def attente_controles(monde: Monde) -> None:
-    _, state = _run(monde)
-    assert (state.status, state.step) == (RunStatus.EN_ATTENTE, "attente_controles")
+    run_id, state = _run(monde)
+    assert state.status is RunStatus.EN_ATTENTE
+    assert state.step in {"attente_validation", "attente_revue_controles"}
+    assert any(
+        event.action == "workflow.step" and event.resource == f"{run_id}/controles_deterministes"
+        for event in _events(monde)
+    )
 
 
 @then("le traitement du document est en attente d'extraction")
@@ -141,7 +146,7 @@ def revue_humaine(monde: Monde, revue: str) -> None:
     finally:
         store.close()
     assert saved is not None
-    assert saved.checkpoint["channel_values"]["data"]["revues"] == [revue]
+    assert revue in saved.checkpoint["channel_values"]["data"]["revues"]
 
 
 @then(parsers.parse('l\'audit ne contient pas "{texte}"'))

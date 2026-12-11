@@ -338,3 +338,13 @@ Découpage, signalement des lots ambigus et mémoire fournisseur en lecture seul
 ### Notes d'implémentation de la tranche 3
 
 - La mémoire fournisseur en lecture seule fournit des repères approuvés pour l'UO exacte et le type effectif. La démonstration porte sur une Factur-X incomplète dont le numéro de TVA fournisseur est confirmé dans le PDF. La réutilisation pour les pièces sans identité fournisseur établie relève du rapprochement S17.
+
+## [S17] Contrôles déterministes et détection des doublons
+
+Le responsable comptable veut contrôler chaque facture avant toute action afin de signaler les erreurs, les rapprochements incertains et les doublons.
+
+Le produit exécute les contrôles déclarés dans le catalogue effectif après la lecture électronique ou l'extraction. Les résultats alimentent l'attente de validation. Les anomalies, les rapprochements incertains et les contrôles indisponibles ouvrent une attente de revue. Les règles et les bornes sont décrites dans l'[ADR-0020](../adr/0020-controles-et-doublons-des-documents.md). [Issue #31](https://github.com/mazy06/intendant/issues/31)
+
+- Les scénarios BDD couvrent les totaux, leur tolérance, les identifiants, les dates et les revues obligatoires du fournisseur. Un cas allemand vérifie le référentiel de son unité.
+- Une copie exacte est détectée par l'ingestion. Un duplicata est signalé par l'index S17, qui conserve la référence de la première pièce et son verdict lors d'un rejeu.
+- Les tests de contrat vérifient les neuf doublons du corpus de démonstration, ainsi que l'isolation entre unités et la concurrence sur SQLite et PostgreSQL.

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
+from intendant.documents.domain.controls import DuplicateKey, SupplierAccount
 from intendant.documents.domain.document_type import DeclaredTypes, DocumentType
 from intendant.documents.domain.einvoice import ElectronicInvoice
 from intendant.documents.domain.extraction import Box
@@ -199,4 +200,16 @@ class SupplierMemory(Protocol):
         self, org_unit: str, vat: str, document_type: str, fields: Set[str]
     ) -> tuple[ApprovedSupplierExample, ...]:
         """Repères approuvés pour cette UO exacte et ce type. Vide si indisponible."""
+        ...
+
+
+class DuplicateIndex(Protocol):
+    def register(self, org_unit: str, reference: str, key: DuplicateKey) -> str | None:
+        """Vérifie et indexe une pièce de façon atomique. Conserve le verdict au rejeu."""
+        ...
+
+
+class SupplierDirectory(Protocol):
+    def bank_identity(self, org_unit: str, supplier: str) -> SupplierAccount | None:
+        """L'IBAN référencé dans cette UO, éventuellement absent pour un fournisseur connu."""
         ...

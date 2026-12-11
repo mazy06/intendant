@@ -26,6 +26,10 @@ from intendant.documents.application.ports import (
     IngestionLedger,
     IngestionQueue,
 )
+from intendant.documents.infrastructure.duplicate_index import (
+    PostgresDuplicateIndex,
+    SqliteDuplicateIndex,
+)
 from intendant.documents.infrastructure.einvoice import XmlElectronicInvoiceReader
 from intendant.documents.infrastructure.extraction_llm import GatewayExtractionModel
 from intendant.documents.infrastructure.extraction_ocr import TesseractOcr
@@ -35,8 +39,10 @@ from intendant.documents.infrastructure.pack_ingestion import PackIngestionConfi
 from intendant.documents.infrastructure.pages import PdfiumPageCounter, PdfiumText
 from intendant.documents.infrastructure.sources import PackSourceReaders
 from intendant.documents.infrastructure.storage import FileSystemDocumentStore
+from intendant.documents.infrastructure.supplier_directory import PackSupplierDirectory
 from intendant.documents.infrastructure.supplier_memory import PackSupplierMemory
 from intendant.documents.public import (
+    CheckDocuments,
     ExtractDocument,
     IngestSources,
     ProcessIngestionJob,
@@ -155,6 +161,22 @@ def build_document_extraction(pack_dir: Path, env: Mapping[str, str]) -> Extract
         GatewayExtractionModel(lambda: services.build_llm_gateway(pack_dir, env)),
         documents_audit(pack_dir, env),
         PackSupplierMemory(pack_dir / "memoire-fournisseurs"),
+    )
+
+
+def build_document_controls(pack_dir: Path, env: Mapping[str, str]) -> CheckDocuments:
+    db_url = env.get("INTENDANT_DATABASE_URL", "").strip()
+    duplicates = (
+        PostgresDuplicateIndex(db_url)
+        if db_url
+        else SqliteDuplicateIndex(pack_dir / ".intendant" / "doublons.sqlite")
+    )
+    return CheckDocuments(
+        build_document_catalog(pack_dir, env),
+        duplicates,
+        PackSupplierDirectory(pack_dir / "referentiel-fournisseurs"),
+        AuditClock(),
+        documents_audit(pack_dir, env),
     )
 
 

@@ -325,7 +325,7 @@ def autorite_xml(monde: Monde) -> None:
     assert data["type"] == "facture"
     assert data["champs"]["total_ttc"] == "125.00"
     assert data["champs"]["total_tva"] == "20.00"
-    assert data["revues"] == ["incoherence_pdf_xml"]
+    assert "incoherence_pdf_xml" in data["revues"]
     assert data["incoherences"] == ["total_ttc"]
     assert "manquants" not in data
     assert data["preuves"]["total_ttc"] == {"origine": "xml", "zones": []}

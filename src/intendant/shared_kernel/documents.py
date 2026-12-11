@@ -23,7 +23,14 @@ class CanonicalModel:
 
 
 _PARTIES = frozenset(
-    {"fournisseur_tva", "fournisseur_siren", "fournisseur_iban", "client_nom", "client_tva"}
+    {
+        "fournisseur_tva",
+        "fournisseur_siren",
+        "fournisseur_siret",
+        "fournisseur_iban",
+        "client_nom",
+        "client_tva",
+    }
 )
 _INVOICE_REQUIRED = frozenset(
     {"numero", "date", "fournisseur_nom", "total_ht", "total_tva", "total_ttc", "devise"}

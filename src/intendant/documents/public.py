@@ -1,6 +1,12 @@
 """API publique du contexte documents."""
 
 from intendant.documents.application.catalog import CatalogView, DocumentTypeCatalog
+from intendant.documents.application.controls import (
+    CONTROLS_REVIEW_STEP,
+    CONTROLS_STEP,
+    VALIDATION_WAIT_STEP,
+    CheckDocuments,
+)
 from intendant.documents.application.einvoice import (
     CONTROLS_WAIT_STEP,
     EINVOICE_STEP,
@@ -35,14 +41,18 @@ from intendant.documents.domain.document_type import (
 )
 
 __all__ = [
+    "CONTROLS_REVIEW_STEP",
+    "CONTROLS_STEP",
     "CONTROLS_WAIT_STEP",
     "EINVOICE_STEP",
     "EXTRACTION_STEP",
     "LOT_REVIEW_STEP",
+    "VALIDATION_WAIT_STEP",
     "Action",
     "ApprovalTier",
     "AutoLimits",
     "CatalogView",
+    "CheckDocuments",
     "Control",
     "DocumentType",
     "DocumentTypeCatalog",

@@ -15,6 +15,7 @@ Conventions : montants en texte décimal à point (`"1234.50"`, jamais un flotta
 | `fournisseur_tva` | facultatif | facultatif | facultatif | Numéro de TVA intracommunautaire |
 | `fournisseur_siren` | facultatif | facultatif | — | SIREN (fournisseurs français) |
 | `fournisseur_iban` | facultatif | facultatif | — | IBAN imprimé ; tout changement passe par un humain |
+| `fournisseur_siret` | facultatif | facultatif | — | Identifiant d'établissement français, contrôlé lorsqu'il est fourni |
 | `client_nom`, `client_tva` | facultatif | facultatif | `client_nom` facultatif | Entité acheteuse du groupe |
 | `total_ht` | obligatoire | obligatoire | obligatoire | Total hors taxes |
 | `taux_tva` | facultatif | facultatif | — | Taux de TVA appliqué, en pourcentage |
