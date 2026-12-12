@@ -71,7 +71,7 @@ volumeMounts:
   command: ["/bin/sh", "-ec"]
   args:
     - |
-      python -m intendant.bootstrap.prepare_bedrock_pack /app/packs/exemple-groupe /run/intendant-pack/demo
+      python -m intendant.bootstrap.prepare_bedrock_pack
       mkdir -p /run/intendant-pack/demo/.intendant
   securityContext:
     {{- include "intendant.security" . | nindent 4 }}

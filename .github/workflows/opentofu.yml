@@ -25,8 +25,8 @@ jobs:
           cd "$RUNNER_TEMP"
           url=https://github.com/opentofu/opentofu/releases/download/v1.10.6
           archive=tofu_1.10.6_linux_amd64.zip
-          curl -fsSLO "$url/$archive"
-          curl -fsSLO "$url/tofu_1.10.6_SHA256SUMS"
+          curl --proto '=https' --proto-redir '=https' -fsSLO "$url/$archive"
+          curl --proto '=https' --proto-redir '=https' -fsSLO "$url/tofu_1.10.6_SHA256SUMS"
           awk -v archive="$archive" '$2 == archive { print }' tofu_1.10.6_SHA256SUMS | sha256sum --check
           unzip -q "$archive" tofu
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"

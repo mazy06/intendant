@@ -13,6 +13,7 @@ import { listerUnitesConsultables } from '../api/fn/configuration/lister-unites-
 import { ConfigurationEffective } from '../api/models/configuration-effective';
 import { Parametre } from '../api/models/parametre';
 import { UiAlert } from '../ui/alert/alert';
+import { UiScrollRegion } from '../ui/scroll-region/scroll-region';
 import { UiSearchField } from '../ui/search-field/search-field';
 import { UiViewState } from '../ui/view-state/view-state';
 
@@ -29,6 +30,7 @@ import { UiViewState } from '../ui/view-state/view-state';
     MatTabsModule,
     NgTemplateOutlet,
     UiAlert,
+    UiScrollRegion,
     UiSearchField,
     UiViewState,
   ],

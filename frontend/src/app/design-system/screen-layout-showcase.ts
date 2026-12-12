@@ -14,6 +14,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatTabsModule } from '@angular/material/tabs';
 
+import { UiScrollRegion } from '../ui/scroll-region/scroll-region';
 import { UiSearchField } from '../ui/search-field/search-field';
 import { UiViewState } from '../ui/view-state/view-state';
 
@@ -55,6 +56,7 @@ const EXAMPLE_DOCUMENTS: readonly PreviewDocument[] = [
     MatCheckboxModule,
     MatRadioModule,
     MatTabsModule,
+    UiScrollRegion,
     UiSearchField,
     UiViewState,
   ],

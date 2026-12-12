@@ -6,7 +6,7 @@ export interface XmlToken {
 const XML_PARTS =
   /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<!DOCTYPE(?:\s[^<]*?\]>|[^>]*>)|<\/?(?:[^<>"']|"[^"]*"|'[^']*')*>|[^<]+|</g;
 const TAG_START = /^<\/?([^\s/>]+)/;
-const ATTRIBUTES = /([^\s=<>/]+)(\s*=\s*)("[^"]*"|'[^']*')/g;
+const ATTRIBUTES = /(\s+)([^\s=<>/"']+)(\s*=\s*)("[^"]*"|'[^']*')/gy;
 const ENTITIES = /(&#(?:x[0-9a-f]+|[0-9]+);|&[^\s;<&]+;)/gi;
 
 export function decodeXml(bytes: ArrayBuffer): string {
@@ -17,11 +17,13 @@ export function decodeXml(bytes: ArrayBuffer): string {
   if ((head[0] === 0xfe && head[1] === 0xff) || (head[0] === 0 && head[1] === 0x3c)) {
     return new TextDecoder('utf-16be').decode(bytes);
   }
-  const declaration = new TextDecoder()
-    .decode(head)
-    .match(/^\s*<\?xml\s+[^?]*?\bencoding\s*=\s*["']([\w.-]+)["']/i);
+  const prefix = new TextDecoder().decode(head).trimStart();
+  const declarationEnd = prefix.indexOf('?>');
+  const declaration =
+    prefix.startsWith('<?xml') && declarationEnd !== -1 ? prefix.slice(5, declarationEnd) : '';
+  const encoding = /\bencoding\s*=\s*(["'])([\w.-]+)\1/i.exec(declaration)?.[2];
   try {
-    return new TextDecoder(declaration?.[1] ?? 'utf-8').decode(bytes);
+    return new TextDecoder(encoding ?? 'utf-8').decode(bytes);
   } catch {
     return new TextDecoder().decode(bytes);
   }
@@ -89,10 +91,10 @@ function highlight(part: string): XmlToken[] {
   let end = 0;
   for (const match of tail.matchAll(ATTRIBUTES)) {
     tokens.push(
-      { text: tail.slice(end, match.index), tone: 'tag' },
-      { text: match[1], tone: 'attribute' },
-      { text: match[2], tone: 'tag' },
-      { text: match[3], tone: 'value' },
+      { text: match[1], tone: 'tag' },
+      { text: match[2], tone: 'attribute' },
+      { text: match[3], tone: 'tag' },
+      { text: match[4], tone: 'value' },
     );
     end = match.index + match[0].length;
   }

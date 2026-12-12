@@ -69,10 +69,11 @@ L'opérateur peut réutiliser un backend S3 privé, chiffré et versionné, ou c
 
 ```bash
 tofu -chdir=deploy/terraform/state init
-tofu -chdir=deploy/terraform/state apply -var='bucket_name=<nom-unique>'
+tofu -chdir=deploy/terraform/state apply -var='bucket_name=<nom-unique>' \
+  -var='access_log_bucket=<bucket-prive-de-journaux>'
 ```
 
-Le bucket exige TLS et reste indépendant de la démo. Conserver l'état du module d'amorçage dans un emplacement protégé. Copier `deploy/terraform/backend.hcl.example` vers `backend.hcl` et `demo.tfvars.example` vers `demo.tfvars` dans le même répertoire, puis renseigner les références du compte. Aucun mot de passe n'est requis dans ces fichiers.
+Le bucket exige TLS et reste indépendant de la démo. Le bucket de journaux doit être privé et situé dans le même compte et dans la même région. Sa politique autorise `logging.s3.amazonaws.com` à écrire dans le préfixe `tofu-state/<nom-unique>/`, avec une condition sur le compte et le bucket d'état source. Conserver l'état du module d'amorçage dans un emplacement protégé. Copier `deploy/terraform/backend.hcl.example` vers `backend.hcl` et `demo.tfvars.example` vers `demo.tfvars` dans le même répertoire, puis renseigner les références du compte. Aucun mot de passe n'est requis dans ces fichiers.
 
 ### Appliquer et vérifier
 

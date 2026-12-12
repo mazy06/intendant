@@ -16,6 +16,7 @@ import { timer } from 'rxjs';
 
 import { ALERT_LABELS, AlertTone, UiAlert } from '../ui/alert/alert';
 import { frenchPaginatorIntl } from '../ui/pagination/paginator-intl';
+import { UiScrollRegion } from '../ui/scroll-region/scroll-region';
 import { UiSearchField } from '../ui/search-field/search-field';
 import { UiViewState } from '../ui/view-state/view-state';
 import { AdvancedFieldsShowcase } from './advanced-fields-showcase';
@@ -65,6 +66,7 @@ const ALERT_MESSAGES: Record<AlertTone, string> = {
     MatTableModule,
     MatTabsModule,
     UiAlert,
+    UiScrollRegion,
     UiSearchField,
     UiViewState,
     AdvancedFieldsShowcase,

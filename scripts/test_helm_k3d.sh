@@ -48,7 +48,7 @@ if [[ ${INTENDANT_HELM_TEST_PROFILE:-local} == bedrock ]]; then
 fi
 helm upgrade --install intendant "$chart" -n "$namespace" "${helm_profile[@]}" --wait --timeout 7m
 vector_extension="$(kubectl -n "$namespace" exec deploy/intendant-postgres --   psql -U postgres -d intendant -tA -c "SELECT extname FROM pg_extension WHERE extname='vector'")"
-test "$vector_extension" = vector
+[[ "$vector_extension" == vector ]]
 
 kubectl -n "$namespace" port-forward --address 127.0.0.1 svc/intendant-web 4420:8080 \
   > "$scratch/forward.log" 2>&1 &
@@ -60,6 +60,7 @@ for _ in $(seq 30); do
 done
 grep '^Forwarding from 127.0.0.1:4420 ' "$scratch/forward.log"
 
+export PYTHONPATH="$root/src${PYTHONPATH:+:$PYTHONPATH}"
 export INTENDANT_HELM_TEST_ORIGIN="$origin"
 export INTENDANT_HELM_TEST_ADMIN_PASSWORD
 INTENDANT_HELM_TEST_ADMIN_PASSWORD="$(awk -F= '$1=="demo-admin-password" {print $2}' "$scratch/credentials")"
