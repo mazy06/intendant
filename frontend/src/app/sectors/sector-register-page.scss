@@ -1,0 +1,61 @@
+.register-form {
+  display: grid;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr) auto;
+  align-items: end;
+  gap: 0.75rem;
+  padding: 0.85rem;
+  margin-block-end: 0.85rem;
+}
+
+.register-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(10rem, 14rem);
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.65rem 0.85rem;
+  }
+
+  li + li {
+    border-block-start: var(--border-subtle);
+  }
+
+  .ui-status {
+    justify-self: start;
+  }
+}
+
+.record-label {
+  display: grid;
+  gap: 0.12rem;
+  overflow-wrap: anywhere;
+  font-size: var(--text-control);
+
+  small {
+    color: var(--muted);
+    font-size: var(--text-label);
+  }
+}
+
+.register-pagination {
+  justify-content: flex-end;
+  align-items: center;
+  margin-block-start: 0.45rem;
+  font-size: var(--text-label);
+}
+
+@media (max-width: 720px) {
+  .register-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .register-list li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

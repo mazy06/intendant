@@ -1,17 +1,24 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
+import { MatMenuHarness } from '@angular/material/menu/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { Api } from '../api/api';
+import { lireSecteursOrganisationnels } from '../api/fn/configuration/lire-secteurs-organisationnels';
 import { lireNomProfil } from '../api/fn/profil/lire-nom-profil';
+import { SectorWorkspace } from '../api/models/sector-workspace';
 import { ProfileName } from './profile/profile-name';
 import { Workspace } from './workspace';
 
 describe('Workspace', () => {
-  afterEach(() => localStorage.removeItem('intendant.sidebar'));
+  afterEach(() => {
+    localStorage.removeItem('intendant.sidebar');
+    sessionStorage.removeItem('intendant.sectors.activeUnit');
+  });
 
-  function render(compact: boolean) {
+  function render(compact: boolean, sectors?: SectorWorkspace) {
     TestBed.configureTestingModule({
       imports: [Workspace],
       providers: [
@@ -19,8 +26,11 @@ describe('Workspace', () => {
         {
           provide: Api,
           useValue: {
-            invoke: async (fn: unknown, params?: { body?: unknown }) =>
-              fn === lireNomProfil ? null : (params?.body ?? { jpeg: null }),
+            invoke: async (fn: unknown, params?: { body?: unknown }) => {
+              if (fn === lireSecteursOrganisationnels) return sectors;
+              if (fn === lireNomProfil) return null;
+              return params?.body ?? { jpeg: null };
+            },
           },
         },
         {
@@ -38,13 +48,83 @@ describe('Workspace', () => {
     return fixture;
   }
 
+  it('propose un menu par activité métier du secteur de l’unité active', async () => {
+    const unit = 'exemple-metiers/bu-assurance';
+    const fixture = render(false, {
+      unites: [
+        {
+          uo: unit,
+          secteur: 'assurance',
+          choix: 'assurance',
+          origine: unit,
+          modules: ['factures', 'connaissances', 'sinistres', 'devis', 'polices'],
+        },
+      ],
+      modifiable: true,
+      profils: {},
+      catalogue: {
+        sinistres: { id: 'sinistres', libelle: 'Sinistres', description: '', etapes: [] },
+        devis: { id: 'devis', libelle: 'Devis', description: '', etapes: [] },
+        polices: { id: 'polices', libelle: 'Polices et avenants', description: '', etapes: [] },
+      },
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const view: HTMLElement = fixture.nativeElement;
+    const links = Array.from(
+      view.querySelectorAll('nav[aria-label="Activités métier"] a'),
+      (link) => [link.getAttribute('href'), link.getAttribute('aria-label')],
+    );
+    expect(links).toEqual([
+      ['/activite/sinistres', 'Sinistres'],
+      ['/activite/devis', 'Devis'],
+      ['/activite/polices', 'Polices et avenants'],
+    ]);
+  });
+
+  it('change d’unité depuis le rail et actualise le lien métier', async () => {
+    localStorage.setItem('intendant.sidebar', 'rail');
+    const assurance = 'exemple-metiers/bu-assurance';
+    const btp = 'exemple-metiers/bu-btp';
+    const fixture = render(false, {
+      unites: [
+        {
+          uo: assurance,
+          secteur: 'assurance',
+          choix: 'assurance',
+          origine: assurance,
+          modules: ['factures', 'sinistres'],
+        },
+        { uo: btp, secteur: 'btp', choix: 'btp', origine: btp, modules: ['factures', 'chantiers'] },
+      ],
+      modifiable: true,
+      profils: {},
+      catalogue: {
+        sinistres: { id: 'sinistres', libelle: 'Sinistres', description: '', etapes: [] },
+        chantiers: { id: 'chantiers', libelle: 'Chantiers', description: '', etapes: [] },
+      },
+    });
+    const view: HTMLElement = fixture.nativeElement;
+    await fixture.whenStable();
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    const selector = await loader.getHarness(
+      MatMenuHarness.with({ selector: '.sidebar-unit-trigger' }),
+    );
+    await selector.clickItem({ text: btp });
+    expect(view.querySelector('a[href="/activite/chantiers"]')).not.toBeNull();
+    expect(view.querySelector('a[href="/activite/sinistres"]')).toBeNull();
+    expect(view.querySelector('a[href="/pieces-recues"]')).not.toBeNull();
+    expect(sessionStorage.getItem('intendant.sectors.activeUnit')).toBe(btp);
+  });
+
   it('affiche la navigation de la console et le compte sur grand écran', () => {
     const view = render(false).nativeElement as HTMLElement;
     const linksIn = (label: string) =>
       Array.from(view.querySelectorAll(`nav[aria-label="${label}"] a`), (link) =>
         link.getAttribute('aria-label'),
       );
-    expect(linksIn('Documents')).toEqual(['Pièces reçues', 'Validations']);
+    expect(linksIn('Documents')).toEqual(['Factures']);
+    expect(linksIn('Organisation')).toEqual(['Secteurs et métiers', 'Connaissances']);
     expect(linksIn('Outils')).toEqual(['Configuration', 'Gouvernance', 'Design System']);
     expect(
       view.querySelector('nav[aria-label="Outils"] a[aria-label="Configuration"] svg circle'),

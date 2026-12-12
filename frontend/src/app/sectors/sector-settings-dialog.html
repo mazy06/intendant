@@ -1,0 +1,65 @@
+<app-ui-modal title="Secteur de l’organisation">
+  <div class="sector-settings">
+    @if (workspace.active(); as unit) {
+      <p class="sector-unit-context">Unité active · {{ unit.uo || 'Groupe' }}</p>
+      @if (workspace.editable()) {
+        <div class="ui-field">
+          <span id="sector-choice-label" class="ui-field-label">Secteur d’activité</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-select
+              aria-labelledby="sector-choice-label"
+              [value]="choice()"
+              [disabled]="workspace.pending()"
+              (selectionChange)="choice.set($event.value)"
+            >
+              <mat-option value="">{{
+                unit.uo ? 'Hériter du niveau supérieur' : 'Modules par défaut'
+              }}</mat-option>
+              @for (sector of sectors; track sector.id) {
+                <mat-option [value]="sector.id">{{ sector.name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+      }
+      <div class="effective-sector" role="status">
+        <p>
+          {{ sectorName(unit.secteur) }}
+          @if (unit.origine !== null && unit.origine !== unit.uo) {
+            <span> · Hérité de {{ unit.origine || 'Groupe' }}</span>
+          }
+        </p>
+        <ul class="module-list" aria-label="Modules actifs">
+          @for (module of unit.modules; track module) {
+            <li class="ui-status ui-status-muted">{{ workspace.moduleLabel(module) }}</li>
+          }
+        </ul>
+      </div>
+    } @else if (workspace.pending()) {
+      <app-ui-view-state kind="loading" message="Chargement des unités…" [embedded]="true" />
+    } @else if (!workspace.error()) {
+      <p>Aucune unité consultable.</p>
+    }
+    @if (workspace.error()) {
+      <app-ui-alert tone="error">{{ workspace.error() }}</app-ui-alert>
+      @if (!workspace.active()) {
+        <button mat-button type="button" (click)="workspace.load()">Réessayer</button>
+      }
+    }
+  </div>
+  <ng-container modalActions>
+    <button mat-button type="button" mat-dialog-close>Fermer</button>
+    @if (workspace.active(); as unit) {
+      @if (workspace.editable()) {
+        <button
+          mat-flat-button
+          type="button"
+          [disabled]="workspace.pending() || choice() === (unit.choix ?? '')"
+          (click)="save(unit.uo)"
+        >
+          Enregistrer le secteur
+        </button>
+      }
+    }
+  </ng-container>
+</app-ui-modal>

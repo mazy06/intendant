@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 
 export const routes: Routes = [
   {
@@ -11,17 +12,27 @@ export const routes: Routes = [
     path: 'pieces-recues',
     loadComponent: () =>
       import('./documents/received-pieces-page').then((m) => m.ReceivedPiecesPage),
-    title: 'Pièces reçues · Intendant',
+    title: 'Factures · Intendant',
   },
   {
-    path: 'validations/:id',
+    path: 'pieces-recues/validations/:id',
     loadComponent: () => import('./documents/validation-page').then((m) => m.ValidationPage),
     title: 'Valider une pièce · Intendant',
   },
   {
-    path: 'validations',
+    path: 'pieces-recues/validations',
     loadComponent: () => import('./documents/validation-page').then((m) => m.ValidationPage),
     title: 'Validations · Intendant',
+  },
+  {
+    path: 'validations/:id',
+    redirectTo: ({ params, queryParams }) =>
+      inject(Router).createUrlTree(['/pieces-recues/validations', params['id']], { queryParams }),
+  },
+  {
+    path: 'validations',
+    redirectTo: ({ queryParams }) =>
+      inject(Router).createUrlTree(['/pieces-recues/validations'], { queryParams }),
   },
   {
     path: 'profil',
@@ -43,6 +54,21 @@ export const routes: Routes = [
     path: 'connaissances',
     loadComponent: () => import('./knowledge/knowledge-page').then((m) => m.KnowledgePage),
     title: 'Connaissances · Intendant',
+  },
+  {
+    path: 'activite/:module',
+    loadComponent: () => import('./sectors/sector-register-page').then((m) => m.SectorRegisterPage),
+    title: 'Activité métier · Intendant',
+  },
+  {
+    path: 'secteurs',
+    pathMatch: 'full',
+    redirectTo: 'secteurs/assurance',
+  },
+  {
+    path: 'secteurs/:secteur',
+    loadComponent: () => import('./sectors/sectors-page').then((m) => m.SectorsPage),
+    title: 'Secteurs et métiers · Intendant',
   },
   { path: '**', redirectTo: '' },
 ];

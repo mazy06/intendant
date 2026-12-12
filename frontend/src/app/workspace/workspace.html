@@ -33,63 +33,142 @@
         }
       </div>
 
-      <nav aria-label="Documents" class="navigation">
+      @if (sectors.active(); as unit) {
+        <div class="sidebar-unit">
+          @if (!sidebarRail()) {
+            <p class="navigation-label">Unité active</p>
+          }
+          <button
+            type="button"
+            class="sidebar-unit-trigger"
+            [class.sidebar-icon-button]="sidebarRail()"
+            [class.navigation-link]="!sidebarRail()"
+            [matMenuTriggerFor]="unitMenu"
+            [disabled]="sectors.pending()"
+            [attr.aria-label]="'Unité active · ' + (unit.uo || 'Groupe')"
+            [attr.title]="unit.uo || 'Groupe'"
+          >
+            <svg
+              class="navigation-document-icon sidebar-button-glyph"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+            >
+              <path d="M2 7h12M3.5 7v6h9V7M1.5 7 8 2.5 14.5 7M7 13v-3h2v3" />
+            </svg>
+            @if (!sidebarRail()) {
+              <span class="sidebar-unit-value">{{ activeUnitLabel() }}</span>
+              <svg class="sidebar-unit-chevron" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="m4.5 6 3.5 3.5L11.5 6" />
+              </svg>
+            }
+          </button>
+          <mat-menu #unitMenu="matMenu" aria-label="Choisir l’unité active">
+            @for (entry of sectors.units(); track entry.uo) {
+              <button
+                mat-menu-item
+                type="button"
+                role="menuitemradio"
+                class="sidebar-unit-option"
+                [attr.aria-checked]="entry.uo === unit.uo"
+                (click)="changeUnit(entry.uo)"
+              >
+                {{ entry.uo || 'Groupe' }}
+              </button>
+            }
+          </mat-menu>
+        </div>
+      }
+
+      @if (sectors.enabled('factures')) {
+        <nav aria-label="Documents" class="navigation">
+          @if (!sidebarRail()) {
+            <p class="navigation-label">Documents</p>
+          }
+          <a
+            class="navigation-link"
+            routerLink="/pieces-recues"
+            aria-label="Factures"
+            [attr.title]="sidebarRail() ? 'Factures' : null"
+            routerLinkActive="current"
+            ariaCurrentWhenActive="page"
+            (click)="navigationOpen.set(false)"
+          >
+            <svg class="navigation-document-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2 1.25h7l5 5v8.5H2zM9 1.25v5h5M5 9h6m-6 2.75h6" />
+            </svg>
+            @if (!sidebarRail()) {
+              Factures
+            }
+          </a>
+        </nav>
+      }
+
+      @if (sectors.registers().length) {
+        <nav aria-label="Activités métier" class="navigation">
+          @if (!sidebarRail()) {
+            <p class="navigation-label">Activités métier</p>
+          }
+          @for (register of sectors.registers(); track register.id) {
+            <a
+              class="navigation-link"
+              [routerLink]="['/activite', register.id]"
+              [attr.aria-label]="register.libelle"
+              [attr.title]="sidebarRail() ? register.libelle : null"
+              routerLinkActive="current"
+              ariaCurrentWhenActive="page"
+              (click)="navigationOpen.set(false)"
+            >
+              <svg class="navigation-document-icon" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2 5h12v8.5H2zm4 0V2.5h4V5m-8 3.5h12m-7 0v1h2v-1" />
+              </svg>
+              @if (!sidebarRail()) {
+                {{ register.libelle }}
+              }
+            </a>
+          }
+        </nav>
+      }
+
+      <nav aria-label="Organisation" class="navigation">
         @if (!sidebarRail()) {
-          <p class="navigation-label">Documents</p>
+          <p class="navigation-label">Organisation</p>
         }
         <a
           class="navigation-link"
-          routerLink="/pieces-recues"
-          aria-label="Pièces reçues"
-          [attr.title]="sidebarRail() ? 'Pièces reçues' : null"
+          routerLink="/secteurs"
+          aria-label="Secteurs et métiers"
+          [attr.title]="sidebarRail() ? 'Secteurs et métiers' : null"
           routerLinkActive="current"
           ariaCurrentWhenActive="page"
           (click)="navigationOpen.set(false)"
         >
           <svg class="navigation-document-icon" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M2 1.25h7l5 5v8.5H2zM9 1.25v5h5M5 9h6m-6 2.75h6" />
+            <path d="M5.5 2h5v4h-5zM1.5 10h5v4h-5zm8 0h5v4h-5zM8 6v2m-4 2V8h8v2" />
           </svg>
           @if (!sidebarRail()) {
-            Pièces reçues
+            Secteurs et métiers
           }
         </a>
-        <a
-          class="navigation-link"
-          routerLink="/validations"
-          aria-label="Validations"
-          [attr.title]="sidebarRail() ? 'Validations' : null"
-          routerLinkActive="current"
-          ariaCurrentWhenActive="page"
-          (click)="navigationOpen.set(false)"
-        >
-          <svg class="navigation-document-icon" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M14.75 8a6.75 6.75 0 1 1-13.5 0 6.75 6.75 0 0 1 13.5 0ZM5 8l2 2 4-4" />
-          </svg>
-          @if (!sidebarRail()) {
-            Validations
-          }
-        </a>
-      </nav>
-
-      <nav aria-label="Connaissances" class="navigation">
-        <a
-          class="navigation-link"
-          routerLink="/connaissances"
-          aria-label="Connaissances"
-          [attr.title]="sidebarRail() ? 'Connaissances' : null"
-          routerLinkActive="current"
-          ariaCurrentWhenActive="page"
-          (click)="navigationOpen.set(false)"
-        >
-          <svg class="navigation-document-icon" viewBox="0 0 16 16" aria-hidden="true">
-            <path
-              d="M8 3.5C6 2 3.5 2 1.5 3v9c2-1 4.5-1 6.5.5C10 11 12.5 11 14.5 12V3c-2-1-4.5-1-6.5.5Zm0 0v9"
-            />
-          </svg>
-          @if (!sidebarRail()) {
-            Connaissances
-          }
-        </a>
+        @if (sectors.enabled('connaissances')) {
+          <a
+            class="navigation-link"
+            routerLink="/connaissances"
+            aria-label="Connaissances"
+            [attr.title]="sidebarRail() ? 'Connaissances' : null"
+            routerLinkActive="current"
+            ariaCurrentWhenActive="page"
+            (click)="navigationOpen.set(false)"
+          >
+            <svg class="navigation-document-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M8 3.5C6 2 3.5 2 1.5 3v9c2-1 4.5-1 6.5.5C10 11 12.5 11 14.5 12V3c-2-1-4.5-1-6.5.5Zm0 0v9"
+              />
+            </svg>
+            @if (!sidebarRail()) {
+              Connaissances
+            }
+          </a>
+        }
       </nav>
 
       <nav aria-label="Outils" class="navigation-tools">
