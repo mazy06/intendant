@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
@@ -11,6 +12,7 @@ import { listerPiecesRecues } from '../api/fn/documents/lister-pieces-recues';
 import { deciderValidation } from '../api/fn/validations/decider-validation';
 import { lireValidation } from '../api/fn/validations/lire-validation';
 import { listerValidations } from '../api/fn/validations/lister-validations';
+import { WorkspaceSectors } from '../workspace/workspace-sectors';
 import { ReceivedPiecesPage } from './received-pieces-page';
 import { ValidationPage } from './validation-page';
 
@@ -19,6 +21,41 @@ vi.mock('pdfjs-dist', () => pdfMock);
 
 describe('Validations', () => {
   afterEach(() => vi.restoreAllMocks());
+
+  it('limite la file à l’unité choisie dans la barre latérale et recharge ses filtres', async () => {
+    const active = signal<{ uo: string } | undefined>({ uo: 'exemple-france' });
+    const invoke = vi.fn().mockImplementation((_operation, params) =>
+      Promise.resolve({
+        pieces: [],
+        page_suivante: false,
+        total_pieces: 0,
+        total_pages: 0,
+        filtres: params.inclure_filtres ? { unites: [params.perimetre], motifs: [] } : null,
+      }),
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: Api, useValue: { invoke } },
+        { provide: WorkspaceSectors, useValue: { active } },
+        provideRouter([{ path: 'pieces-recues/validations', component: ValidationPage }]),
+      ],
+    });
+    const harness = await RouterTestingHarness.create('/pieces-recues/validations');
+    await harness.fixture.whenStable();
+    expect(invoke).toHaveBeenLastCalledWith(listerValidations, {
+      page: 1,
+      perimetre: 'exemple-france',
+      inclure_filtres: true,
+    });
+
+    active.set({ uo: 'exemple-deutschland' });
+    await harness.fixture.whenStable();
+    expect(invoke).toHaveBeenLastCalledWith(listerValidations, {
+      page: 1,
+      perimetre: 'exemple-deutschland',
+      inclure_filtres: true,
+    });
+  });
 
   it.each(['lien', 'historique', 'décision'])(
     'restaure la vue du tableau au retour par %s',
@@ -61,8 +98,8 @@ describe('Validations', () => {
           { provide: Api, useValue: { invoke } },
           provideLocationMocks(),
           provideRouter([
-            { path: 'validations', component: ValidationPage },
-            { path: 'validations/:id', component: ValidationPage },
+            { path: 'pieces-recues/validations', component: ValidationPage },
+            { path: 'pieces-recues/validations/:id', component: ValidationPage },
           ]),
         ],
       });
@@ -70,7 +107,7 @@ describe('Validations', () => {
       const workspace = harness.fixture.nativeElement as HTMLElement;
       workspace.classList.add('workspace-scroll');
       TestBed.inject(Router).setUpLocationChangeListener();
-      await harness.navigateByUrl('/validations', ValidationPage);
+      await harness.navigateByUrl('/pieces-recues/validations', ValidationPage);
       await harness.fixture.whenStable();
       const view = harness.routeNativeElement!;
       const search = view.querySelector<HTMLInputElement>('input[type=search]')!;
@@ -140,10 +177,10 @@ describe('Validations', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: Api, useValue: { invoke } },
-        provideRouter([{ path: 'validations', component: ValidationPage }]),
+        provideRouter([{ path: 'pieces-recues/validations', component: ValidationPage }]),
       ],
     });
-    const harness = await RouterTestingHarness.create('/validations');
+    const harness = await RouterTestingHarness.create('/pieces-recues/validations');
     const loader = TestbedHarnessEnvironment.loader(harness.fixture);
     await harness.fixture.whenStable();
     const view = harness.routeNativeElement!;
@@ -259,12 +296,12 @@ describe('Validations', () => {
       providers: [
         { provide: Api, useValue: { invoke } },
         provideRouter([
-          { path: 'validations', component: ValidationPage },
-          { path: 'validations/:id', component: ValidationPage },
+          { path: 'pieces-recues/validations', component: ValidationPage },
+          { path: 'pieces-recues/validations/:id', component: ValidationPage },
         ]),
       ],
     });
-    const harness = await RouterTestingHarness.create('/validations');
+    const harness = await RouterTestingHarness.create('/pieces-recues/validations');
     await harness.fixture.whenStable();
     const view = harness.routeNativeElement!;
     expect(view.textContent).toContain(piece.reference);
@@ -365,7 +402,7 @@ describe('Validations', () => {
         { provide: Api, useValue: { invoke } },
         provideRouter([
           { path: 'pieces-recues', component: ReceivedPiecesPage },
-          { path: 'validations/:id', component: ValidationPage },
+          { path: 'pieces-recues/validations/:id', component: ValidationPage },
         ]),
       ],
     });
@@ -423,7 +460,7 @@ describe('Validations', () => {
         { provide: Api, useValue: { invoke } },
         provideRouter([
           { path: 'pieces-recues', component: ReceivedPiecesPage },
-          { path: 'validations/:id', component: ValidationPage },
+          { path: 'pieces-recues/validations/:id', component: ValidationPage },
         ]),
       ],
     });

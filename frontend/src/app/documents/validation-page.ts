@@ -39,6 +39,7 @@ import { UiViewState } from '../ui/view-state/view-state';
 import { ReceivedPdfPreview } from './received-pdf-preview';
 import { ReceivedPiecesNavigation } from './received-pieces-return';
 import { ReceivedXmlPreview } from './received-xml-preview';
+import { workspaceScope, withinScope } from '../workspace/workspace-scope';
 
 const reasons: Record<string, string> = {
   changement_iban: 'IBAN modifié',
@@ -128,6 +129,12 @@ export class ValidationPage {
   protected readonly page = signal(1);
   protected readonly reference = signal(this.initialFilter('reference'));
   protected readonly unit = signal(this.initialFilter('uo'));
+  protected readonly scope = workspaceScope((scope) => {
+    if (!withinScope(this.unit(), scope)) this.unit.set('');
+    this.filters.set(null);
+    this.page.set(1);
+    if (!this.id()) void this.load();
+  });
   protected readonly reviewReason = signal(this.initialFilter('motif'));
   protected readonly filters = signal<ValidationFilters | null>(null);
   protected readonly query = computed(() => ({
@@ -310,6 +317,7 @@ export class ValidationPage {
         const { reference, uo, motif } = this.query();
         const filters = {
           reference: reference ?? undefined,
+          perimetre: this.scope() || undefined,
           uo: uo ?? undefined,
           motif: motif ?? undefined,
           inclure_filtres: this.filters() ? undefined : true,
@@ -405,7 +413,7 @@ export class ValidationPage {
           state: this.receivedState ?? undefined,
         });
       } else {
-        await this.router.navigate(['/validations'], {
+        await this.router.navigate(['/pieces-recues/validations'], {
           queryParams: this.query(),
           state: { validationTable: this.returnPosition },
         });
