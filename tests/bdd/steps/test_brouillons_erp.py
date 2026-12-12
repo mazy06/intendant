@@ -98,6 +98,7 @@ class Verifier:
 def _received(monde: Monde, tmp_path: Any, unit: str) -> None:
     ingestion.pack_du_groupe(monde, tmp_path)
     ingestion.dossier_surveille(monde, unit)
+    _edit(_overlay(monde, unit), "products.documents.types.facture.max_auto_amount", 0)
     s17.registre(monde)
     if unit == s17.GERMAN_UNIT:
         s17.facture_allemande(monde)

@@ -2,7 +2,7 @@
 
 ## Décision automatique
 
-Le traitement prend une décision par pièce après S17. Il compare le score le plus bas des valeurs extraites au seuil le plus strict entre le type et l'unité. Chaque valeur doit avoir une preuve sur l'original. Les preuves textuelles ou OCR comportent un score et une zone. Une valeur dont la provenance XML est établie vaut 1. Une valeur sans preuve disponible impose une revue.
+Le traitement prend une décision par pièce après S17. Il compare le score le plus bas des valeurs extraites au seuil le plus strict entre le type et l'unité. Chaque valeur doit avoir une preuve sur l'original. Les preuves textuelles ou OCR comportent un score et une zone. Une valeur dont la provenance XML est établie vaut 1. La lecture d’une facture électronique complète transmet cette origine pour chaque champ à la décision, même en l’absence de zone visuelle. Une valeur sans preuve disponible impose une revue.
 
 L'approbation automatique exige aussi un bilan conforme, au moins un contrôle conforme, aucun motif de revue et un montant en euros qui respecte les deux plafonds. Le calcul utilise la valeur absolue du TTC, ou du HT pour un bon de commande. Un plafond nul désactive l'automatisation.
 

@@ -61,7 +61,12 @@ def test_a_complete_einvoice_goes_to_controls_with_its_canonical_data() -> None:
     reading = use_case.execute("exemple-france", INPUTS)
 
     assert reading.next is Next.CONTROLS
-    assert reading.data == {"format": "xrechnung", "type": "facture", "champs": FIELDS}
+    assert reading.data == {
+        "format": "xrechnung",
+        "type": "facture",
+        "champs": FIELDS,
+        "preuves": {name: {"origine": "xml", "zones": []} for name in FIELDS},
+    }
     assert audit.events == [("documents.lecture.lue", "exemple-france", "xrechnung", "depot/abc")]
 
 

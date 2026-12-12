@@ -107,15 +107,20 @@ def xml_piege(monde: Monde, chemin: str) -> None:
 # Résultats
 
 
-@then("le traitement du document est en attente de contrôles")
-def attente_controles(monde: Monde) -> None:
-    run_id, state = _run(monde)
-    assert state.status is RunStatus.EN_ATTENTE
-    assert state.step in {"attente_validation", "attente_revue_controles"}
+@then("le traitement passe par les contrôles déterministes")
+def controles_declenches(monde: Monde) -> None:
+    run_id, _ = _run(monde)
     assert any(
         event.action == "workflow.step" and event.resource == f"{run_id}/controles_deterministes"
         for event in _events(monde)
     )
+
+
+def attente_controles(monde: Monde) -> None:
+    controles_declenches(monde)
+    _, state = _run(monde)
+    assert state.status is RunStatus.EN_ATTENTE
+    assert state.step in {"attente_validation", "attente_revue_controles"}
 
 
 @then("le traitement du document est en attente d'extraction")

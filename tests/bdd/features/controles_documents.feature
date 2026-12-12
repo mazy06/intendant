@@ -6,6 +6,7 @@ Fonctionnalité: Contrôler une facture avant sa validation
     Étant donné le pack du groupe Exemple Industries
     Et le dossier surveillé de "exemple-france/bu-services"
     Et un fournisseur référencé dans cette unité
+    Et les factures de ce scénario sont relues par un comptable
 
   Scénario: Les contrôles déclarés sont exécutés sans modèle
     Étant donné une facture fournisseur "F-42" conforme
