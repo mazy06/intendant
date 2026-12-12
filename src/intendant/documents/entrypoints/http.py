@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from itertools import islice
 from typing import Annotated, Any, Literal
 
@@ -22,6 +23,19 @@ from intendant.documents.application.extraction import (
     document_reference_matches,
 )
 from intendant.documents.application.ingestion import GOVERNANCE_WAIT_PREFIX, RECORD_STEP, WAIT_STEP
+from intendant.documents.application.supplier_index import (
+    SupplierQuery,
+    supplier_entries,
+)
+from intendant.documents.application.supplier_index import (
+    lot_pieces as _lot_pieces,
+)
+from intendant.documents.application.supplier_index import (
+    piece_id as _piece_id,
+)
+from intendant.documents.application.supplier_index import (
+    piece_reference as _piece_reference,
+)
 from intendant.documents.application.validation import (
     DECISION_STEP,
     DocumentValidation,
@@ -30,15 +44,30 @@ from intendant.documents.application.validation import (
 )
 from intendant.documents.domain.ingestion import Mime, detect_mime, fingerprint
 from intendant.documents.domain.pdf_lot import LOT_AMBIGU
+from intendant.documents.domain.supplier_context import (
+    SupplierContext,
+    SupplierDecision,
+    SupplierObservation,
+    supplier_context,
+    supplier_review_version,
+)
+from intendant.documents.entrypoints.supplier_review import (
+    PIECE_ID_PATTERN as PIECE_ID_PATTERN,  # noqa: PLC0414 (réexport pour les autres routes)
+)
+from intendant.documents.entrypoints.supplier_review import supplier_target
 from intendant.organisation.public import OrganisationError
 from intendant.socle.audit.public import AuditEvent, CorruptRecord
 from intendant.socle.identite.public import Identity
-from intendant.socle.orchestration.public import OrchestrationError, RunInspection
+from intendant.socle.orchestration.public import OrchestrationError, RunData, RunInspection
 
 PAGE_SIZE = 30
 _SCAN_SIZE = 64
 DraftStatus = Callable[[RunInspection, Identity, str, KindLookup | None], DraftRequest | None]
-PIECE_ID_PATTERN = r"^document_recu-[0-9a-f]{32}(--[0-9a-f]{32})?$"
+SupplierPieceId = Annotated[str, Field(pattern=PIECE_ID_PATTERN)]
+_MAX_SUPPLIER_SOURCES = 10
+_SUPPLIER_PAGE_SIZE = 20
+SupplierLookup = Callable[[SupplierQuery], tuple[SupplierObservation, ...]]
+SupplierDecisions = Callable[[tuple[str, ...]], Mapping[str, SupplierDecision]]
 DocumentStatus = Literal[
     "en_cours",
     "attente_extraction",
@@ -185,10 +214,26 @@ class PiecesRecues(BaseModel):
     unites: list[str] = Field(default_factory=list)
 
 
+SCOPE_DESCRIPTION = (
+    "UO choisie dans la barre latérale : la liste couvre cette UO et ses sous-unités"
+)
+
+
+def within_scope(units: set[str], scope: str) -> set[str]:
+    """Restreint `units` à l'UO `scope` et à ses descendantes ; jamais d'élargissement.
+
+    Une chaîne vide couvre tout le périmètre du compte. Complexité : O(n) pour n UO.
+    """
+    if not scope:
+        return units
+    return {unit for unit in units if unit == scope or unit.startswith(f"{scope}/")}
+
+
 class _PiecesQuery(BaseModel):
     page: int = Field(default=1, ge=1)
     piece_id: str | None = Field(default=None, pattern=PIECE_ID_PATTERN)
     uo: str = Field(default="", max_length=256)
+    perimetre: str = Field(default="", max_length=256, description=SCOPE_DESCRIPTION)
     reference: str = Field(default="", max_length=256)
     statut: DocumentStatus | None = None
 
@@ -276,6 +321,8 @@ def build_documents_router(  # noqa: PLR0913 (dépendances des routes injectées
     draft_link: DraftLink | None = None,
     validation: DocumentValidation | None = None,
     draft_status: DraftStatus | None = None,
+    supplier_lookup: SupplierLookup | None = None,
+    supplier_decisions: SupplierDecisions | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/v1", tags=["documents"])
 
@@ -296,7 +343,7 @@ def build_documents_router(  # noqa: PLR0913 (dépendances des routes injectées
         response.headers["Cache-Control"] = "no-store"
         kind_for = validation.request_kind_lookup() if validation is not None else None
         try:
-            units = readable_units(user.user_name)
+            units = within_scope(readable_units(user.user_name), query.perimetre)
             scope = units.intersection({query.uo}) if query.uo else units
             runs = _page_runs(query, scope, inspect_runs, inspect_run)
             batch = runs[:PAGE_SIZE]
@@ -357,7 +404,105 @@ def build_documents_router(  # noqa: PLR0913 (dépendances des routes injectées
             raise HTTPException(503, "lecture du fichier indisponible") from None
         return _original_response(run, content)
 
+    router.include_router(
+        _supplier_context_router(
+            identity,
+            readable_units,
+            inspect_run,
+            validation,
+            supplier_lookup or (lambda query: _scan_supplier_index(query, inspect_runs)),
+            decisions=supplier_decisions or (lambda _: {}),
+        )
+    )
     return router
+
+
+def _supplier_context_router(  # noqa: PLR0913 (dépendances des routes injectées)
+    identity: Callable[..., Identity],
+    readable_units: Callable[[str], set[str]],
+    inspect_run: Callable[[str, set[str]], RunInspection | None],
+    validation: DocumentValidation | None,
+    lookup: SupplierLookup,
+    *,
+    decisions: SupplierDecisions,
+) -> APIRouter:
+    router = APIRouter()
+
+    @router.get(
+        "/pieces-recues/{piece_id}/contexte-fournisseur",
+        operation_id="lireContexteFournisseur",
+        summary="Attributs fournisseur sourcés sur des factures approuvées et consultables",
+        responses={
+            401: {"description": "Jeton absent ou invalide"},
+            404: {"description": "Contexte fournisseur indisponible"},
+            503: {"description": "Service indisponible"},
+        },
+    )
+    def contexte_fournisseur(
+        piece_id: Annotated[str, Path(pattern=PIECE_ID_PATTERN)],
+        user: Annotated[Identity, Depends(identity)],
+        response: Response,
+        sources: Annotated[
+            list[SupplierPieceId] | None, Query(max_length=_MAX_SUPPLIER_SOURCES)
+        ] = None,
+        page: Annotated[int, Query(ge=1, le=10000)] = 1,
+    ) -> SupplierContext:
+        response.headers["Cache-Control"] = "no-store"
+        kind_for = validation.request_kind_lookup() if validation is not None else None
+        try:
+            units = readable_units(user.user_name)
+            anchor = _supplier_observation(piece_id, units, inspect_run, kind_for)
+            if anchor is None or kind_for is None or validation is None:
+                raise HTTPException(404, "Contexte fournisseur indisponible.")
+            if sources is not None:
+                candidates = tuple(
+                    observation
+                    for candidate in dict.fromkeys(sources)
+                    if candidate != piece_id
+                    and (
+                        observation := _supplier_observation(
+                            candidate, units, inspect_run, kind_for
+                        )
+                    )
+                    is not None
+                )
+                return _supplier_page(anchor, candidates, decisions)
+            candidates = lookup(
+                SupplierQuery(
+                    anchor.tva,
+                    piece_id,
+                    tuple(
+                        (unit, kind)
+                        for unit in sorted(units)
+                        for kind in validation.invoice_types_for(unit)
+                    ),
+                    (page - 1) * _SUPPLIER_PAGE_SIZE,
+                    _SUPPLIER_PAGE_SIZE + 1,
+                )
+            )
+            return _supplier_page(anchor, candidates, decisions)
+        except (OSError, OrganisationError, OrchestrationError):
+            raise HTTPException(503, "Contexte fournisseur temporairement indisponible.") from None
+
+    return router
+
+
+def _supplier_page(
+    anchor: SupplierObservation,
+    candidates: tuple[SupplierObservation, ...],
+    decisions: SupplierDecisions,
+) -> SupplierContext:
+    page = candidates[:_SUPPLIER_PAGE_SIZE]
+    versions = tuple(
+        version for value in page if (version := supplier_review_version(anchor, value)) is not None
+    )
+    return supplier_context(
+        anchor,
+        page,
+        datetime.now(UTC),
+        next_page=len(candidates) > _SUPPLIER_PAGE_SIZE,
+        decisions=decisions(versions),
+    )
 
 
 def _page_runs(
@@ -466,17 +611,8 @@ def _history(
     return steps, refusals
 
 
-def _lot_pieces(run: RunInspection) -> list[dict[str, Any]]:
-    pieces = run.data.get("pieces")
-    return pieces if isinstance(pieces, list) else []
-
-
-def _parts(run: RunInspection) -> Sequence[Mapping[str, Any] | None]:
+def _parts(run: RunData) -> Sequence[Mapping[str, Any] | None]:
     return _lot_pieces(run) or (None,)
-
-
-def _piece_id(run: RunInspection, part: Mapping[str, Any] | None) -> str:
-    return f"{run.run_id}--{part['id']}" if part is not None else run.run_id
 
 
 def _attach_draft_status(
@@ -505,13 +641,36 @@ def _pieces(
     return pieces
 
 
-def _piece_reference(run: RunInspection, data: Mapping[str, Any]) -> str:
-    fields = data.get("champs", {})
-    reference = fields.get("numero") if isinstance(fields, dict) else None
-    return reference if isinstance(reference, str) and reference else run.inputs["empreinte"][:12]
+def _supplier_observation(
+    piece_id: str,
+    units: set[str],
+    inspect_run: Callable[[str, set[str]], RunInspection | None],
+    kind_for: KindLookup | None,
+) -> SupplierObservation | None:
+    target = supplier_target(piece_id, units, inspect_run, kind_for)
+    return target.observation if target else None
+
+
+def _scan_supplier_index(
+    query: SupplierQuery,
+    inspect_runs: Callable[[set[str], int, int], list[RunInspection]],
+) -> tuple[SupplierObservation, ...]:
+    scopes = set(query.scopes)
+    units = {unit for unit, _ in scopes}
+    matching = (
+        entry.observation
+        for run in _inspect_batches(units, inspect_runs)
+        for entry in supplier_entries(run)
+        if (entry.observation.source.uo, entry.kind) in scopes
+        and entry.observation.source.piece_id != query.excluded_piece
+        and entry.observation.tva == query.tax
+    )
+    return tuple(islice(matching, query.offset, query.offset + query.limit))
 
 
 def _piece_status(run: RunInspection, data: Mapping[str, Any]) -> DocumentStatus:
+    if data.get(DRAFT_STEP, {}).get("statut") == "a_reprendre":
+        return "echec"
     validation = data.get("validation", {}).get("statut")
     status = _PIECE_DECISIONS.get(validation, _status(run))
     if (

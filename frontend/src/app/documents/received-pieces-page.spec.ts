@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
@@ -5,8 +6,10 @@ import { provideRouter } from '@angular/router';
 
 import { Api } from '../api/api';
 import { deciderDemandeBrouillon } from '../api/fn/documents/decider-demande-brouillon';
+import { lireContexteFournisseur } from '../api/fn/documents/lire-contexte-fournisseur';
 import { lirePieceOriginale } from '../api/fn/documents/lire-piece-originale';
 import { listerPiecesRecues } from '../api/fn/documents/lister-pieces-recues';
+import { WorkspaceSectors } from '../workspace/workspace-sectors';
 import { ReceivedPiecesPage } from './received-pieces-page';
 
 const pdfMock = vi.hoisted(() => ({ getDocument: vi.fn(), GlobalWorkerOptions: {} }));
@@ -14,6 +17,118 @@ vi.mock('pdfjs-dist', () => pdfMock);
 
 describe('Pièces reçues', () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it('limite les pièces à l’unité choisie dans la barre latérale et repart à son changement', async () => {
+    const active = signal<{ uo: string } | undefined>({ uo: 'exemple-france' });
+    const invoke = vi.fn().mockResolvedValue({ pieces: [], page_suivante: false, unites: [] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: Api, useValue: { invoke } },
+        { provide: WorkspaceSectors, useValue: { active } },
+      ],
+    });
+    const fixture = TestBed.createComponent(ReceivedPiecesPage);
+    await fixture.whenStable();
+    expect(invoke).toHaveBeenLastCalledWith(listerPiecesRecues, {
+      page: 1,
+      perimetre: 'exemple-france',
+    });
+
+    fixture.componentInstance['selectUnit']('exemple-france/bu-services');
+    await fixture.whenStable();
+    expect(invoke).toHaveBeenLastCalledWith(listerPiecesRecues, {
+      page: 1,
+      perimetre: 'exemple-france',
+      uo: 'exemple-france/bu-services',
+    });
+
+    active.set({ uo: 'exemple-deutschland' });
+    await fixture.whenStable();
+    expect(invoke).toHaveBeenLastCalledWith(listerPiecesRecues, {
+      page: 1,
+      perimetre: 'exemple-deutschland',
+    });
+  });
+
+  it('retrouve les factures hors de la liste et pagine dans l’étape de validation', async () => {
+    const first = {
+      id: 'document_recu-1',
+      reference: 'FAC-1',
+      uo: 'exemple-france',
+      source: 'depot',
+      type_mime: 'image/png',
+      type_document: 'facture',
+      statut: 'termine',
+      validation: 'automatique',
+      etapes: [{ code: 'decision_document', libelle: 'Validation', statut: 'terminee' }],
+    };
+    const second = { ...first, id: 'document_recu-2', reference: 'FAC-2', uo: 'exemple-sud' };
+    const third = { ...first, id: 'document_recu-3', reference: 'FAC-3' };
+    const tva = 'FR17655830420';
+    const observation = (piece: typeof first, nom: string) => ({
+      nom,
+      tva,
+      source: { piece_id: piece.id, reference: piece.reference, uo: piece.uo },
+    });
+    const initial = {
+      tva,
+      a_verifier: false,
+      lu_le: '2026-12-12T12:00:00Z',
+      observations: [observation(first, 'Atelier Nord')],
+      page_suivante: false,
+    };
+    const invoke = vi
+      .fn()
+      .mockResolvedValueOnce({ pieces: [first], page_suivante: false })
+      .mockResolvedValueOnce({
+        ...initial,
+        a_verifier: true,
+        observations: [...initial.observations, observation(second, 'Atelier du Canal')],
+        page_suivante: true,
+      })
+      .mockResolvedValueOnce({
+        ...initial,
+        observations: [...initial.observations, observation(third, 'Atelier Nord')],
+      });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: Api, useValue: { invoke } }],
+    });
+    const fixture = TestBed.createComponent(ReceivedPiecesPage);
+    await fixture.whenStable();
+    const view = fixture.nativeElement as HTMLElement;
+    view.querySelector<HTMLButtonElement>('.source-row')!.click();
+    fixture.detectChanges();
+
+    expect(invoke).toHaveBeenCalledTimes(1);
+    const step = view.querySelector('[data-step="decision_document"] details')!;
+    step.querySelector('summary')!.click();
+    const button = (label: string) =>
+      [...step.querySelectorAll('button')].find(
+        (element) => element.textContent?.trim() === label,
+      )!;
+    button('Consulter le contexte fournisseur').click();
+    await fixture.whenStable();
+    expect(invoke).toHaveBeenLastCalledWith(lireContexteFournisseur, {
+      piece_id: first.id,
+      page: 1,
+    });
+    expect(step.textContent).toContain('Les noms affichés diffèrent');
+    expect(step.querySelector('a[href*="document_recu-2"]')?.textContent?.trim()).toBe('FAC-2');
+    expect(view.querySelectorAll('.source-row')).toHaveLength(1);
+    expect(button('Précédente').getAttribute('aria-disabled')).toBe('true');
+
+    button('Suivante').click();
+    await fixture.whenStable();
+    expect(invoke).toHaveBeenLastCalledWith(lireContexteFournisseur, {
+      piece_id: first.id,
+      page: 2,
+    });
+    expect(step.textContent).toContain('Page 2');
+    expect(step.textContent).not.toContain('FAC-2');
+    expect(step.querySelector('a[href*="document_recu-3"]')?.textContent?.trim()).toBe('FAC-3');
+    expect(button('Suivante').getAttribute('aria-disabled')).toBe('true');
+  });
 
   it('décide une demande de brouillon dans sa propre étape et répercute le résultat', async () => {
     const piece = {
@@ -175,6 +290,7 @@ describe('Pièces reçues', () => {
           {
             ...piece,
             id: 'pièce-à-reprendre',
+            validation: 'automatique',
             etapes: [{ ...piece.etapes[0], statut: 'bloquee' }],
             action_erp: { statut: 'a_reprendre' },
           },
@@ -191,6 +307,10 @@ describe('Pièces reçues', () => {
 
       const view = fixture.nativeElement as HTMLElement;
       const [ready, failed] = view.querySelectorAll<HTMLButtonElement>('.source-row');
+      expect(ready.querySelector('.verified')).not.toBeNull();
+      expect(failed.querySelector('.verified')).toBeNull();
+      expect(failed.querySelector('.pending')).not.toBeNull();
+      expect(failed.querySelector('.source-state')?.textContent).toBe('Envoi à reprendre');
       ready.click();
       fixture.detectChanges();
       const heading = view.querySelector('.decision-heading')!;
@@ -214,6 +334,7 @@ describe('Pièces reçues', () => {
 
       failed.click();
       fixture.detectChanges();
+      expect(heading.querySelector('p')?.textContent).toContain('FAC-0142 · Envoi à reprendre');
       expect(view.querySelector('[data-step="action_erp"] details')?.hasAttribute('open')).toBe(
         true,
       );

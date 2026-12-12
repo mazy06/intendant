@@ -12,35 +12,57 @@ Variables d'environnement :
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import ExitStack, contextmanager
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 from fastapi import FastAPI
 from opentelemetry.trace import TracerProvider
 
 from intendant.bootstrap.draft_grants import PackDraftPolicy, draft_clients, draft_store
-from intendant.bootstrap.ingestion import build_document_validation, document_store
+from intendant.bootstrap.ingestion import (
+    build_document_validation,
+    build_ingestion_services,
+    document_store,
+    intake_selection,
+)
 from intendant.bootstrap.knowledge import build_web_assistant
 from intendant.bootstrap.mcp import documents_mcp_audit, mount_documents_mcp
 from intendant.bootstrap.services import (
     AUDIT_LOG,
     build_llm_spending,
     build_pack_services,
+    build_supplier_index,
     build_workflow_services,
 )
 from intendant.connaissances.entrypoints.http import build_knowledge_router
 from intendant.connaissances.infrastructure.feedback import SqliteFeedback
-from intendant.documents.application.ingestion import DOCUMENT_WORKFLOW
+from intendant.documents.application.ingestion import DOCUMENT_WORKFLOW, IngestionReport
+from intendant.documents.application.intake import INTAKE_SOURCE, LOCAL_IMPORT_SOURCE
+from intendant.documents.domain.ingestion import IncomingFile
 from intendant.documents.entrypoints.draft_request_service import DraftRequests
 from intendant.documents.entrypoints.draft_requests import build_draft_requests_router
 from intendant.documents.entrypoints.http import InvoiceReads, build_documents_router
+from intendant.documents.entrypoints.intake import build_intake_router
+from intendant.documents.entrypoints.supplier_review import (
+    SupplierReviewAccess,
+    build_supplier_review_router,
+)
 from intendant.documents.entrypoints.validation import build_validation_router
 from intendant.documents.infrastructure.draft_links import DraftLinks
-from intendant.gouvernance.entrypoints.http import SwitchChange, build_governance_router
+from intendant.gouvernance.entrypoints.http import ROLE, SwitchChange, build_governance_router
 from intendant.gouvernance.infrastructure.switches import Switches
+from intendant.organisation.application.sectors import SectorAccess
 from intendant.organisation.entrypoints.http import build_configuration_router
+from intendant.organisation.entrypoints.sectors import build_sectors_router
 from intendant.organisation.infrastructure.health import PackHealthProbe
+from intendant.organisation.infrastructure.sectors import (
+    SECTOR_DATABASE,
+    SqliteSectorRegisters,
+    SqliteSectorSettings,
+)
 from intendant.organisation.public import ReadEffectiveConfiguration
 from intendant.socle.audit.infrastructure.jsonl_log import JsonlAuditLog, SystemClock
 from intendant.socle.audit.public import AuditRecorder
@@ -86,6 +108,12 @@ def create_app(  # noqa: PLR0915 (composition des routes et de leurs dépendance
     def readable_units(user_name: str) -> set[str]:
         return {unit.value for unit in pack.read.readable_units(user_name)}
 
+    sector_settings = SqliteSectorSettings(pack_dir / SECTOR_DATABASE)
+
+    sector_access = SectorAccess(pack.read.directory, sector_settings)
+
+    invoice_units = partial(sector_access.for_module, module="factures")
+
     def inspect_document_runs(units: set[str], offset: int, limit: int) -> list[RunInspection]:
         workflows = build_workflow_services(pack_dir, env, tracer_provider)
         try:
@@ -100,6 +128,15 @@ def create_app(  # noqa: PLR0915 (composition des routes et de leurs dépendance
         finally:
             workflows.close()
 
+    @contextmanager
+    def lock_supplier_runs(run_ids: tuple[str, ...]) -> Iterator[None]:
+        workflows = build_workflow_services(pack_dir, env, tracer_provider)
+        with ExitStack() as stack:
+            stack.callback(workflows.close)
+            for run_id in run_ids:
+                stack.enter_context(workflows.lock(run_id))
+            yield
+
     app = FastAPI(
         title="Intendant",
         version=API_VERSION,
@@ -107,6 +144,15 @@ def create_app(  # noqa: PLR0915 (composition des routes et de leurs dépendance
     )
     app.include_router(build_health_router(CheckReadiness(probes)))
     identity = bearer_identity(_verifier(env))
+    app.include_router(
+        build_sectors_router(
+            identity,
+            sector_access.units,
+            sector_settings,
+            ROLE,
+            registers=SqliteSectorRegisters(sector_settings),
+        )
+    )
     feedback = SqliteFeedback(pack_dir / ".intendant/connaissances-retours.sqlite")
     app.include_router(
         build_knowledge_router(
@@ -114,6 +160,7 @@ def create_app(  # noqa: PLR0915 (composition des routes et de leurs dépendance
             lambda user: build_web_assistant(pack_dir, {**env, "INTENDANT_ACTOR": user.actor}),
             feedback.save,
             feedback.rate,
+            available_units=lambda user: sector_access.for_module(user, "connaissances"),
         )
     )
     avatars = ProfileFiles(pack_dir / ".intendant" / "avatars", "jpg")
@@ -143,7 +190,7 @@ def create_app(  # noqa: PLR0915 (composition des routes et de leurs dépendance
     document_validation = build_document_validation(pack_dir, env)
     requests = DraftRequests(
         lambda: build_workflow_services(pack_dir, env, tracer_provider),
-        readable_units,
+        invoice_units,
         document_validation,
         PackDraftPolicy(pack.resolve),
         draft_store(pack_dir),
@@ -151,10 +198,11 @@ def create_app(  # noqa: PLR0915 (composition des routes et de leurs dépendance
         documents_mcp_audit(pack_dir, tracer_provider),
         switches.paused,
     )
+    supplier_index = build_supplier_index(pack_dir, env)
     app.include_router(
         build_documents_router(
             identity,
-            readable_units,
+            invoice_units,
             inspect_document_runs,
             journal.records,
             inspect_run=inspect_document_run,
@@ -162,15 +210,57 @@ def create_app(  # noqa: PLR0915 (composition des routes et de leurs dépendance
             draft_link=DraftLinks(pack.resolve),
             validation=document_validation,
             draft_status=requests.visible_status,
+            supplier_lookup=supplier_index.search,
+            supplier_decisions=supplier_index.decisions,
+        )
+    )
+    app.include_router(
+        build_supplier_review_router(
+            identity,
+            SupplierReviewAccess(
+                inspect_document_run,
+                invoice_units,
+                document_validation,
+                supplier_index,
+                lock_supplier_runs,
+                lambda unit: switches.paused(unit, "validation"),
+            ),
         )
     )
     app.include_router(
         build_validation_router(
             identity,
             lambda: build_workflow_services(pack_dir, env, tracer_provider),
-            readable_units,
+            invoice_units,
             document_validation,
             paused=lambda unit: switches.paused(unit, "validation"),
+        )
+    )
+
+    def sync_intake(unit: str) -> IngestionReport:
+        ingestion = build_ingestion_services(pack_dir, env)
+        try:
+            return ingestion.ingest.execute(unit, only_source=INTAKE_SOURCE)
+        finally:
+            ingestion.close()
+
+    def receive_local(unit: str, name: str, content: bytes) -> IngestionReport:
+        ingestion = build_ingestion_services(pack_dir, env)
+        try:
+            return ingestion.ingest.receive_file(
+                unit, IncomingFile(LOCAL_IMPORT_SOURCE, name, name, content)
+            )
+        finally:
+            ingestion.close()
+
+    app.include_router(
+        build_intake_router(
+            identity,
+            invoice_units,
+            intake_selection(pack_dir, env),
+            sync_intake,
+            receive_local,
+            admin_role=ROLE,
         )
     )
     app.include_router(build_profile_router(identity, avatars.read, avatars.write))
@@ -181,7 +271,7 @@ def create_app(  # noqa: PLR0915 (composition des routes et de leurs dépendance
         env,
         pack_dir,
         InvoiceReads(
-            readable_units,
+            invoice_units,
             inspect_document_runs,
             inspect_document_run,
             document_validation,

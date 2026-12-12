@@ -13,6 +13,11 @@ export interface ListerPiecesRecues$Params {
   page?: number;
   piece_id?: string | null;
   uo?: string;
+
+  /**
+   * UO choisie dans la barre latérale : la liste couvre cette UO et ses sous-unités
+   */
+  perimetre?: string;
   reference?: string;
   statut?:
     | 'en_cours'
@@ -38,6 +43,7 @@ export function listerPiecesRecues(
     rb.query('page', params.page, {});
     rb.query('piece_id', params.piece_id, {});
     rb.query('uo', params.uo, {});
+    rb.query('perimetre', params.perimetre, {});
     rb.query('reference', params.reference, {});
     rb.query('statut', params.statut, {});
   }

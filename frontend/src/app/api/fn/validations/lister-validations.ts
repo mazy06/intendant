@@ -13,6 +13,11 @@ export interface ListerValidations$Params {
   page?: number;
   reference?: string;
   uo?: string;
+
+  /**
+   * UO choisie dans la barre latérale : la liste couvre cette UO et ses sous-unités
+   */
+  perimetre?: string;
   motif?: string;
   inclure_filtres?: boolean;
 }
@@ -28,6 +33,7 @@ export function listerValidations(
     rb.query('page', params.page, {});
     rb.query('reference', params.reference, {});
     rb.query('uo', params.uo, {});
+    rb.query('perimetre', params.perimetre, {});
     rb.query('motif', params.motif, {});
     rb.query('inclure_filtres', params.inclure_filtres, {});
   }

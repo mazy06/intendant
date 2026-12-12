@@ -7,7 +7,8 @@ import functools
 import getpass
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -28,6 +29,7 @@ from intendant.documents.application.ingestion import (
     WAIT_STEP,
     WORKFLOW_INPUTS,
 )
+from intendant.documents.application.supplier_index import SupplierEntry, supplier_entries
 from intendant.documents.application.validation import DECISION_STEP, pending_pieces
 from intendant.documents.domain.pdf_lot import LOT_AMBIGU
 from intendant.documents.infrastructure.fields_schema import JsonSchemaFieldsChecker
@@ -36,6 +38,7 @@ from intendant.documents.infrastructure.pack import (
     IngestionSourcesPackRule,
     PackDocumentTypes,
 )
+from intendant.documents.infrastructure.supplier_index import Projection, SupplierIndex
 from intendant.documents.public import (
     CONTROLS_REVIEW_STEP,
     CONTROLS_STEP,
@@ -392,6 +395,27 @@ def _workflow_store(pack_dir: Path, env: Mapping[str, str]) -> CheckpointStore:
     if url := env.get("INTENDANT_DATABASE_URL", "").strip():
         return postgres_store(url)
     return sqlite_store(pack_dir / WORKFLOW_STORE)
+
+
+def build_supplier_index(pack_dir: Path, env: Mapping[str, str]) -> SupplierIndex:
+    @contextmanager
+    def open_projection() -> Iterator[Projection]:
+        store = _workflow_store(pack_dir, env)
+
+        def project(run_id: str) -> tuple[str, tuple[SupplierEntry, ...]] | None:
+            current = store.read_data(DOCUMENT_WORKFLOW, run_id)
+            if current is None:
+                return None
+            revision, run = current
+            return revision, supplier_entries(run)
+
+        try:
+            yield project
+        finally:
+            store.close()
+
+    url = env.get("INTENDANT_DATABASE_URL", "").strip()
+    return SupplierIndex(url or pack_dir / WORKFLOW_STORE, open_projection)
 
 
 def build_llm_spending(pack_dir: Path) -> MonthlySpending:

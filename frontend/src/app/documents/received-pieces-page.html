@@ -1,10 +1,21 @@
 <header class="ui-page-heading ui-page-heading-with-actions">
   <div>
-    <h1>Pièces reçues</h1>
+    <h1>Factures</h1>
     <p>Suivez le traitement des documents de vos unités, de la réception à la décision.</p>
   </div>
   <div class="ui-page-actions">
-    <a matButton="tonal" routerLink="/validations">Voir les validations</a>
+    <a matButton="tonal" routerLink="/pieces-recues/validations">Voir les validations</a>
+    <button
+      matIconButton
+      type="button"
+      aria-label="Configurer les sources de synchronisation"
+      title="Configurer les sources de synchronisation"
+      (click)="openSources()"
+    >
+      <svg class="intake-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 8h14M5 16h14M9 5v6m6 2v6" />
+      </svg>
+    </button>
     <app-ui-reset-filters [disabled]="!hasFilters()" (resetRequested)="resetFilters()" />
   </div>
 </header>
@@ -129,12 +140,15 @@
     @if (step.code === validationStep && record.validation_accessible) {
       <a
         matButton="tonal"
-        [routerLink]="['/validations', record.id]"
+        [routerLink]="['/pieces-recues/validations', record.id]"
         [queryParams]="{ retour: 'pieces' }"
         [state]="returnState(record.id)"
         (click)="rememberReturn(record.id)"
         >Ouvrir la validation</a
       >
+    }
+    @if (step.code === validationStep && isApprovedInvoice(record)) {
+      <app-received-supplier-context [pieceId]="record.id" />
     }
     @if (step.code === draftRequestStep) {
       @if (draftRequestFor(record); as request) {

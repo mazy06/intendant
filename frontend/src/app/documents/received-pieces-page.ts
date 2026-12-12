@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -27,13 +28,17 @@ import { DraftRequest } from '../api/models/draft-request';
 import { PieceRecue } from '../api/models/piece-recue';
 import { PiecesRecues } from '../api/models/pieces-recues';
 import { UiAlert } from '../ui/alert/alert';
+import { UI_MODAL_OPTIONS } from '../ui/modal/ui-modal';
 import { UiResetFilters } from '../ui/reset-filters/reset-filters';
 import { UiSearchField } from '../ui/search-field/search-field';
 import { UiViewState } from '../ui/view-state/view-state';
 import { EvidenceDetail, UiEvidenceCard } from '../ui/visuals/evidence-card';
 import { ReceivedPdfPreview } from './received-pdf-preview';
+import { IntakeSourcesDialog } from './intake-sources-dialog';
 import { ReceivedPiecesNavigation } from './received-pieces-return';
+import { ReceivedSupplierContext, isApprovedInvoice } from './received-supplier-context';
 import { ReceivedXmlPreview } from './received-xml-preview';
+import { workspaceScope, withinScope } from '../workspace/workspace-scope';
 
 const statusLabels: Record<PieceRecue['statut'], string> = {
   en_cours: 'Traitement en cours',
@@ -103,6 +108,7 @@ const originalTypes = new Set([
   imports: [
     NgTemplateOutlet,
     MatButtonModule,
+    MatDialogModule,
     MatFormFieldModule,
     MatSelectModule,
     RouterLink,
@@ -112,6 +118,7 @@ const originalTypes = new Set([
     UiAlert,
     UiEvidenceCard,
     ReceivedPdfPreview,
+    ReceivedSupplierContext,
     ReceivedXmlPreview,
   ],
   templateUrl: './received-pieces-page.html',
@@ -119,6 +126,7 @@ const originalTypes = new Set([
 })
 export class ReceivedPiecesPage implements OnInit {
   private readonly api = inject(Api);
+  private readonly dialog = inject(MatDialog);
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
   private readonly saved = (this.location.getState() as ReceivedPiecesNavigation | null)
@@ -133,6 +141,10 @@ export class ReceivedPiecesPage implements OnInit {
   protected readonly error = signal('');
   protected readonly reference = signal(this.saved?.reference ?? '');
   protected readonly unit = signal(this.saved?.unit ?? '');
+  protected readonly scope = workspaceScope((scope) => {
+    if (!withinScope(this.unit(), scope)) this.unit.set('');
+    this.restart();
+  });
   protected readonly status = signal<PieceRecue['statut'] | ''>(this.saved?.status ?? '');
   protected readonly restoredScroll = signal(this.saved?.scrollTop ?? 0);
   protected readonly scrollTop = signal(this.saved?.scrollTop ?? 0);
@@ -188,6 +200,7 @@ export class ReceivedPiecesPage implements OnInit {
     () => new Map(Array.from(this.detailRecords(), ([id, piece]) => [id, piece.type_mime])),
   );
   protected readonly recordsById = this.detailRecords;
+  protected readonly isApprovedInvoice = isApprovedInvoice;
   protected readonly controlsByPiece = computed(
     () =>
       new Map(
@@ -234,6 +247,14 @@ export class ReceivedPiecesPage implements OnInit {
 
   ngOnInit(): void {
     void this.loadMore();
+  }
+
+  protected openSources(): void {
+    this.dialog.open(IntakeSourcesDialog, {
+      ...UI_MODAL_OPTIONS,
+      width: '33rem',
+      data: { unit: this.unit(), onSync: () => this.restart() },
+    });
   }
 
   protected labelForControlState(status: ControlePiece['statut']): string {
@@ -347,6 +368,7 @@ export class ReceivedPiecesPage implements OnInit {
     try {
       const filters = {
         reference: this.reference().trim() || undefined,
+        perimetre: this.scope() || undefined,
         uo: this.unit() || undefined,
         statut: this.status() || undefined,
       };
@@ -426,13 +448,16 @@ function toEvidence(piece: PieceRecue, request?: DraftRequest | null): EvidenceD
       : undefined);
   const controls = piece.controles ?? [];
   const controlsSummary = summarizeControls(controls);
-  const state =
-    piece.statut === 'a_revoir' &&
-    piece.etapes.some((step) => step.code === controlsStep && step.statut === 'bloquee')
-      ? 'Contrôles à revoir'
-      : piece.validation
-        ? validationLabels[piece.validation]
-        : statusLabels[piece.statut];
+  const draftNeedsRetry =
+    piece.action_erp?.statut === 'a_reprendre' || request?.statut === 'a_reprendre';
+  const draftRefused = request?.statut === 'refusee';
+  const blocked =
+    draftNeedsRetry || draftRefused || piece.etapes.some((step) => step.statut === 'bloquee');
+  const state = draftNeedsRetry
+    ? draftRequestLabels.a_reprendre
+    : draftRefused
+      ? 'Demande de brouillon refusée'
+      : pieceState(piece, blocked);
   const unit = piece.uo || 'Groupe';
   const range = piece.plage_pdf;
   const pages = range
@@ -449,18 +474,27 @@ function toEvidence(piece: PieceRecue, request?: DraftRequest | null): EvidenceD
     detail: [piece.reference, state, `Source ${piece.source}`, unit, format, pages]
       .filter(Boolean)
       .join(' · '),
-    verified: piece.statut === 'termine',
+    verified: piece.statut === 'termine' && !blocked,
     steps: [
       ...piece.etapes.map((step) => {
         const showsControls = step.code === controlsStep && !!controlsSummary;
         const showsValidation = step.code === validationStep && !!piece.validation_accessible;
+        const showsSupplierContext = step.code === validationStep && isApprovedInvoice(piece);
         const showsMemory = step.code === extractionStep && !!piece.memoire_fournisseur;
         const showsErp = step.code === draftStep && !!piece.action_erp;
         const alreadyShown =
           showsControls && controls.some((control) => control.motif === piece.motif);
         const reason =
           step.code === reasonStep && !alreadyShown ? (piece.motif ?? undefined) : undefined;
-        if (!showsControls && !showsValidation && !showsMemory && !showsErp && !reason) return step;
+        if (
+          !showsControls &&
+          !showsValidation &&
+          !showsSupplierContext &&
+          !showsMemory &&
+          !showsErp &&
+          !reason
+        )
+          return step;
 
         return {
           ...step,
@@ -476,6 +510,20 @@ function toEvidence(piece: PieceRecue, request?: DraftRequest | null): EvidenceD
     ],
     reason: reasonStep ? undefined : piece.motif,
   };
+}
+
+function pieceState(piece: PieceRecue, blocked: boolean): string {
+  if (
+    piece.statut === 'a_revoir' &&
+    piece.etapes.some((step) => step.code === controlsStep && step.statut === 'bloquee')
+  ) {
+    return 'Contrôles à revoir';
+  }
+  if (piece.statut === 'termine' && blocked) return 'Traitement bloqué';
+  if (piece.validation && !blocked && piece.statut !== 'echec' && piece.statut !== 'arrete') {
+    return validationLabels[piece.validation];
+  }
+  return statusLabels[piece.statut];
 }
 
 function draftReviewStep(request: DraftRequest): NonNullable<EvidenceDetail['steps']>[number] {
