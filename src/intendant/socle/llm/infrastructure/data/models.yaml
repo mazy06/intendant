@@ -27,3 +27,14 @@ models:
     base_url_env: INTENDANT_LLM_LOCAL_DE_URL
     api_key_env: INTENDANT_LLM_LOCAL_DE_KEY
     usd_per_mtok: { input: 0, output: 0 }
+  # Tarifs de référence Nova en USD par million de jetons, profil d'inférence UE.
+  bedrock-nova-lite:
+    provider: bedrock
+    provider_model: eu.amazon.nova-lite-v1:0
+    hosting: aws-eu
+    usd_per_mtok: { input: 0.088, output: 0.352 }
+  bedrock-nova-micro:
+    provider: bedrock
+    provider_model: eu.amazon.nova-micro-v1:0
+    hosting: aws-eu
+    usd_per_mtok: { input: 0.052, output: 0.208 }

@@ -15,6 +15,7 @@ from intendant.demo.domain import vocabulary as vocab
 from intendant.demo.domain.defect_rates import DefectRates
 from intendant.demo.domain.defects import apply_defects
 from intendant.demo.domain.identifiers import user_name_part
+from intendant.demo.domain.knowledge import generate_knowledge
 from intendant.demo.domain.model import (
     Account,
     DemoDataset,
@@ -63,6 +64,7 @@ def generate(profile: Profile, seed: int, defects: DefectRates | None = None) ->
         purchases=purchases,
         documents=documents,
         defect_rates=rates,
+        knowledge=generate_knowledge(profile, users) if profile.name == "eti-standard" else None,
     )
 
 

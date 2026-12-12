@@ -1,0 +1,5 @@
+publicOrigin: http://localhost:4420
+persistence:
+  storageClassName: local-path
+  api: 256Mi
+  postgres: 512Mi

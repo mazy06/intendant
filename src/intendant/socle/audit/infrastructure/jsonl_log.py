@@ -63,7 +63,17 @@ class JsonlAuditLog:
         except FileNotFoundError:
             return
         with stream:
-            for number, raw in enumerate(stream, start=1):
+            fcntl.flock(stream.fileno(), fcntl.LOCK_SH)
+            size = os.fstat(stream.fileno()).st_size
+            fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+            number = 0
+            while size:
+                raw = stream.readline(size)
+                number += 1
+                if not raw:
+                    yield CorruptRecord(number, "journal tronqué pendant la lecture")
+                    break
+                size -= len(raw)
                 yield _parse(number, raw)
 
     def _parse_tail(self, raw: bytes) -> AuditEvent:

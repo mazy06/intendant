@@ -1,0 +1,40 @@
+{
+  "produit": "documents",
+  "mode": "rejeu",
+  "seuil": 0.95,
+  "tolerance_regression": 0.02,
+  "scores": [
+    {
+      "groupe": "global",
+      "reussis": 13,
+      "total": 13,
+      "score": 1.0
+    },
+    {
+      "groupe": "langue:de",
+      "reussis": 7,
+      "total": 7,
+      "score": 1.0
+    },
+    {
+      "groupe": "langue:fr",
+      "reussis": 6,
+      "total": 6,
+      "score": 1.0
+    },
+    {
+      "groupe": "uo:exemple-deutschland/bu-equipements",
+      "reussis": 7,
+      "total": 7,
+      "score": 1.0
+    },
+    {
+      "groupe": "uo:exemple-france/bu-services",
+      "reussis": 6,
+      "total": 6,
+      "score": 1.0
+    }
+  ],
+  "violations": [],
+  "echecs": {}
+}

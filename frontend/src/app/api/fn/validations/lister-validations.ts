@@ -11,6 +11,10 @@ import { ValidationQueue } from '../../models/validation-queue';
 
 export interface ListerValidations$Params {
   page?: number;
+  reference?: string;
+  uo?: string;
+  motif?: string;
+  inclure_filtres?: boolean;
 }
 
 export function listerValidations(
@@ -22,6 +26,10 @@ export function listerValidations(
   const rb = new RequestBuilder(rootUrl, listerValidations.PATH, 'get');
   if (params) {
     rb.query('page', params.page, {});
+    rb.query('reference', params.reference, {});
+    rb.query('uo', params.uo, {});
+    rb.query('motif', params.motif, {});
+    rb.query('inclure_filtres', params.inclure_filtres, {});
   }
 
   return http.request(rb.build({ responseType: 'json', accept: 'application/json', context })).pipe(

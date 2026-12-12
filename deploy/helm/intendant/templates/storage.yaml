@@ -1,0 +1,15 @@
+{{- range $name := list "api" "postgres" }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "intendant.name" (dict "root" $ "name" $name) }}
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- if ne $.Values.persistence.storageClassName nil }}
+  storageClassName: {{ $.Values.persistence.storageClassName | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ index $.Values.persistence $name | quote }}
+{{- end }}

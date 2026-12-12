@@ -1,0 +1,67 @@
+{{- $components := dict "api" (list 8000 10001) "web" (list 8080 101) "keycloak" (list 8080 1000) "postgres" (list 5432 999) "redis" (list 6379 999) -}}
+{{- range $name, $settings := $components }}
+{{- $ctx := dict "root" $ "name" $name }}
+{{- $resource := include "intendant.name" $ctx }}
+{{- $port := index $settings 0 }}
+{{- $uid := index $settings 1 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $resource }}
+spec:
+  selector:
+    {{- include "intendant.selector" $ctx | nindent 4 }}
+  ports:
+    - name: main
+      port: {{ $port }}
+      targetPort: main
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $resource }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "intendant.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "intendant.selector" $ctx | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") $ | sha256sum | quote }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ $uid }}
+        runAsGroup: {{ $uid }}
+        fsGroup: {{ $uid }}
+        seccompProfile:
+          type: RuntimeDefault
+      {{- if eq $name "keycloak" }}
+      initContainers:
+        {{- include "intendant.keycloak.init" $ctx | nindent 8 }}
+      {{- else if and (eq $name "api") $.Values.bedrock.enabled }}
+      initContainers:
+        {{- include "intendant.api.init" $ctx | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          ports:
+            - name: main
+              containerPort: {{ $port }}
+          securityContext:
+            {{- include "intendant.security" . | nindent 12 }}
+          resources:
+            {{- toYaml (index $.Values.resources $name) | nindent 12 }}
+          {{- include (printf "intendant.%s.container" $name) $ctx | nindent 10 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- include (printf "intendant.%s.volumes" $name) $ctx | nindent 8 }}
+{{- end }}

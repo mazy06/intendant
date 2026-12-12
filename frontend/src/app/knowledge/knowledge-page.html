@@ -1,0 +1,91 @@
+<header class="ui-page-heading">
+  <div>
+    <h1>Connaissances</h1>
+    <p>Posez une question sur les documents de votre organisation.</p>
+  </div>
+</header>
+
+<div class="knowledge-work">
+  <form class="question ui-panel" (ngSubmit)="ask()">
+    <label class="ui-field-label" for="knowledge-question">Votre question</label>
+    <textarea
+      id="knowledge-question"
+      name="question"
+      [(ngModel)]="question"
+      rows="3"
+      maxlength="420"
+      placeholder="Comment remplacer un badge perdu ?"
+      required
+    ></textarea>
+    <div class="question-actions">
+      <label class="language">
+        <span class="ui-field-label">Langue</span>
+        <select name="langue" [(ngModel)]="language">
+          <option value="fr">Français</option>
+          <option value="de">Allemand</option>
+        </select>
+      </label>
+      <button matButton="filled" type="submit" [disabled]="loading() || !question.trim()">
+        Chercher une réponse
+      </button>
+    </div>
+  </form>
+
+  @if (loading()) {
+    <app-ui-view-state kind="loading" message="Recherche dans les sources autorisées…" />
+  }
+  @if (error()) {
+    <app-ui-view-state kind="error" [message]="error()" actionLabel="Réessayer" (action)="ask()" />
+  }
+  @if (reply(); as result) {
+    <section class="answer" aria-labelledby="knowledge-answer">
+      <h2 id="knowledge-answer">
+        {{ result.reponse.reason ? 'Réponse indisponible' : 'Réponse' }}
+      </h2>
+      <p class="answer-text" role="status" [attr.lang]="result.reponse.language">
+        {{ result.reponse.text }}
+      </p>
+      @if (result.reponse.citations?.length) {
+        <h3>Sources</h3>
+        @for (
+          source of result.reponse.citations ?? [];
+          track source.document + ':' + source.start
+        ) {
+          <details class="source ui-panel">
+            <summary>
+              <span>{{ source.title }}</span><small>{{ source.language.toUpperCase() }}</small>
+            </summary>
+            <blockquote [attr.lang]="source.language">
+              <mark>{{ source.excerpt }}</mark>
+            </blockquote>
+          </details>
+        }
+      }
+      <div class="feedback" aria-label="Retour sur la réponse" role="group">
+        @if (feedback() === 'saved') {
+          <span role="status">Retour enregistré</span>
+        } @else {
+          <button
+            matButton="outlined"
+            [disabled]="feedback() === 'pending'"
+            type="button"
+            (click)="rate(result, true)"
+          >
+            Utile
+          </button>
+          <button
+            matButton="outlined"
+            [disabled]="feedback() === 'pending'"
+            type="button"
+            (click)="rate(result, false)"
+          >
+            Pas utile
+          </button>
+          @if (feedback() === 'error') {
+            <span role="alert">Impossible d’enregistrer le retour. Réessayez.</span>
+          }
+        }
+      </div>
+    </section>
+  }
+</div>

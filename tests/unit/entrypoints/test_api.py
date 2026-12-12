@@ -20,6 +20,7 @@ from intendant.bootstrap.cli import app as cli
 from intendant.bootstrap.ingestion import build_ingestion_services, document_store
 from intendant.bootstrap.services import build_pack_services, build_scim_source
 from intendant.documents.domain.ingestion import IngestionJob, Mime, fingerprint, storage_key
+from intendant.documents.entrypoints import http as documents_http
 from intendant.socle.identite.infrastructure.jwt_verifier import JwtTokenVerifier
 from tests.fakes.oidc import FakeProvider, fake_provider, oidc_env
 
@@ -78,9 +79,8 @@ def _get(
     return _client(pack, **oidc_env(provider)).get(url, params=params, headers=headers)
 
 
-def test_pieces_recues_lit_les_traitements_persistes_dans_le_perimetre(
-    imported: Path, provider: FakeProvider
-) -> None:
+@pytest.fixture
+def collected_pieces(imported: Path) -> tuple[list[str], str]:
     env = {"OTEL_SDK_DISABLED": "true"}
     storage = document_store(imported, env)
     ingestion = build_ingestion_services(imported, env)
@@ -101,7 +101,13 @@ def test_pieces_recues_lit_les_traitements_persistes_dans_le_perimetre(
             )
     finally:
         ingestion.close()
+    return run_ids, fingerprint(content)[:12]
 
+
+def test_pieces_recues_lit_les_traitements_persistes_dans_le_perimetre(
+    imported: Path, provider: FakeProvider, collected_pieces: tuple[list[str], str]
+) -> None:
+    run_ids, reference = collected_pieces
     url = "/v1/pieces-recues"
     assert _client(imported, **oidc_env(provider)).get(url).status_code == 401
     result = _get(imported, provider, url)
@@ -118,7 +124,7 @@ def test_pieces_recues_lit_les_traitements_persistes_dans_le_perimetre(
         "non_executee",
     ]
     assert waiting["statut"] == "attente_extraction"
-    assert waiting["reference"] == fingerprint(content)[:12]
+    assert waiting["reference"] == reference
     assert "ni PDF ni image" in waiting["motif"]
     assert [step["statut"] for step in waiting["etapes"]] == [
         "terminee",
@@ -128,6 +134,31 @@ def test_pieces_recues_lit_les_traitements_persistes_dans_le_perimetre(
     ]
     assert _get(imported, provider, url, page="2").json()["pieces"] == []
     assert _get(imported, provider, url, user="inconnu@example.test").json()["pieces"] == []
+
+
+def test_pieces_recues_filtre_dans_le_perimetre_avant_la_pagination(
+    imported: Path,
+    provider: FakeProvider,
+    collected_pieces: tuple[list[str], str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    url = "/v1/pieces-recues"
+    run_ids, ref = collected_pieces
+    monkeypatch.setattr(documents_http, "PAGE_SIZE", 1)
+    filters = {"reference": f" {ref.upper()} ", "uo": FR_SERVICES, "statut": "attente_extraction"}
+    filtered = _get(imported, provider, url, **filters).json()
+    assert [piece["id"] for piece in filtered["pieces"]] == [run_ids[0]]
+    assert filtered["page_suivante"] is False
+    assert FR_SERVICES in filtered["unites"]
+    assert "exemple-deutschland/bu-equipements" not in filtered["unites"]
+    assert _get(imported, provider, url, **{**filters, "statut": "arrete"}).json()["pieces"] == []
+    assert (
+        _get(
+            imported, provider, url, **{**filters, "uo": "exemple-deutschland/bu-equipements"}
+        ).json()["pieces"]
+        == []
+    )
+    assert _get(imported, provider, url, **filters, page="2").json()["pieces"] == []
 
 
 def test_local_demo_administrator_reads_both_entities(
@@ -253,6 +284,19 @@ def test_without_oidc_configuration_business_routes_are_closed(imported: Path) -
 
     assert response.status_code == 503
     assert response.json() == {"detail": "authentification non configurée"}
+
+
+def test_expired_demo_refuses_an_existing_signed_token(
+    imported: Path, provider: FakeProvider
+) -> None:
+    env = oidc_env(provider) | {"INTENDANT_DEMO_EXPIRES_AT": "2000-01-01T00:00:00Z"}
+    api = _client(imported, **env)
+    response = api.get(
+        "/v1/unites-organisationnelles",
+        headers={"Authorization": f"Bearer {provider.token(BRUNO)}"},
+    )
+    assert response.status_code == 401
+    assert api.get("/health/live").status_code == 200
 
 
 def test_invalid_token_is_challenged(imported: Path, provider: FakeProvider) -> None:

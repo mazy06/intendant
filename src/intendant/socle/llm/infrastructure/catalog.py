@@ -11,7 +11,7 @@ import yaml
 
 from intendant.socle.llm.domain.gateway import ModelSpec, UnknownModelError, price_ceiling
 
-PROVIDERS = frozenset({"anthropic", "openai_compatible"})
+PROVIDERS = frozenset({"anthropic", "bedrock", "openai_compatible"})
 # Fournisseurs dont le serveur peut faire répondre un autre de leurs modèles (repli).
 SERVER_FALLBACK = frozenset({"anthropic"})
 

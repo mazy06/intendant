@@ -11,6 +11,20 @@ import { PiecesRecues } from '../../models/pieces-recues';
 
 export interface ListerPiecesRecues$Params {
   page?: number;
+  piece_id?: string | null;
+  uo?: string;
+  reference?: string;
+  statut?:
+    | 'en_cours'
+    | 'attente_extraction'
+    | 'attente_controles'
+    | 'attente_validation'
+    | 'a_revoir'
+    | 'termine'
+    | 'rejete'
+    | 'arrete'
+    | 'echec'
+    | null;
 }
 
 export function listerPiecesRecues(
@@ -22,6 +36,10 @@ export function listerPiecesRecues(
   const rb = new RequestBuilder(rootUrl, listerPiecesRecues.PATH, 'get');
   if (params) {
     rb.query('page', params.page, {});
+    rb.query('piece_id', params.piece_id, {});
+    rb.query('uo', params.uo, {});
+    rb.query('reference', params.reference, {});
+    rb.query('statut', params.statut, {});
   }
 
   return http.request(rb.build({ responseType: 'json', accept: 'application/json', context })).pipe(

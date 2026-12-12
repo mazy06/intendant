@@ -1,0 +1,11 @@
+name        = "intendant-demo"
+ami_id      = "ami-0123456789abcdef0"
+zone_id     = "Z123EXAMPLE"
+domain      = "demo.example.test"
+secret_arn  = "arn:aws:secretsmanager:eu-west-3:123456789012:secret:intendant-demo-XxXxXx"
+alert_email = "infra@example.test"
+monthly_usd = 35
+
+api_image   = "ghcr.io/example/intendant/api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+web_image   = "ghcr.io/example/intendant/web@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+caddy_image = "docker.io/library/caddy@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"

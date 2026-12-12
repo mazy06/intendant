@@ -21,3 +21,4 @@ class ProviderAnswer:
     input_tokens: int
     output_tokens: int
     served_model: str | None = None
+    refused: bool = False

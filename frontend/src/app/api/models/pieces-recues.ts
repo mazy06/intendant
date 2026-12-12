@@ -5,4 +5,5 @@ import { PieceRecue } from '../models/piece-recue';
 export interface PiecesRecues {
   page_suivante: boolean;
   pieces: Array<PieceRecue>;
+  unites?: Array<string>;
 }

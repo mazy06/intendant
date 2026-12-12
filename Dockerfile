@@ -5,13 +5,14 @@
 FROM python:3.12-slim AS build
 COPY --from=ghcr.io/astral-sh/uv:0.8 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
+ARG INTENDANT_KNOWLEDGE_EXTRA=""
 WORKDIR /app
 # Dépendances d'abord : cette couche reste en cache tant que uv.lock ne change pas.
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN uv sync --frozen --no-dev --no-install-project ${INTENDANT_KNOWLEDGE_EXTRA:+--extra connaissances}
 COPY README.md ./
 COPY src ./src
-RUN uv sync --frozen --no-dev --no-editable
+RUN uv sync --frozen --no-dev --no-editable ${INTENDANT_KNOWLEDGE_EXTRA:+--extra connaissances}
 
 FROM python:3.12-slim AS runtime
 RUN apt-get update \

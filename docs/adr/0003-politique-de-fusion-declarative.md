@@ -14,7 +14,9 @@ La configuration effective d'une UO fusionne le groupe et ses surcharges. Pour l
 | **Politique de fusion déclarée** : chemin → stratégie | Un produit ajoute ses paramètres sans toucher au socle ; politique lisible et testable | Une politique à tenir à jour |
 
 ## Décision
-Une politique versionnée (`src/intendant/organisation/infrastructure/data/merge_policy.yaml`) associe un chemin de paramètre à une stratégie parmi un ensemble fermé : `plus_bas_l_emporte` (défaut), `liste_ajout`, `plafond`, `plancher`, `ensemble_croissant`, `budget`. Le domaine implémente les stratégies ; la politique est une donnée. Une surcharge qui assouplit une stratégie de sécurité ou modifie un chemin verrouillé rend le pack invalide.
+Une politique versionnée (`src/intendant/organisation/infrastructure/data/merge_policy.yaml`) associe chaque chemin à l’une des stratégies de fusion définies dans le domaine. Les stratégies sont `plus_bas_l_emporte` par défaut, `liste_ajout`, `plafond`, `plancher`, `ensemble_croissant`, `budget`, `valeur_fixe` et `approbation_renforcee`. Une surcharge qui assouplit une règle de sécurité ou modifie un chemin verrouillé rend le pack invalide.
+
+`valeur_fixe` laisse la première couche d’organisation qui déclare un paramètre en fixer la valeur pour ses descendants. Cette règle protège le rôle de demande ERP. Pour le mode d’envoi, `approbation_renforcee` autorise une unité à passer de `direct` à `validation`. Les autres changements de mode peuvent rétablir un circuit automatique ou élargir l’accès.
 
 ## Conséquences
 - Positives : un nouveau paramètre de sécurité = une ligne de politique et un test.

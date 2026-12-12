@@ -26,14 +26,21 @@ Socle commun et 6 produits métier (Documents, Données, Connaissances et demand
 | 1b Données de démo | S11 Catalogue de défauts volontaires paramétrable | ✅ |
 | 1b Données de démo | S12 Odoo et ERPNext en conteneurs, transactions injectées | ✅ |
 | 1c Produit A — factures | S13 Type de document déclaré dans le pack : champs, contrôles, seuils, action, circuit | ✅ |
+| 1e Démonstration | S27 Recette multi-BU, scores et livrables | Démo locale vérifiée, publication AWS en attente |
+| 2 Pilote Produit A | [Pilote partenaire et mesure avant/après](docs/stories/2-pilote-documents.md) | Recette préparée, partenaire à confirmer |
+| 3a Connaissances | [S28–S34 Corpus, connecteurs, réponses citées, interface et évaluations](docs/stories/3a-connaissances.md) | Évaluation automatique en CI, recette Drive sur API simulée |
 
 ## Démarrer
 
-Avec Docker, toute la démonstration en une commande ([ADR-0009](docs/adr/0009-api-et-demonstration-compose.md), [ADR-0010](docs/adr/0010-oidc-keycloak-et-interface-angular.md)) :
+Avec Docker Compose et Make, démarrez Intendant et chargez les pièces fictives du parcours Documents en une commande :
 
 ```bash
-docker compose up
+make demo-local
 ```
+
+Ouvrez [Intendant sur votre poste](http://localhost:4200). La vidéo de trois minutes présente le parcours local et le script guide une démonstration de dix minutes. [Vidéo](docs/demo/intendant-s27.mp4) · [Transcription](docs/demo/video-transcription.md) · [Script](docs/demo/script-demo.md) · [Recette et scores par unité](docs/demo/recette-s27.md) · [Kit d’avant-vente](docs/demo/kit-avant-vente.md)
+
+Le lien de démo en ligne apparaîtra dans l’environnement GitHub Production après la recette HTTPS de S26. [Déploiements GitHub](https://github.com/mazy06/intendant/deployments)
 
 ```bash
 docker compose run --rm --no-deps secrets cat /secrets/connexion.txt
@@ -64,6 +71,8 @@ uv run intendant demo generate --out demo-scans --defauts defauts.json     # ex.
 uv run intendant directory import packs/exemple-groupe --scim demo/annuaire
 make einvoices   # validation KoSIT (EN 16931, XRechnung) des factures électroniques, docker requis
 ```
+
+Le profil `eti-standard` génère aussi le corpus de connaissances C1 en français et en allemand. Les sources et leurs permissions sont dans `connaissances/`, les défauts de référence dans `verite-terrain/connaissances.jsonl`, et les questions dans `evaluation/produit-c1.jsonl`. L’option `--sans-defauts` retire les défauts des pièces d’achat. Les cas de référence C1 gardent leurs pièges annotés. [Guide du corpus S28](docs/stories/3a-connaissances.md) L’audit et la synchronisation du dossier sont disponibles avec `intendant connaissances`. [Connecteur dossier S29](docs/stories/3a-connaissances.md#s29--connecteur-dossier-et-audit-des-permissions) L’indexation locale des passages et leur recherche filtrée sont accessibles en CLI. [Recette pgvector S30](docs/stories/3a-connaissances.md#s30--index-pgvector-et-droits-à-la-recherche) L’[écran Connaissances](docs/stories/3a-connaissances.md#s33--écran-connaissances) affiche les réponses citées et recueille les retours.
 
 Deux vrais ERP peuplés avec ce groupe, voir [ADR-0014](docs/adr/0014-erp-de-demonstration-et-injection.md) : Odoo 19 pour Exemple France (ses BU en comptes analytiques) sur http://localhost:8069, ERPNext v16 pour Exemple Deutschland sur http://localhost:8090. Environ 8 Go d'images. `demo inject` crée fournisseurs (avec adresse et IBAN), produits, UO, commandes confirmées et réceptions, partielles comprises ; les factures n'y sont pas, c'est le produit A qui en crée les brouillons. L'injection se rejoue sans rien recréer et reprend là où une interruption l'a arrêtée :
 
@@ -122,6 +131,10 @@ docker compose --profile documents cp scripts/charger_demo_documents.py document
 docker compose --profile documents exec documents-worker sh -c '. /run/demo/documents.env && python /tmp/charger_demo_documents.py /app/packs/exemple-groupe'
 ```
 
+Ajoutez `--pagination` après le chemin du pack pour charger aussi 24 factures `DEMO-PAGE-01` à `DEMO-PAGE-24` dans la BU Services. Faites défiler la liste à droite dans **Pièces reçues** pour voir la page suivante.
+
+Pour tester la pagination de **Validations**, utilisez `--pagination-validations` après le chemin du pack. Cette option charge 36 factures en attente de validation dans la BU Services. Recherchez `DEMO-VALIDATION-` et cliquez sur **Suivante** pour accéder aux six pièces de la deuxième page.
+
 | Pièce | Cas à explorer |
 |---|---|
 | `DEMO-AUTO` | Un dépôt approuvé automatiquement et un second PDF avec la même référence signalé comme doublon |
@@ -131,6 +144,18 @@ docker compose --profile documents exec documents-worker sh -c '. /run/demo/docu
 | Lot à revoir | Deux factures sur la même page, avec des limites ambiguës |
 | `DEMO-SCAN` et `DEMO-MEMOIRE` | Un PDF scanné et une Factur-X complétée avec consultation de la mémoire fournisseur |
 | `DEMO-PLAFOND` | Un montant qui dépasse le plafond de la BU allemande |
+
+#### Factures et demandes de brouillon depuis un client MCP
+
+Sur la démonstration Compose, ajoutez `http://localhost:8000/mcp` à un client MCP Streamable HTTP compatible OAuth. Pour un client local qui accepte un identifiant préenregistré, utilisez `intendant-mcp-demo`, le retour `http://127.0.0.1:8765/callback` et les scopes `openid documents:read`. Connectez-vous avec un compte du pack démo et cherchez une référence comme `DEMO-AUTO` avec `rechercher_factures`. Passez ensuite l'identifiant retourné à `lire_facture`. Les résultats dépendent des unités autorisées pour votre compte.
+
+Le realm de démonstration inclut cette configuration lors du premier import. Pour un realm local existant, ajoutez le client et le scope depuis la définition du realm et associez-lui le scope optionnel. Le client utilise le flux code avec PKCE S256 et l'audience `http://localhost:8000/mcp`. [Realm Keycloak](deploy/helm/intendant/files/intendant-realm.json)
+
+`INTENDANT_MCP_URL` active la façade avec son URL canonique. `INTENDANT_MCP_CLIENTS` contient les identifiants autorisés séparés par des espaces. `INTENDANT_MCP_READS_PER_MINUTE` règle le nombre de lectures par utilisateur et par client, 60 par défaut. [ADR-0023](docs/adr/0023-lecture-mcp-des-factures.md)
+
+Pour demander un brouillon depuis MCP, ajoutez le scope `documents:draft` et appelez `demander_brouillon` avec l'identifiant d'une facture approuvée. Le client doit aussi figurer dans `INTENDANT_MCP_DRAFT_CLIENTS`. La limite distincte `INTENDANT_MCP_DRAFTS_PER_MINUTE` vaut 10 par défaut. Pour un realm Keycloak existant, ajoutez ce scope optionnel au client de démonstration, mappez-y le seul rôle `comptable` et ajoutez au client le mapper `roles-validation-intendant` depuis la définition du realm. [API d’administration Keycloak](https://www.keycloak.org/docs-api/26.8.1/rest-api/)
+
+Dans une unité où `products.documents.mcp_draft_mode` vaut `validation`, ouvrez ensuite la facture dans **Pièces reçues** et choisissez **Approuver le brouillon** ou **Refuser** dans l’étape **Demande de brouillon ERP**. Pour un essai local, ajoutez `mcp_draft_mode: validation` et `mcp_draft_role: comptable` sous `products.documents` dans le fichier de surcharge de l’unité de test, puis traitez une nouvelle facture dans cette unité. Avec la valeur `direct`, le compte habilité peut demander l'envoi sans étape web. Le rôle requis se configure dans `products.documents.mcp_draft_role`. Les autres unités conservent le déclenchement habituel de S19. [ADR-0024](docs/adr/0024-demandes-de-brouillon-mcp.md)
 
 Pour un PDF texte à pièce unique, la relève classe la pièce puis extrait les champs selon le schéma effectif de l'UO. Le traitement conserve une confiance et une position sur la page d'origine par champ, ainsi que le coût LLM cumulé. Il atteint `attente_controles` une fois les preuves et les champs validés. Une pièce bloquée reste en `attente_extraction` avec un motif. Les scans, les lots et le complément des Factur-X incomplètes relèvent de la tranche suivante. [ADR-0019](docs/adr/0019-extraction-des-pdf-texte.md)
 
@@ -142,11 +167,31 @@ Tout appel à un modèle passe par la passerelle `intendant llm` ([ADR-0007](doc
 
 Les traitements en étapes sont des graphes LangGraph ([ADR-0008](docs/adr/0008-orchestration-workflowrunner.md)) : `workflow start` lance un traitement jusqu'à sa fin ou sa pause pour validation humaine, `workflow decide` le reprend, même après un redémarrage, si la décision vient de l'UO du traitement ou d'un de ses ancêtres. L'état est persisté dans Postgres si `INTENDANT_DATABASE_URL` est défini (base en UTF8), sinon dans `<pack>/.intendant/traitements.sqlite`. Chaque étape est tracée et auditée avec l'UO.
 
+## Déploiement Kubernetes
+
+Le chart `deploy/helm/intendant` installe l'API, le web, Keycloak, Postgres avec pgvector et Redis. La CI teste son installation sur k3d, puis vérifie la connexion OIDC et l'accès à l'API. [Guide S24](docs/stories/1e-deploiement.md)
+
+La démo AWS Paris est décrite en OpenTofu, avec k3s sur EC2, HTTPS, administration SSM et arrêt automatique hors plage. [Guide S25](docs/stories/1e-deploiement.md#s25--démo-aws-en-opentofu)
+
+La publication S26 active les profils Bedrock UE et les comptes de démonstration à échéance. L’environnement GitHub affiche l’URL dès que le déploiement HTTPS a passé ses vérifications. [Guide S26](docs/stories/1e-deploiement.md#s26--bedrock-ue-et-publication-de-la-démo)
+
 ## Qualité
+
+La porte qualité Documents s’exécute en rejeu à chaque pull request et avant le déploiement. Le rapport ventile les scores par langue et par unité. Le corpus de démonstration couvre la lecture XML, l’extraction PDF, la vérification des preuves et le refus lorsque l’unité interdit l’appel LLM. [Story S21](docs/stories/1d-gouvernance.md)
 
 ```bash
 make check   # ruff, mypy --strict, contrats d'architecture, tests et couverture, pip-audit
 ```
+
+`make eval-documents` écrit `reports/evaluation-documents.json`. La commande directe accepte le nom du pack ou son chemin. Ajoutez `--reel` pour une évaluation ponctuelle avec les fournisseurs autorisés et configurés dans le pack. Par défaut, le rejeu fonctionne sans clé de modèle.
+
+```bash
+uv run intendant eval run --pack exemple-groupe --produit documents
+```
+
+Les résultats de référence et les seuils sont versionnés avec le corpus sous `packs/exemple-groupe/evaluations/documents`. Un échec de seuil ou de régression retourne le code 1. Une référence invalide ou un rejeu inexploitable retourne le code 2.
+
+`make securite-documents` rejoue le corpus d’injection et vérifie l’isolation entre unités et le rejet des surcharges interdites. Chaque cas S22 doit réussir. Le résumé du job **Qualité** publie les compteurs S22 et les scores S21 ensemble. [Story S22](docs/stories/1d-gouvernance.md#s22--suite-de-sécurité-des-documents)
 
 Les règles de développement (DoR, BDD, TDD, architecture hexagonale, contrôles) sont décrites dans les skills du dépôt, sous [`.claude/skills/`](.claude/skills/).
 

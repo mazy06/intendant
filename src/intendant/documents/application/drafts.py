@@ -14,7 +14,7 @@ from intendant.documents.domain.draft import DraftError, supplier_draft
 
 DRAFT_STEP = "action_erp"
 DRAFT_RETRY = "attente_reprise_erp"
-_APPROVED = {"automatique", "validee", "corrigee"}
+APPROVED_DRAFT_STATUSES = {"automatique", "validee", "corrigee"}
 _FINISHED = {"brouillon_cree", "csv_exporte", "non_requise"}
 
 
@@ -24,6 +24,9 @@ class CreateDrafts:
     destination: Callable[[str], tuple[str, DraftDestination]]
     csv: DraftDestination
     audit: IngestionAudit
+    allowed: Callable[[str, str, Mapping[str, Any]], bool] | None = None
+
+    paused: Callable[[str], bool] | None = None
 
     def execute(self, unit: str, fingerprint: str, data: Mapping[str, Any]) -> dict[str, Any]:
         if parts := data.get("pieces"):
@@ -31,7 +34,7 @@ class CreateDrafts:
         return self._piece(unit, fingerprint, data)
 
     def _piece(self, unit: str, ref: str, piece: Mapping[str, Any]) -> dict[str, Any]:
-        if piece.get("validation", {}).get("statut") not in _APPROVED:
+        if piece.get("validation", {}).get("statut") not in APPROVED_DRAFT_STATUSES:
             return dict(piece)
         if piece.get(DRAFT_STEP, {}).get("statut") in _FINISHED:
             return dict(piece)
@@ -41,8 +44,10 @@ class CreateDrafts:
             result = {"statut": "a_reprendre", "motif": str(error)}
         except DocumentsError:
             result = {"statut": "a_reprendre", "motif": "catalogue_indisponible"}
+        previous = piece.get(DRAFT_STEP, {})
+        managed = previous.get("statut") == "attente_demande" or previous.get("mcp_managed")
         self.audit.record("documents.action_erp", unit, outcome=result["statut"], resource=ref)
-        return {**piece, DRAFT_STEP: result}
+        return {**piece, DRAFT_STEP: {**result, "mcp_managed": True} if managed else result}
 
     def _send(self, unit: str, ref: str, piece: Mapping[str, Any]) -> dict[str, str]:
         kind = next(
@@ -52,6 +57,10 @@ class CreateDrafts:
             raise DraftError("type_indisponible")
         if kind.canonical != "facture" or kind.action is Action.NONE:
             return {"statut": "non_requise"}
+        if self.allowed is not None and not self.allowed(unit, ref, piece):
+            return {"statut": "attente_demande"}
+        if self.paused is not None and self.paused(unit):
+            raise DraftError("arret_gouvernance")
         draft = supplier_draft(unit, ref, piece["champs"])
         target, writer = (
             ("csv", self.csv) if kind.action is Action.CSV_EXPORT else self.destination(unit)
@@ -65,5 +74,6 @@ class CreateDrafts:
 
 def needs_draft_retry(data: Mapping[str, Any]) -> bool:
     return any(
-        p.get(DRAFT_STEP, {}).get("statut") == "a_reprendre" for p in data.get("pieces", [data])
+        p.get(DRAFT_STEP, {}).get("statut") in {"a_reprendre", "attente_demande"}
+        for p in data.get("pieces", [data])
     )

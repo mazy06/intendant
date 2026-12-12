@@ -1,0 +1,267 @@
+<header class="ui-page-heading">
+  <h1>Gouvernance</h1>
+  <p>Consultez les coûts, le journal d’audit et l’état des traitements.</p>
+</header>
+
+@if (units() === null) {
+  @if (unitError()) {
+    <app-ui-view-state
+      kind="error"
+      [message]="unitError()"
+      actionLabel="Réessayer"
+      (action)="loadUnits()"
+    />
+  } @else {
+    <app-ui-view-state kind="loading" message="Chargement des unités…" />
+  }
+} @else if (!rows().length) {
+  <app-ui-view-state kind="empty" message="Aucune unité consultable." />
+} @else {
+  <mat-tab-group
+    class="ui-tabs"
+    aria-label="Vues de gouvernance"
+    mat-align-tabs="start"
+    [mat-stretch-tabs]="false"
+    animationDuration="0ms"
+    (selectedIndexChange)="select(null, $event)"
+  >
+    <mat-tab label="Unités et coûts">
+      <section class="view">
+        <div class="ui-field period">
+          <label for="governance-month" class="ui-field-label">Mois</label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input
+              matInput
+              id="governance-month"
+              type="month"
+              [value]="month()"
+              (change)="loadUnits($any($event.target).value)"
+            />
+          </mat-form-field>
+        </div>
+        @if (unitLoading()) {
+          <app-ui-view-state kind="loading" message="Chargement des coûts…" />
+        } @else if (unitError()) {
+          <app-ui-view-state
+            kind="error"
+            [message]="unitError()"
+            actionLabel="Réessayer"
+            (action)="loadUnits()"
+          />
+        } @else {
+          <div class="ui-panel table-scroll">
+            <table aria-label="Unités organisationnelles et coûts mensuels">
+              <thead>
+                <tr>
+                  <th scope="col">Unité organisationnelle</th>
+                  <th scope="col">Coût LLM</th>
+                  <th scope="col">Configuration</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of rows(); track row.uo) {
+                  <tr>
+                    <th scope="row">
+                      <span class="unit-name" [style.--depth]="row.depth">{{ name(row.uo) }}</span>
+                      @if (row.uo && row.uo !== name(row.uo)) {
+                        <small class="secondary">{{ row.uo }}</small>
+                      }
+                    </th>
+                    <td class="numeric">
+                      {{ euros.format(row.cost) }}
+                    </td>
+                    <td>
+                      <a
+                        mat-button
+                        routerLink="/"
+                        [queryParams]="{ uo: row.uo }"
+                        [attr.aria-label]="'Configuration de ' + (row.uo || 'Groupe')"
+                        >Consulter</a
+                      >
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    </mat-tab>
+
+    <mat-tab label="Journal d’audit">
+      <section class="view">
+        <div class="toolbar">
+          <div class="ui-field scope">
+            <span id="audit-unit" class="ui-field-label">Unité organisationnelle</span>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-select
+                aria-labelledby="audit-unit"
+                [value]="unit() ?? '*'"
+                (selectionChange)="select($event.value === '*' ? null : $event.value, 1)"
+              >
+                <mat-option value="*">Toutes les unités consultables</mat-option>
+                @for (row of rows(); track row.uo) {
+                  <mat-option [value]="row.uo">{{ row.uo || 'Groupe' }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </div>
+          <button mat-button (click)="download()" [disabled]="!journal() || exportBusy()">
+            {{ exportBusy() ? 'Export en cours…' : 'Exporter le journal' }}
+          </button>
+        </div>
+        @if (exportError()) {
+          <app-ui-alert tone="error">{{ exportError() }}</app-ui-alert>
+        }
+        @if (auditError()) {
+          <app-ui-view-state
+            kind="error"
+            [message]="auditError()"
+            actionLabel="Réessayer"
+            (action)="loadView()"
+          />
+        } @else if (journal(); as data) {
+          <p class="secondary status" role="status">Chaîne vérifiée</p>
+          @if (!data.evenements.length) {
+            <app-ui-view-state kind="empty" message="Aucun événement pour ce périmètre." />
+          } @else {
+            <div class="ui-panel table-scroll">
+              <table aria-label="Événements d’audit">
+                <thead>
+                  <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Action</th>
+                    <th scope="col">Unité</th>
+                    <th scope="col">Acteur</th>
+                    <th scope="col">Résultat</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (event of data.evenements; track $index) {
+                    <tr>
+                      <td class="numeric">{{ event.horodatage | date: 'dd/MM/yy HH:mm:ss' }}</td>
+                      <td>
+                        {{ event.action }}<small class="secondary">{{ event.ressource }}</small>
+                      </td>
+                      <td class="secondary">{{ event.uo || 'Groupe' }}</td>
+                      <td class="secondary">{{ event.acteur }}</td>
+                      <td>{{ event.resultat }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          <nav class="pagination" aria-label="Pages du journal">
+            <button mat-button (click)="turnPage(auditPage() - 1)" [disabled]="auditPage() === 1">
+              Précédente
+            </button>
+            <span>Page {{ auditPage() }}</span>
+            <button mat-button (click)="turnPage(auditPage() + 1)" [disabled]="!data.suite">
+              Suivante
+            </button>
+          </nav>
+        } @else {
+          <app-ui-view-state kind="loading" message="Vérification du journal…" />
+        }
+      </section>
+    </mat-tab>
+
+    <mat-tab label="Arrêt des traitements">
+      <section class="view">
+        <div class="ui-field scope">
+          <span id="switch-unit" class="ui-field-label">Unité organisationnelle</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-select
+              aria-labelledby="switch-unit"
+              [value]="unit()"
+              placeholder="Sélectionner une unité"
+              [disabled]="saving()"
+              (selectionChange)="select($event.value, 2)"
+            >
+              @for (row of rows(); track row.uo) {
+                <mat-option [value]="row.uo">{{ row.uo || 'Groupe' }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+        @if (switchError()) {
+          <app-ui-view-state
+            kind="error"
+            [message]="switchError()"
+            actionLabel="Réessayer"
+            (action)="loadView()"
+          />
+        } @else if (switches(); as data) {
+          @if (!data.modifiable) {
+            <p class="secondary status">Consultation seule.</p>
+          }
+          <div class="ui-panel table-scroll">
+            <table aria-label="État des traitements Documents">
+              <thead>
+                <tr>
+                  <th scope="col">Traitement</th>
+                  <th scope="col">État effectif</th>
+                  @if (data.modifiable) {
+                    <th scope="col">Action locale</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (tool of data.outils; track tool.outil) {
+                  <tr>
+                    <th scope="row">{{ labels[tool.outil] }}</th>
+                    <td>
+                      <span class="state" [class.suspended]="tool.effectif">{{
+                        tool.effectif ? 'Suspendu' : 'Actif'
+                      }}</span>
+                      @if (tool.effectif && tool.origine !== unit()) {
+                        <small class="secondary">Hérité de {{ tool.origine || 'Groupe' }}</small>
+                      } @else if (tool.effectif && !tool.suspendu) {
+                        <small class="secondary">Pause de Documents</small>
+                      }
+                    </td>
+                    @if (data.modifiable) {
+                      <td>
+                        <button
+                          mat-button
+                          [disabled]="saving() || (!tool.suspendu && tool.effectif)"
+                          [attr.aria-label]="
+                            (tool.suspendu ? 'Lever la pause : ' : 'Suspendre : ') +
+                            labels[tool.outil]
+                          "
+                          (click)="pending.set(tool); feedback.set('')"
+                        >
+                          {{ tool.suspendu ? 'Lever la pause' : 'Suspendre' }}
+                        </button>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (pending(); as action) {
+            <div class="ui-panel confirmation" role="region" aria-label="Confirmer la modification">
+              <p role="status">
+                {{ action.suspendu ? 'Lever la pause' : 'Suspendre les nouveaux départs' }} ·
+                {{ labels[action.outil] }} · {{ unit() || 'Groupe' }} et ses sous-unités
+              </p>
+              <div class="toolbar">
+                <button mat-button (click)="pending.set(null)" [disabled]="saving()">
+                  Annuler
+                </button>
+                <button mat-flat-button (click)="apply()" [disabled]="saving()">Confirmer</button>
+              </div>
+            </div>
+          }
+          @if (feedback()) {
+            <p class="status" role="status">{{ feedback() }}</p>
+          }
+        } @else if (unit() !== null) {
+          <app-ui-view-state kind="loading" message="Chargement de l’état des traitements…" />
+        }
+      </section>
+    </mat-tab>
+  </mat-tab-group>
+}

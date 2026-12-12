@@ -1,0 +1,156 @@
+set -euo pipefail
+umask 077
+exec 9>/run/intendant-install.lock
+flock -w 30 9
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+retry_download() {
+  curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location \
+    --retry 4 --connect-timeout 10 --max-time 180 "$1" --output "$2"
+}
+
+command -v aws >/dev/null
+command -v jq >/dev/null || dnf -y install jq
+
+k3s_version='${k3s_version}'
+k3s_changed=false
+k3s_url="https://github.com/k3s-io/k3s/releases/download/$k3s_version"
+if ! /usr/local/bin/k3s --version 2>/dev/null | grep -Fq "version $k3s_version "; then
+  retry_download "$k3s_url/k3s" "$tmp/k3s"
+  retry_download "$k3s_url/sha256sum-amd64.txt" "$tmp/k3s.sha256"
+  (cd "$tmp" && awk '$2 == "k3s" {print}' k3s.sha256 | sha256sum --check)
+  install -m 0755 "$tmp/k3s" /usr/local/bin/k3s
+  k3s_changed=true
+fi
+
+helm_version='${helm_version}'
+helm_archive="helm-$helm_version-linux-amd64.tar.gz"
+if ! /usr/local/bin/helm version --short 2>/dev/null | grep -Fq "$helm_version+"; then
+  retry_download "https://get.helm.sh/$helm_archive" "$tmp/$helm_archive"
+  retry_download "https://get.helm.sh/$helm_archive.sha256" "$tmp/helm.sha256"
+  (cd "$tmp" && printf '%s  %s\n' "$(cat helm.sha256)" "$helm_archive" | sha256sum --check)
+  tar -xzf "$tmp/$helm_archive" -C "$tmp" linux-amd64/helm
+  install -m 0755 "$tmp/linux-amd64/helm" /usr/local/bin/helm
+fi
+
+cat > "$tmp/k3s.service" <<'UNIT'
+[Unit]
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+ExecStart=/usr/local/bin/k3s server --disable traefik --secrets-encryption --write-kubeconfig-mode 0600
+Delegate=yes
+KillMode=process
+Restart=always
+RestartSec=5
+LimitNOFILE=1048576
+TasksMax=infinity
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+if ! cmp -s "$tmp/k3s.service" /etc/systemd/system/k3s.service; then
+  install -m 0644 "$tmp/k3s.service" /etc/systemd/system/k3s.service
+  systemctl daemon-reload
+  k3s_changed=true
+fi
+if [[ $k3s_changed == true ]] && systemctl is-active --quiet k3s; then
+  systemctl restart k3s
+fi
+systemctl enable --now k3s
+
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+kube() { /usr/local/bin/k3s kubectl "$@"; }
+for _ in $(seq 90); do
+  if kube get --raw=/readyz >/dev/null 2>&1; then break; fi
+  sleep 2
+done
+kube get --raw=/readyz >/dev/null
+kube wait --for=condition=Ready nodes --all --timeout=120s
+
+namespace=intendant
+kube create namespace "$namespace" --dry-run=client -o yaml | kube apply -f -
+kube label namespace "$namespace" pod-security.kubernetes.io/enforce=restricted --overwrite
+
+# Le contenu du coffre reste sur le nœud, hors du document et des journaux SSM.
+aws secretsmanager get-secret-value --region '${region}' --secret-id '${secret_arn}' \
+  --query SecretString --output text > "$tmp/credentials.json"
+jq -er '
+  ["postgres-password", "api-db-password", "keycloak-db-password",
+   "keycloak-admin-password", "redis-password", "demo-admin-password",
+   "demo-user-password"][] as $key
+  | .[$key] as $value
+  | if ($value | type) == "string" and ($value | test("^[A-Fa-f0-9]{48,128}$"))
+    then "\($key)=\($value)" else error("Invalid or missing key: \($key)") end
+' "$tmp/credentials.json" > "$tmp/credentials"
+kube -n "$namespace" create secret generic intendant-credentials \
+  --from-env-file="$tmp/credentials" --dry-run=client -o yaml |
+  kube apply --server-side --field-manager=intendant-ssm -f -
+rm -f "$tmp/credentials.json" "$tmp/credentials"
+
+printf '%s' '${chart}' | base64 -d | gzip -d > "$tmp/chart.json"
+mkdir "$tmp/chart"
+while IFS= read -r file; do
+  mkdir -p "$tmp/chart/$(dirname "$file")"
+  jq -r --arg file "$file" '.[$file]' "$tmp/chart.json" | base64 -d > "$tmp/chart/$file"
+done < <(jq -r 'keys[]' "$tmp/chart.json")
+
+%{ if bedrock ~}
+deadline=$(date -u -d '${deadline}' +%s)
+now=$(date -u +%s)
+if (( deadline <= now || deadline > now + 604800 )); then
+  echo "Choisir une échéance de démo entre maintenant et sept jours." >&2
+  exit 1
+fi
+printf '%s' '${maintenance}' | base64 -d | gzip -d > "$tmp/demo-maintenance.sh"
+install -m 0700 "$tmp/demo-maintenance.sh" /usr/local/bin/intendant-demo-maintenance
+/usr/local/bin/intendant-demo-maintenance
+
+cat > /etc/systemd/system/intendant-demo-maintenance.service <<'UNIT'
+[Unit]
+After=k3s.service
+Requires=k3s.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/intendant-demo-maintenance
+UNIT
+cat > /etc/systemd/system/intendant-demo-maintenance.timer <<'UNIT'
+[Unit]
+Description=Sessions Bedrock et échéance de démonstration Intendant
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now intendant-demo-maintenance.timer
+%{ else ~}
+if [[ -f /etc/systemd/system/intendant-demo-maintenance.timer ]]; then
+  systemctl disable --now intendant-demo-maintenance.timer
+fi
+%{ endif ~}
+helm upgrade --install intendant "$tmp/chart" --namespace "$namespace" \
+  --set-string 'publicOrigin=https://${domain}' \
+  --set-string 'image.reference=${api_image}' \
+  --set-string 'web.image=${web_image}' \
+%{ if bedrock ~}
+  --set bedrock.enabled=true --set-string 'bedrock.demoExpiresAt=${deadline}' \
+%{ endif ~}
+  --wait --timeout 9m
+%{ if bedrock ~}
+for unit in exemple-france/bu-services exemple-deutschland/bu-equipements; do
+  printf '%s\n' 'Facture fictive, total TTC 12 EUR.' |
+    kube -n "$namespace" exec -i deploy/intendant-api -- intendant llm complete /run/intendant-pack/demo \
+      --uo "$unit" --produit documents --tache recette --sensible --max-jetons 24 \
+      --instructions 'Restitue seulement le montant TTC du texte fourni.'
+done
+%{ endif ~}
+
+printf '%s' '${edge}' | base64 -d | gzip -d | kube -n "$namespace" apply -f -
+kube -n "$namespace" rollout status deploy/intendant-edge --timeout=180s
+kube -n "$namespace" exec deploy/intendant-api -- python -c \
+  "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=10).read()"

@@ -1,11 +1,5 @@
-# Déploie une image (par digest, jamais par tag mobile) dans un environnement GitHub.
-# L'environnement porte ses protections : « production » exige une approbation manuelle.
-#
-# Prérequis (bloc 1e) par environnement :
-#   variables AWS_ROLE_ARN, AWS_REGION (eu-west-3), CLUSTER_NAME ; secret KUBECONFIG_B64
-#   chart Helm dans deploy/helm/intendant
-# Authentification AWS par OIDC : aucune clé d'accès longue durée dans GitHub.
-name: Déployer
+# Publication AWS opt-in depuis un environnement GitHub protégé.
+name: Déployer la démo AWS
 
 on:
   workflow_call:
@@ -16,36 +10,84 @@ on:
       image:
         type: string
         required: true
+      web_image:
+        type: string
+        required: true
 
 permissions:
   contents: read
-  id-token: write   # jeton OIDC pour assumer le rôle AWS
+  id-token: write
 
 jobs:
   deployer:
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }}
+    timeout-minutes: 50
+    concurrency:
+      group: intendant-aws-${{ inputs.environment }}
+      cancel-in-progress: false
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ steps.apply.outputs.url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+      - name: Installer OpenTofu
+        run: |
+          cd "$RUNNER_TEMP"
+          url=https://github.com/opentofu/opentofu/releases/download/v1.10.6
+          archive=tofu_1.10.6_linux_amd64.zip
+          curl -fsSLO "$url/$archive"
+          curl -fsSLO "$url/tofu_1.10.6_SHA256SUMS"
+          awk -v archive="$archive" '$2 == archive { print }' tofu_1.10.6_SHA256SUMS | sha256sum --check
+          unzip -q "$archive" tofu
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.1
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
-      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e  # v5.1.0
-      - name: Accès au cluster k3s
+          aws-region: eu-west-3
+          role-duration-seconds: 3600
+      - name: Déployer les deux images par digest
+        id: apply
+        working-directory: deploy/terraform
         env:
-          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}
+          TF_IN_AUTOMATION: true
+          STATE_BUCKET: ${{ vars.AWS_TF_STATE_BUCKET }}
+          STATE_KEY: ${{ vars.AWS_TF_STATE_KEY }}
+          DEMO_VARIABLES: ${{ vars.INTENDANT_TFVARS_JSON }}
+          EXPIRES_AT: ${{ vars.INTENDANT_DEMO_EXPIRES_AT }}
+          API_IMAGE: ${{ inputs.image }}
+          WEB_IMAGE: ${{ inputs.web_image }}
         run: |
-          mkdir -p ~/.kube
-          echo "$KUBECONFIG_B64" | base64 -d > ~/.kube/config
-          chmod 600 ~/.kube/config
-      - name: Helm upgrade
-        env:
-          IMAGE: ${{ inputs.image }}
-          ENVIRONMENT: ${{ inputs.environment }}
-        run: |
-          helm upgrade --install intendant deploy/helm/intendant \
-            --namespace "intendant-$ENVIRONMENT" --create-namespace \
-            --set image.reference="$IMAGE" \
-            --values "deploy/helm/intendant/values-$ENVIRONMENT.yaml" \
-            --atomic --wait --timeout 10m
+          set -euo pipefail
+          umask 077
+          : "${STATE_BUCKET:?Backend S3 requis}" "${STATE_KEY:?Clé S3 d’environnement requise}"
+          date_limit="$(date -u -d "$EXPIRES_AT" +%s)"
+          now="$(date -u +%s)"
+          if (( date_limit <= now || date_limit > now + 604800 )); then
+            echo "Une échéance UTC dans les sept prochains jours est requise." >&2
+            exit 1
+          fi
+          vars_file="$RUNNER_TEMP/intendant-demo.tfvars.json"
+          plan_file="$RUNNER_TEMP/intendant-demo.tfplan"
+          trap 'rm -f "$vars_file" "$plan_file"' EXIT
+          jq -e 'if type == "object" then . else error("Objet JSON attendu") end' \
+            <<< "$DEMO_VARIABLES" > "$vars_file"
+          tofu init -input=false -lockfile=readonly \
+            -backend-config="bucket=$STATE_BUCKET" -backend-config="key=$STATE_KEY"
+          instance="$(tofu output -raw instance_id 2>/dev/null || true)"
+          if [[ -n "$instance" ]] && [[ "$(aws ec2 describe-instances --instance-ids "$instance" \
+            --query 'Reservations[0].Instances[0].State.Name' --output text)" != running ]]; then
+            echo "L’instance doit être ouverte par l’opérateur dans un créneau de démonstration." >&2
+            exit 1
+          fi
+          tofu plan -input=false -var-file="$vars_file" \
+            -var="api_image=$API_IMAGE" -var="web_image=$WEB_IMAGE" \
+            -var=bedrock_enabled=true -var="demo_accounts_expires_at=$EXPIRES_AT" -out="$plan_file"
+          tofu apply -input=false "$plan_file"
+          origin="$(tofu output -raw url)"
+          curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 15 \
+            --max-time 10 "$origin/health" >/dev/null
+          curl --fail --silent --show-error --max-time 10 \
+            "$origin/auth/realms/intendant/.well-known/openid-configuration" |
+            jq -e --arg issuer "$origin/auth/realms/intendant" '.issuer == $issuer'
+          echo "url=$origin" >> "$GITHUB_OUTPUT"
+          printf '[Ouvrir la démo Intendant](%s)\n' "$origin" >> "$GITHUB_STEP_SUMMARY"

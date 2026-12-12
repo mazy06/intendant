@@ -10,6 +10,7 @@ from intendant.socle.audit.domain.journal import (
     ChainReport,
     CorruptRecord,
     InvalidAuditEntryError,
+    verify_chain,
 )
 
 __all__ = [
@@ -24,4 +25,5 @@ __all__ = [
     "CorruptRecord",
     "InvalidAuditEntryError",
     "VerifyAuditLog",
+    "verify_chain",
 ]

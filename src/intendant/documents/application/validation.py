@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
+from functools import cache
 from typing import Any, Literal
 
 from intendant.documents.application.catalog import DocumentTypeCatalog
@@ -15,6 +16,7 @@ from intendant.documents.domain.validation import amount_for, plan_for
 DECISION_STEP = "decision_document"
 AUTO_ACTOR = "service:documents"
 ReviewAudit = Callable[[str, str, str, str, int], None]
+KindLookup = Callable[[str, Mapping[str, Any]], DocumentType | None]
 HumanDecision = Literal["valider", "rejeter"]
 
 
@@ -70,17 +72,22 @@ class DocumentValidation:
         return annotate(data, fingerprint)
 
     def kind_for(self, org_unit: str, piece: Mapping[str, Any]) -> DocumentType | None:
+        return _piece_kind(self._types_for(org_unit), piece)
+
+    def request_kind_lookup(self) -> KindLookup:
+        """Réutilise les types d'une unité pendant la consultation en cours."""
+        types_for = cache(self._types_for)
+
+        def kind_for(org_unit: str, piece: Mapping[str, Any]) -> DocumentType | None:
+            return _piece_kind(types_for(org_unit), piece)
+
+        return kind_for
+
+    def _types_for(self, org_unit: str) -> tuple[DocumentType, ...]:
         try:
-            return next(
-                (
-                    kind
-                    for kind in self.catalog.types_for(org_unit).types
-                    if kind.name == piece.get("type")
-                ),
-                None,
-            )
+            return self.catalog.types_for(org_unit).types
         except DocumentsError:
-            return None
+            return ()
 
     def can_review(
         self, kind: DocumentType | None, piece: Mapping[str, Any], roles: frozenset[str]
@@ -145,6 +152,11 @@ class DocumentValidation:
                 if path.split(".", 1)[0] not in changes
             }
         return result
+
+
+def _piece_kind(kinds: tuple[DocumentType, ...], piece: Mapping[str, Any]) -> DocumentType | None:
+    name = piece.get("type")
+    return next((kind for kind in kinds if kind.name == name), None)
 
 
 def pending_pieces(data: Mapping[str, Any]) -> list[Mapping[str, Any]]:

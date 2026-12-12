@@ -1,0 +1,13 @@
+services:
+  api:
+    build:
+      args:
+        INTENDANT_KNOWLEDGE_EXTRA: "1"
+    environment:
+      INTENDANT_KNOWLEDGE_FOLDER: /run/connaissances/documents
+      INTENDANT_KNOWLEDGE_SCIM: /run/connaissances/annuaire
+      INTENDANT_KNOWLEDGE_MODEL: /run/connaissances/modele
+    volumes:
+      - ${INTENDANT_KNOWLEDGE_DEMO_DIR:-./demo}/connaissances:/run/connaissances/documents:ro
+      - ${INTENDANT_KNOWLEDGE_DEMO_DIR:-./demo}/annuaire:/run/connaissances/annuaire:ro
+      - ${INTENDANT_KNOWLEDGE_WEIGHTS_DIR:-./.cache/s30-minilm}:/run/connaissances/modele:ro

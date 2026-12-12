@@ -1,0 +1,80 @@
+{{- $origin := trimSuffix "/" .Values.publicOrigin -}}
+{{- if not (regexMatch "^https://[a-zA-Z0-9][a-zA-Z0-9.-]*(:[0-9]+)?$|^http://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?$" $origin) -}}
+{{- fail "publicOrigin doit être une origine HTTPS ou une origine HTTP locale" -}}
+{{- end -}}
+{{- $url := urlParse $origin -}}
+{{- $realm := .Files.Get "files/intendant-realm.json" | mustFromJson -}}
+{{- $clients := list -}}
+{{- range $client := $realm.clients -}}
+{{- if eq $client.clientId "intendant-web" -}}
+{{- $_ := set $client "redirectUris" (list (printf "%s/" $origin)) -}}
+{{- $_ := set $client "webOrigins" (list $origin) -}}
+{{- $_ := set $client.attributes "post.logout.redirect.uris" (printf "%s/" $origin) -}}
+{{- $clients = append $clients $client -}}
+{{- end -}}
+{{- end -}}
+{{- $_ := set $realm "clients" $clients -}}
+{{- if .Values.bedrock.enabled -}}
+{{- if not .Values.keycloak.demoAccounts -}}
+{{- fail "Le profil Bedrock de démonstration exige keycloak.demoAccounts" -}}
+{{- end -}}
+{{- range $user := $realm.users -}}
+{{- $_ := set $user "realmRoles" (without ($user.realmRoles | default (list)) "administrateur_gouvernance") -}}
+{{- end -}}
+{{- end -}}
+{{- if not .Values.keycloak.demoAccounts -}}
+{{- $_ := unset $realm "users" -}}
+{{- end -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "intendant.name" (dict "root" . "name" "config") }}
+data:
+  intendant-realm.json: |-
+    {{- mustToPrettyJson $realm | nindent 4 }}
+  intendant-config.js: |-
+    window.intendantConfig = { issuer: {{ printf "%s/auth/realms/intendant" $origin | toJson }} };
+  nginx.conf: |-
+    server {
+      listen 8080;
+      server_tokens off;
+      root /usr/share/nginx/html;
+
+      location /auth/ {
+        proxy_pass http://{{ include "intendant.name" (dict "root" . "name" "keycloak") }}:8080;
+        proxy_set_header Host {{ $url.host }};
+        proxy_set_header X-Forwarded-Host {{ $url.host }};
+        proxy_set_header X-Forwarded-Proto {{ $url.scheme }};
+        proxy_set_header X-Forwarded-Port "";
+        proxy_set_header X-Forwarded-For $remote_addr;
+      }
+
+      location ~ ^/(v1/|health|openapi\.json|docs) {
+        proxy_pass http://{{ include "intendant.name" (dict "root" . "name" "api") }}:8000;
+        proxy_set_header Host $http_host;
+        add_header X-Content-Type-Options nosniff always;
+      }
+
+      location / {
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+        try_files $uri $uri/ /index.html;
+      }
+    }
+  01-intendant.sh: |-
+    #!/bin/sh
+    set -eu
+    psql --set=ON_ERROR_STOP=1 --username="$POSTGRES_USER" --dbname=postgres <<'SQL'
+    \getenv api_password INTENDANT_DB_PASSWORD
+    \getenv keycloak_password KEYCLOAK_DB_PASSWORD
+    CREATE ROLE intendant LOGIN PASSWORD :'api_password';
+    CREATE ROLE keycloak LOGIN PASSWORD :'keycloak_password';
+    CREATE DATABASE intendant OWNER intendant;
+    CREATE DATABASE keycloak OWNER keycloak;
+    REVOKE CONNECT ON DATABASE intendant FROM PUBLIC;
+    REVOKE CONNECT ON DATABASE keycloak FROM PUBLIC;
+    \connect intendant
+    CREATE EXTENSION vector;
+    SQL

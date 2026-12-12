@@ -8,12 +8,14 @@ dependencies = [
   "anthropic>=2.19.0",
   # Version figée : einvoice.py fixe l'horodatage via deux fonctions internes de factur-x 7.x.
   "arq>=0.28.0",
+  "boto3>=1.42,<2",
   "factur-x>=7.10,<8",
   "fastapi>=0.166.0",
   "jsonschema>=4.26.0",
   "langgraph>=1.3.1",
   "langgraph-checkpoint-postgres>=3.2.1",
   "langgraph-checkpoint-sqlite>=3.1.3",
+  "mcp>=2,<3",
   "minio>=7.2.20",
   "opentelemetry-api>=1.46.1",
   "opentelemetry-exporter-otlp-proto-http>=1.46.1",
@@ -32,6 +34,12 @@ dependencies = [
 
 [project.scripts]
 intendant = "intendant.bootstrap.cli:app"
+
+[project.optional-dependencies]
+connaissances = [
+    "fastembed>=0.7,<1",
+    "google-auth[requests]>=2,<3",
+]
 
 [dependency-groups]
 dev = [
@@ -131,6 +139,11 @@ ignore_missing_imports = true
 module = ["arq", "arq.*", "minio", "minio.*"]
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+# Le SDK AWS non typé est utilisé derrière le port Converse de l'adaptateur Bedrock.
+module = ["boto3", "boto3.*", "botocore", "botocore.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers --strict-config -m 'not integration and not slow'"
@@ -145,6 +158,9 @@ markers = [
   # Étiquettes Gherkin (pytest-bdd les transforme en marqueurs)
   "noyau: fonctionnalité du noyau",
   "multi-bu: comportement propre aux groupes multi-BU",
+  "s22: cas exigé par la porte de sécurité Documents",
+  "gouvernance: console S23",
+
   "securite: scénario de sécurité",
   "produit-a: produit A Documents",
   "regression: non-régression d'un bug",

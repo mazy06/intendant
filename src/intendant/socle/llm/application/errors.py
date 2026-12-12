@@ -9,5 +9,9 @@ class ProviderError(LlmError):
     """Le fournisseur n'a pas rendu de réponse exploitable. Le message ne cite pas le prompt."""
 
 
+class UnconfirmedProviderUsageError(ProviderError):
+    """L'appel a pu être facturé : la réservation reste au registre."""
+
+
 class PolicyUnavailableError(LlmError):
     """Les règles LLM de l'UO sont introuvables (UO inconnue, pack invalide)."""

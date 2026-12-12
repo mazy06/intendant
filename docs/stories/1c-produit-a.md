@@ -358,3 +358,37 @@ La validation, la correction motivée et le rejet motivé s'enregistrent avec l'
 ## [S19] Création des brouillons ERP
 
 Une facture approuvée devient un brouillon dans l'ERP déclaré pour son UO ou un CSV si aucun ERP n'est déclaré. La clé de destination rend la création idempotente et une panne laisse l'envoi en attente de reprise. Le traitement conserve le verdict de la validation et la référence du brouillon. [Issue #33](https://github.com/mazy06/intendant/issues/33) · [ADR-0022](../adr/0022-brouillons-erp.md)
+
+## [S20] Serveur MCP du produit A avec les droits de l'utilisateur
+
+**Issue** · [#34](https://github.com/mazy06/intendant/issues/34)
+
+**DoR validée le 2026-12-12.** La lecture authentifiée, la demande de brouillon et son approbation web sont implémentées. [ADR-0023](../adr/0023-lecture-mcp-des-factures.md) · [ADR-0024](../adr/0024-demandes-de-brouillon-mcp.md)
+
+Un utilisateur recherche et consulte ses factures depuis un agent externe. Il peut demander la création d'un brouillon pour une facture déjà approuvée, selon ses droits et la politique de son unité.
+
+### Décisions de périmètre
+
+- Utiliser Streamable HTTP et Keycloak. Le client de démonstration est préenregistré. Le serveur publie les métadonnées de la ressource et vérifie sur chaque appel le jeton utilisateur, son audience MCP, la permission demandée et le client identifié par les revendications signées. [Spécification d'autorisation MCP](https://modelcontextprotocol.io/specification/latest/basic/authorization)
+- Exposer deux outils de lecture, la recherche paginée par référence et la consultation par identifiant de pièce. Réutiliser la projection documentaire et le périmètre de l'API. Limiter les réponses aux champs nécessaires, dont la référence, l'unité, le statut et les résultats de traitement utiles. Les fichiers d'origine et le texte OCR intégral restent hors de cette tranche.
+- Exposer ensuite une demande de brouillon qui reçoit uniquement l'identifiant de la pièce. Intendant déduit les données du brouillon et la destination depuis la facture approuvée et le pack effectif. Réutiliser le traitement et la clé d'idempotence de S19. La permission MCP de demander un brouillon doit être accordée explicitement au client, à l'utilisateur et à l'action dans son unité.
+- Une action soumise à approbation par le pack crée une demande persistante liée à la version de la facture. Une décision humaine côté web déclenche l'envoi seulement après vérification de la version et des droits. La boîte d'approbations unifiée du produit F arrive plus tard. Pour S20, prévoir une action de revue réservée aux demandes du produit A dans la console.
+- Auditer les appels métier avec le sujet utilisateur et l'identifiant du client signés, l'outil, le résultat et l'unité quand elle est autorisée. Les quotas sont configurables et appliqués par couple utilisateur–client, avec une borne distincte pour les demandes de brouillon. Le client de démonstration permet de vérifier les refus sans utiliser de données réelles.
+
+### Règles et exemples à couvrir en BDD
+
+| Règle | Exemple attendu |
+|---|---|
+| Authentifier l'utilisateur et identifier le client | Une absence de jeton ou une audience erronée interrompt la requête avant la lecture. Un jeton utilisateur destiné au MCP et émis pour le client inscrit permet d'appeler les outils autorisés. |
+| Appliquer les droits effectifs sur chaque pièce | Un comptable de la BU Services retrouve sa facture. Le même identifiant de pièce hors périmètre ou inexistant produit une réponse indistinguable. La recherche et les totaux portent sur les seules pièces visibles. |
+| Garder les documents dans leur rôle de données | Un champ contenant une instruction reste une valeur du résultat structuré. Il ne modifie aucun droit, ne change pas la destination et ne provoque aucune écriture. |
+| Tracer et limiter les appels | Quand le quota est épuisé, la requête suivante est refusée avant le traitement. Le journal garde le sujet, le client, l'outil et le résultat, sans jeton ni contenu de facture. |
+| Exécuter un brouillon autorisé via S19 | Une facture approuvée et éligible déclenche le traitement prévu par le pack. Une demande répétée ou simultanée retrouve le même résultat. Une facture en attente ou rejetée ne déclenche aucun envoi. |
+| Respecter la politique d'approbation | Une action soumise à revue crée une seule demande et n'appelle pas l'ERP. L'envoi attend l'approbation web d'un compte habilité. Une décision sur une version dépassée est refusée. Une action bloquée ne crée aucune demande. |
+
+### Découpage
+
+1. **Lecture authentifiée** · Recherche et consultation, raccrochées aux cas d'usage Documents. Contrats MCP et Keycloak sur le pack démo, tests français et allemands, audit, quotas, isolation et données d'injection fictives.
+2. **Demande de brouillon** · Politique d'action, persistance de la demande et revue web minimale. Contrats Odoo et ERPNext via S19, panne, rejeu, absence d'écriture avant approbation et concurrence.
+
+Hors périmètre · MCP des autres produits, approbation depuis l'agent, boîte d'approbations unifiée, comptabilisation ou paiement, rejeu en masse des factures historiques et déploiement public.

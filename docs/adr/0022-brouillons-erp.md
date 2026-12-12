@@ -27,6 +27,8 @@ Sur des ERP de démonstration existants, réexécuter leurs initialiseurs pour a
 
 Avec Docker Compose, fournir les variables ci-dessus dans l'environnement de lancement avant de recréer l'API et le worker. Les deux services chargent aussi `/run/demo/s19.env` si ce fichier existe dans le volume de secrets local. Les endpoints internes du profil ERP sont `http://odoo:8069` et `http://erpnext-frontend:8080`. Utiliser les clés du Produit A exportées par les initialiseurs locaux et les comptes de charge et de TVA de la société de démonstration.
 
+Dans « Pièces reçues », le lien vers le brouillon utilise `connectors.erp.web_url`, l'adresse navigateur effective de l'UO. Le statut affiché est le résultat de l'envoi enregistré par Intendant.
+
 ## Vérification locale du 12 décembre 2026
 
 Deux factures UBL fictives ont été envoyées à GreenMail par SMTP, relevées par IMAP avec un relais TLS local et traitées par le worker Redis. La validation a été effectuée via l'API avec le compte de démonstration. La durée va de l'acceptation SMTP à la réponse de l'ERP confirmant le brouillon. Elle inclut la relève déclenchée et la validation par l'API.

@@ -4,8 +4,11 @@ import { AuthConfig } from 'angular-oauth2-oidc';
  * Connexion OIDC, flux « authorization code » avec PKCE, client public sans secret.
  * Démonstration : royaume Keycloak `intendant` de `docker compose` (voir ADR-0010).
  */
+const runtimeConfig = (window as Window & { intendantConfig?: { issuer: string } })
+  .intendantConfig;
+
 export const authConfig: AuthConfig = {
-  issuer: 'http://localhost:8080/realms/intendant',
+  issuer: runtimeConfig?.issuer ?? 'http://localhost:8080/realms/intendant',
   clientId: 'intendant-web',
   responseType: 'code',
   scope: 'openid email',

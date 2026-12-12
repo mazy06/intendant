@@ -1,0 +1,43 @@
+name: Vérification OpenTofu
+
+on:
+  pull_request:
+    paths:
+      - 'deploy/terraform/**'
+      - 'deploy/helm/**'
+      - '.github/workflows/opentofu.yml'
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      AWS_EC2_METADATA_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Installer OpenTofu
+        run: |
+          cd "$RUNNER_TEMP"
+          url=https://github.com/opentofu/opentofu/releases/download/v1.10.6
+          archive=tofu_1.10.6_linux_amd64.zip
+          curl -fsSLO "$url/$archive"
+          curl -fsSLO "$url/tofu_1.10.6_SHA256SUMS"
+          awk -v archive="$archive" '$2 == archive { print }' tofu_1.10.6_SHA256SUMS | sha256sum --check
+          unzip -q "$archive" tofu
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Vérifier les modules avec le fournisseur simulé
+        run: |
+          export TF_PLUGIN_CACHE_DIR="$RUNNER_TEMP/tofu-plugin-cache"
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
+          tofu -chdir=deploy/terraform fmt -check -recursive
+          bash -n deploy/terraform/templates/install.sh.tftpl
+          for root in deploy/terraform deploy/terraform/state; do
+            tofu -chdir="$root" init -backend=false -input=false -lockfile=readonly
+            tofu -chdir="$root" validate
+            tofu -chdir="$root" test
+          done

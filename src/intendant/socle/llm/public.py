@@ -3,6 +3,7 @@
 from intendant.socle.llm.application.errors import PolicyUnavailableError, ProviderError
 from intendant.socle.llm.application.gateway import (
     Completion,
+    CompletionPausedError,
     CompletionRequest,
     LlmGateway,
     MonthlySpending,
@@ -20,6 +21,7 @@ from intendant.socle.llm.domain.prompt import Prompt, ProviderAnswer
 __all__ = [
     "BudgetExceededError",
     "Completion",
+    "CompletionPausedError",
     "CompletionRequest",
     "LlmError",
     "LlmGateway",

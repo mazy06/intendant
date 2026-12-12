@@ -13,10 +13,10 @@ permissions:
 jobs:
   qualite:
     runs-on: ubuntu-latest
-    # Base éphémère pour les tests de contrat Postgres (checkpointer des traitements, S6).
+    # Base éphémère pour les contrats Postgres et pgvector (S6, S30).
     services:
       postgres:
-        image: postgres:17-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0
+        image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
         env:
           POSTGRES_USER: intendant
           POSTGRES_DB: intendant
@@ -48,6 +48,7 @@ jobs:
       SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       INTENDANT_TEST_DATABASE_URL: postgresql://intendant@localhost:5432/intendant
+      INTENDANT_TEST_KNOWLEDGE_DATABASE_URL: postgresql://intendant@localhost:5432/intendant
       INTENDANT_TEST_REDIS_URL: redis://localhost:6379
       INTENDANT_TEST_IMAP_HOST: localhost
       INTENDANT_TEST_IMAP_PORT: "3143"
@@ -100,8 +101,28 @@ jobs:
           echo "MinIO ou GreenMail ne répond pas" >&2; exit 1
         shell: bash
 
+      - name: Porte de mise en production des documents
+        id: evaluation_documents
+        run: make eval-documents
+
+      - name: Porte de sécurité des documents
+        if: success() || steps.evaluation_documents.outcome == 'failure'
+        run: make securite-documents
+
+      - name: Publier ensemble les scores Documents et sécurité
+        if: always()
+        run: |
+          python scripts/rapport_qualite.py \
+            --securite reports/securite-documents.xml \
+            --evaluation reports/evaluation-documents.json >> "$GITHUB_STEP_SUMMARY"
+
       - name: Tests et rapports
         run: make reports
+
+      - name: Porte de qualité Connaissances
+        run: |
+          make eval-connaissances
+          cat reports/evaluation-connaissances.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Audit des dépendances
         run: make audit

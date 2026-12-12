@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import io
 import json
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from threading import Barrier
 from typing import Any
 
@@ -14,6 +16,8 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from reportlab.pdfgen.canvas import Canvas
 
 from intendant.bootstrap import api, services
+from intendant.documents.application.catalog import CatalogView, DocumentTypeCatalog
+from intendant.documents.entrypoints import validation as validation_http
 from intendant.socle.identite.public import Identity
 from intendant.socle.orchestration.public import Decision, DecisionRefusedError
 from tests.bdd.steps import test_controles_documents as s17
@@ -76,9 +80,11 @@ class Verifier:
             "comptable": ("bruno.petit", frozenset({"comptable"})),
             "lecteur": ("bruno.petit", frozenset()),
             "autre": ("clara.weber", frozenset({"comptable"})),
+            "admin": ("admin", frozenset({"comptable"})),
         }
         name, roles = users[token]
-        return Identity("validation-demo", f"{name}@exemple-industries.test", roles)
+        email = "admin@intendant.test" if name == "admin" else f"{name}@exemple-industries.test"
+        return Identity("validation-demo", email, roles)
 
 
 @pytest.fixture
@@ -141,9 +147,16 @@ def file_avec_motif(monde: Monde, client: Any, motif: str) -> None:
 
 @then("seuls les comptables autorisés de cette unité peuvent décider")
 def autorisations(monde: Monde, client: Any) -> None:
-    path = f"/v1/validations/{_id(monde)}"
+    piece_id = _id(monde)
+    path = f"/v1/validations/{piece_id}"
+    receipt = "/v1/pieces-recues"
     [piece] = client().get("/v1/validations").json()["pieces"]
-    assert piece["id"] == _id(monde)
+    assert piece["id"] == piece_id
+    [editable] = client().get(receipt, params={"piece_id": piece_id}).json()["pieces"]
+    assert editable["validation_accessible"] is True
+    [read_only] = client("lecteur").get(receipt, params={"piece_id": piece_id}).json()["pieces"]
+    assert read_only["validation_accessible"] is False
+    assert client("autre").get(receipt, params={"piece_id": piece_id}).json()["pieces"] == []
     for token in ("lecteur", "autre"):
         assert client(token).get("/v1/validations").json()["pieces"] == []
         assert client(token).get(path).status_code == 404
@@ -169,8 +182,22 @@ def files_distinctes(client: Any) -> None:
         ("comptable", UNIT, "F-42"),
         ("autre", s17.GERMAN_UNIT, "R-42"),
     ]:
-        [piece] = client(token).get("/v1/validations").json()["pieces"]
+        response = client(token).get("/v1/validations", params={"inclure_filtres": True}).json()
+        [piece] = response["pieces"]
         assert (piece["uo"], piece["reference"]) == (unit, reference)
+        assert (response["total_pieces"], response["total_pages"]) == (1, 1)
+        assert response["filtres"] == {"unites": [unit], "motifs": sorted(piece["motifs"])}
+    hidden = (
+        client()
+        .get(
+            "/v1/validations",
+            params={"uo": s17.GERMAN_UNIT, "reference": "R-42", "inclure_filtres": True},
+        )
+        .json()
+    )
+    assert hidden["pieces"] == []
+    assert (hidden["total_pieces"], hidden["total_pages"]) == (0, 0)
+    assert hidden["filtres"]["unites"] == [UNIT]
 
 
 @when("le comptable valide la correction du numéro après réouverture de l'API")
@@ -248,8 +275,54 @@ def valider_premiere(client: Any) -> None:
         assert [first["reference"], second["reference"]] == ["F-42", "F-43"]
         route = f"/v1/validations/{first['id']}"
         assert api_client.get(route).json()["plage_pdf"] == {"debut": 1, "fin": 2}
+        [selected] = api_client.get("/v1/pieces-recues", params={"piece_id": second["id"]}).json()[
+            "pieces"
+        ]
+        assert (selected["reference"], selected["validation_accessible"]) == ("F-43", True)
         response = api_client.post(route + "/decision", json={"version": 1, "decision": "valider"})
         assert response.status_code == 200, response.text
+        [validated] = api_client.get("/v1/pieces-recues", params={"piece_id": first["id"]}).json()[
+            "pieces"
+        ]
+        assert (validated["validation"], validated["validation_accessible"]) == ("validee", False)
+        filtered = api_client.get(
+            "/v1/pieces-recues", params={"reference": "f-4", "statut": "termine", "uo": UNIT}
+        ).json()
+        assert [piece["id"] for piece in filtered["pieces"]] == [first["id"]]
+
+
+@then("la recherche et les filtres s'appliquent avant la pagination")
+def filtres_avant_pagination(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(validation_http, "_PAGE_SIZE", 1)
+    with client() as api_client:
+        path = "/v1/validations"
+        initial = api_client.get(path).json()
+        assert initial["page_suivante"]
+        assert (initial["total_pieces"], initial["total_pages"]) == (2, 2)
+        [first] = initial["pieces"]
+        assert first["reference"] == "F-42"
+        next_page = api_client.get(path, params={"page": 2}).json()
+        [second] = next_page["pieces"]
+        assert (next_page["total_pieces"], next_page["total_pages"]) == (2, 2)
+        params = {
+            "reference": " f-43 ",
+            "uo": UNIT,
+            "motif": second["motifs"][0],
+            "inclure_filtres": True,
+        }
+        found = api_client.get(path, params=params).json()
+        assert found["pieces"] == [second]
+        assert found["page_suivante"] is False
+        assert (found["total_pieces"], found["total_pages"]) == (1, 1)
+        assert found["filtres"]["motifs"] == sorted(set(first["motifs"] + second["motifs"]))
+        following = api_client.get(
+            path, params={**params, "page": 2, "inclure_filtres": False}
+        ).json()
+        assert following["pieces"] == []
+        assert (following["total_pieces"], following["total_pages"]) == (1, 1)
+        empty = api_client.get(path, params={**params, "motif": "inconnu"}).json()
+        assert empty["pieces"] == []
+        assert (empty["total_pieces"], empty["total_pages"]) == (0, 0)
 
 
 @then("seule la seconde facture du lot reste à valider")
@@ -288,3 +361,44 @@ def une_decision(monde: Monde, client: Any) -> None:
     [entry] = [e for e in _events(monde) if e.action == "documents.validation"]
     assert entry.outcome == "validee"
     assert dict(entry.details)["version"] == 2
+
+
+@given("deux factures à valider dans l'unité française")
+def deux_factures(monde: Monde) -> None:
+    for number in ("F-42", "F-43"):
+        _drop(monde, f"{number}.xml", s17._ubl(number))
+
+
+@then("chaque liste charge les règles une fois par unité et prend en compte leur changement")
+def catalogue_par_requete(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    original = DocumentTypeCatalog.types_for
+    counts: Counter[str] = Counter()
+    french_types_available = True
+
+    def types_for(catalog: DocumentTypeCatalog, unit: str) -> CatalogView:
+        counts[unit] += 1
+        view = original(catalog, unit)
+        return replace(view, types=()) if unit == UNIT and not french_types_available else view
+
+    monkeypatch.setattr(DocumentTypeCatalog, "types_for", types_for)
+    web = client("admin")
+    expected = Counter({UNIT: 1, s17.GERMAN_UNIT: 1})
+
+    for available, refs in (
+        (True, {"F-42", "F-43", "R-42"}),
+        (False, {"R-42"}),
+    ):
+        french_types_available = available
+        queue = web.get("/v1/validations", params={"inclure_filtres": True})
+        assert queue.status_code == 200, queue.text
+        assert {piece["reference"] for piece in queue.json()["pieces"]} == refs
+        assert counts == expected
+        counts.clear()
+
+        received = web.get("/v1/pieces-recues")
+        assert received.status_code == 200, received.text
+        pieces = received.json()["pieces"]
+        assert {piece["reference"] for piece in pieces} == {"F-42", "F-43", "R-42"}
+        assert {piece["reference"] for piece in pieces if piece["validation_accessible"]} == refs
+        assert counts == expected
+        counts.clear()

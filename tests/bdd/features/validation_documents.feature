@@ -28,12 +28,13 @@ Fonctionnalité: Décider de la validation des pièces après les contrôles
     Quand on relève les sources de "exemple-france/bu-services"
     Alors la file de validation propose la pièce avec le motif "changement_iban"
 
+  @securite @s22
   Scénario: La file et la décision vérifient l'unité et le rôle du compte
     Étant donné une facture fournisseur "F-42" conforme
     Quand on relève les sources de "exemple-france/bu-services"
     Alors seuls les comptables autorisés de cette unité peuvent décider
 
-  @multi-bu
+  @multi-bu @securite @s22
   Scénario: Chaque comptable voit les pièces de son unité
     Étant donné le dossier surveillé de "exemple-deutschland/bu-equipements"
     Et une facture électronique du fournisseur de démonstration allemand dans son unité
@@ -61,6 +62,19 @@ Fonctionnalité: Décider de la validation des pièces après les contrôles
     Quand on relève les sources de "exemple-france/bu-services"
     Et le comptable valide la première facture du lot
     Alors seule la seconde facture du lot reste à valider
+
+  Scénario: Retrouver une pièce située sur une autre page
+    Étant donné un lot PDF de deux factures à valider
+    Quand on relève les sources de "exemple-france/bu-services"
+    Alors la recherche et les filtres s'appliquent avant la pagination
+
+  Scénario: Les listes réutilisent les règles d'une unité pendant une seule requête
+    Étant donné le dossier surveillé de "exemple-deutschland/bu-equipements"
+    Et une facture électronique du fournisseur de démonstration allemand dans son unité
+    Et deux factures à valider dans l'unité française
+    Quand on relève les sources de "exemple-deutschland/bu-equipements"
+    Et on relève les sources de "exemple-france/bu-services"
+    Alors chaque liste charge les règles une fois par unité et prend en compte leur changement
 
   Scénario: Deux demandes simultanées ne peuvent valider la même version
     Étant donné une facture fournisseur "F-42" conforme

@@ -1,0 +1,91 @@
+.knowledge-work {
+  max-inline-size: 46rem;
+  display: grid;
+  gap: 1.15rem;
+}
+
+.question {
+  display: grid;
+  padding: 1rem;
+  gap: 0.6rem;
+}
+
+textarea,
+select {
+  border: 1px solid var(--line-strong);
+  border-radius: 0.45rem;
+  padding: 0.5rem 0.7rem;
+  color: var(--ink);
+  background: transparent;
+  font: inherit;
+}
+
+textarea {
+  min-inline-size: 0;
+  inline-size: 100%;
+  resize: vertical;
+}
+
+.question-actions,
+.language,
+.feedback {
+  display: flex;
+  gap: 0.55rem 0.85rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.question-actions {
+  justify-content: space-between;
+}
+
+.answer {
+  padding-block-start: 0.25rem;
+}
+
+.answer h2,
+.answer h3 {
+  font-size: 1rem;
+  font-weight: 500;
+  margin: 0 0 0.5rem;
+}
+
+.answer-text {
+  max-inline-size: 68ch;
+  line-height: 1.6;
+  margin: 0 0 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.source {
+  margin-block-end: 0.5rem;
+}
+
+.source summary {
+  cursor: pointer;
+  padding: 0.65rem 0.8rem;
+}
+
+.source small {
+  margin-inline-start: 0.6rem;
+  color: var(--muted);
+}
+
+.source blockquote {
+  margin: 0;
+  padding: 0.65rem 0.8rem 0.9rem;
+  border-block-start: 1px solid var(--line-strong);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.source mark {
+  color: var(--ink);
+  background: color-mix(in oklch, var(--ink) 9%, transparent);
+}
+
+.feedback {
+  margin-block-start: 1rem;
+  color: var(--muted);
+  font-size: var(--text-control);
+}
