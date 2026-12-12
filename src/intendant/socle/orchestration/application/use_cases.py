@@ -167,3 +167,4 @@ class WorkflowServices:
     close: Callable[[], None]
     lock: Callable[[str], AbstractContextManager[None]]
     resume_review: Callable[[str, Mapping[str, Any], str | None], RunState]
+    retry: Callable[[str], RunState]

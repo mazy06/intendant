@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from intendant.documents.domain.controls import DuplicateKey, SupplierAccount
 from intendant.documents.domain.document_type import DeclaredTypes, DocumentType
+from intendant.documents.domain.draft import SupplierDraft
 from intendant.documents.domain.einvoice import ElectronicInvoice
 from intendant.documents.domain.extraction import DEFAULT_EXTRACTION_CONTEXT, Box, ExtractionContext
 from intendant.documents.domain.ingestion import (
@@ -201,4 +202,10 @@ class DuplicateIndex(Protocol):
 class SupplierDirectory(Protocol):
     def bank_identity(self, org_unit: str, supplier: str) -> SupplierAccount | None:
         """L'IBAN référencé dans cette UO, éventuellement absent pour un fournisseur connu."""
+        ...
+
+
+class DraftDestination(Protocol):
+    def save(self, unit: str, draft: SupplierDraft) -> str:
+        """Retourne la référence existante ou celle créée, pour une clé unique."""
         ...

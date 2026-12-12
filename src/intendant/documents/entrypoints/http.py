@@ -11,6 +11,7 @@ from intendant.documents.application.controls import (
     CONTROLS_STEP,
     VALIDATION_WAIT_STEP,
 )
+from intendant.documents.application.drafts import DRAFT_STEP
 from intendant.documents.application.einvoice import CONTROLS_WAIT_STEP, EINVOICE_STEP
 from intendant.documents.application.extraction import (
     EXTRACTION_STEP,
@@ -327,6 +328,18 @@ def _piece(
                 statut="en_attente" if validation == "en_attente" else "terminee",
             )
         )
+    action = data.get(DRAFT_STEP, {})
+    if action.get("statut") != "non_requise" and action:
+        steps.append(
+            EtapePiece(
+                code=DRAFT_STEP,
+                libelle={
+                    "brouillon_cree": "Brouillon ERP",
+                    "csv_exporte": "Export CSV",
+                }.get(action["statut"], "Envoi du brouillon ou export"),
+                statut="bloquee" if action["statut"] == "a_reprendre" else "terminee",
+            )
+        )
     return PieceRecue(
         id=f"{run.run_id}--{part['id']}" if part else run.run_id,
         uo=run.org_unit,
@@ -338,7 +351,11 @@ def _piece(
         type_document=kind if isinstance(kind, str) else None,
         statut=status,
         etapes=steps,
-        motif=_reason(run, status, history, refusal, data),
+        motif=(
+            "L'envoi du brouillon ou l'export a échoué. Une reprise technique est nécessaire."
+            if action.get("statut") == "a_reprendre"
+            else _reason(run, status, history, refusal, data)
+        ),
         plage_pdf=PlagePdf(debut=part["debut"], fin=part["fin"]) if part else None,
         controles=[
             ControlePiece(

@@ -53,6 +53,13 @@ class ProductStep:
     waits: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True, slots=True)
+class _WaitRoutes:
+    reviews: tuple[str, ...]
+    followup: str | None
+    retries: Mapping[str, str]
+
+
 def waiting_definition(  # noqa: PLR0913 (identifiants du traitement, donnés par la racine)
     workflow: str,
     record_step: str,
@@ -64,14 +71,25 @@ def waiting_definition(  # noqa: PLR0913 (identifiants du traitement, donnés pa
     followup: ProductStep | None = None,
     following: Sequence[ProductStep] = (),
     review_waits: tuple[str, ...] = (),
+    review_followup: str | None = None,
+    retries: Mapping[str, str] | None = None,
 ) -> WorkflowDefinition:
     """`required` : entrées obligatoires ; `optional` : gardées si présentes. Les autres
     entrées sont écartées : l'état ne garde que ce que le traitement attend.
     Chaque étape peut choisir une étape ultérieure parmi `followup` et `following`."""
     routes = _product_routes(wait_step, step, followup, following)
     waits = tuple(dict.fromkeys([wait_step, *(name for node, _ in routes for name in node.waits)]))
+    retry_routes = dict(retries or {})
     if not set(review_waits).issubset(waits):
         raise ValueError("attente de revue non déclarée")
+    steps = {node.name for node, _ in routes}
+    if (
+        not retry_routes.keys() <= set(waits) - set(review_waits)
+        or not (set(retry_routes.values()) | ({review_followup} if review_followup else set()))
+        <= steps
+    ):
+        raise ValueError("étape de reprise non déclarée")
+    wait_routes = _WaitRoutes(review_waits, review_followup, retry_routes)
 
     def build(journal: StepJournal) -> Graph:
         def record(state: WaitingState) -> WaitingState:
@@ -81,14 +99,8 @@ def waiting_definition(  # noqa: PLR0913 (identifiants du traitement, donnés pa
         graph: Graph = StateGraph(WaitingState)
         graph.add_node(record_step, record)
         for name in waits:
-            graph.add_node(
-                name,
-                _waiting_node(journal, workflow, name, required, versioned=name in review_waits),
-            )
-            if name in review_waits:
-                graph.add_conditional_edges(name, lambda state: state["next"], [name, END])
-            else:
-                graph.add_edge(name, END)
+            waiter = _waiting_node(journal, workflow, name, required, wait_routes)
+            _add_wait(graph, name, waiter, wait_routes)
         graph.add_edge(START, record_step)
         for node, destinations in routes:
             _add_product_step(graph, journal, workflow, node, destinations)
@@ -107,16 +119,35 @@ def waiting_definition(  # noqa: PLR0913 (identifiants du traitement, donnés pa
             "inputs": {name: request.inputs[name] for name in kept},
         }
 
-    return WorkflowDefinition(build, initial_state, review_waits)
+    return WorkflowDefinition(
+        build, initial_state, review_waits, tuple(retry_routes), tuple(retry_routes.values())
+    )
+
+
+def _add_wait(graph: Graph, name: str, waiter: Any, routes: _WaitRoutes) -> None:
+    if name in routes.retries:
+        graph.add_node(name, _retry_node)
+        graph.add_edge(name, routes.retries[name])
+    else:
+        graph.add_node(name, waiter)
+        if name in routes.reviews:
+            targets = [name, END, *([routes.followup] if routes.followup else [])]
+            graph.add_conditional_edges(name, lambda state: state["next"], targets)
+        else:
+            graph.add_edge(name, END)
 
 
 def _waiting_node(
-    journal: StepJournal, workflow: str, name: str, required: Sequence[str], *, versioned: bool
+    journal: StepJournal,
+    workflow: str,
+    name: str,
+    required: Sequence[str],
+    routes: _WaitRoutes,
 ) -> Any:
     def wait(state: WaitingState) -> WaitingState:
         resumed = interrupt({key: state["inputs"][key] for key in required})
-        if versioned and state.get("versioned_review", False):
-            return _review_transition(name, resumed)
+        if name in routes.reviews and state.get("versioned_review", False):
+            return _review_transition(name, resumed, routes.followup)
         answer = Decision(resumed)
         with journal.step(state["run_id"], workflow, state["org_unit"], name, answer.value):
             return {"decision": answer.value, "next": END}
@@ -124,14 +155,22 @@ def _waiting_node(
     return wait
 
 
-def _review_transition(name: str, resumed: Any) -> WaitingState:
+def _retry_node(state: WaitingState) -> WaitingState:
+    if interrupt({"workflow": state["workflow"]}) != "retry":
+        raise ValueError("reprise technique invalide")
+    return {}
+
+
+def _review_transition(name: str, resumed: Any, followup: str | None) -> WaitingState:
     if not isinstance(resumed, dict) or not isinstance(resumed.get("data"), dict):
         raise TypeError("reprise de revue invalide")
     data = resumed["data"]
     outcome = resumed.get("outcome")
     if outcome is None:
         return {"data": data, "next": name}
-    return {"data": data, "next": END, "decision": Decision(outcome).value}
+    decision = Decision(outcome)
+    destination = followup if decision is Decision.APPROUVE and followup else END
+    return {"data": data, "next": destination, "decision": decision.value}
 
 
 def _product_routes(

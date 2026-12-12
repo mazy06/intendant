@@ -7,7 +7,7 @@ aux brouillons fournisseur existants ; ces surcharges refusent ce que les règle
 c'est-à-dire la valeur écrite (`state`, `move_type`, validation automatique `auto_post`) et les
 actions de changement d'état. Un humain valide ensuite ces brouillons avec son propre compte."""
 
-from odoo import _, api, models
+from odoo import _, api, fields, models
 from odoo.exceptions import AccessError
 
 DRAFTS_ONLY = "intendant_brouillons.group_drafts_only"
@@ -46,6 +46,11 @@ def _check_records(moves):
 class AccountMove(models.Model):
     _inherit = "account.move"
 
+    x_intendant_draft_key = fields.Char(copy=False, readonly=True)
+    _intendant_draft_key_unique = models.Constraint(
+        "UNIQUE(x_intendant_draft_key)", "Cette pièce Intendant a déjà été importée."
+    )
+
     @api.model_create_multi
     def create(self, vals_list):
         if _restricted(self.env):
@@ -63,6 +68,8 @@ class AccountMove(models.Model):
     def write(self, vals):
         if not _restricted(self.env):
             return super().write(vals)
+        if "x_intendant_draft_key" in vals:
+            raise AccessError(_("La référence d'import Intendant est immuable."))
         _check_values(vals)
         result = super().write(vals)
         _check_records(self)

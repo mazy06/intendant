@@ -43,6 +43,8 @@ class WorkflowDefinition:
     build: Callable[[StepJournal], Graph]
     initial_state: Callable[[str, RunRequest], dict[str, Any]]
     review_waits: tuple[str, ...] = ()
+    retry_waits: tuple[str, ...] = ()
+    retry_steps: tuple[str, ...] = ()
 
 
 class LangGraphRunner:
@@ -74,9 +76,24 @@ class LangGraphRunner:
             raise DecisionRefusedError(f"traitement {run_id} : pas en attente de décision")
         if current.versioned_review:
             raise DecisionRefusedError("Cette décision requiert la revue versionnée.")
+        if current.retryable:
+            raise DecisionRefusedError("Ce traitement requiert une reprise technique.")
         self._graphs[current.workflow].invoke(
             Command(resume=decision.value), _config(run_id), durability=_DURABILITY
         )
+        return self.state(run_id)
+
+    def retry(self, run_id: str) -> RunState:
+        current = self.state(run_id)
+        interrupted = current.status is RunStatus.EN_ATTENTE and current.retryable
+        failed = (
+            current.status is RunStatus.ECHEC
+            and current.step in self._definitions[current.workflow].retry_steps
+        )
+        if not (interrupted or failed):
+            raise DecisionRefusedError("Ce traitement n'attend pas de reprise technique.")
+        pending: Command[Any] | None = Command(resume="retry") if interrupted else None
+        self._graphs[current.workflow].invoke(pending, _config(run_id), durability=_DURABILITY)
         return self.state(run_id)
 
     def resume_review(self, run_id: str, data: Mapping[str, Any], outcome: str | None) -> RunState:
@@ -112,6 +129,7 @@ class LangGraphRunner:
             outcome=values.get("decision"),
             versioned_review=step in self._definitions[workflow].review_waits
             and values.get("versioned_review") is True,
+            retryable=step in self._definitions[workflow].retry_waits,
         )
 
     def inspect_runs(
