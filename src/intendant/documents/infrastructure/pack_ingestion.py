@@ -11,9 +11,11 @@ from intendant.documents.domain.ingestion import (
     IngestionConfig,
     IngestionLimits,
     InvalidSourceError,
+    SourceKind,
     read_sources,
     source_problems,
 )
+from intendant.documents.infrastructure.intake_selection import IntakeSelection
 from intendant.documents.infrastructure.pack import sources_of
 from intendant.organisation.public import (
     InvalidOrgUnitPathError,
@@ -28,8 +30,11 @@ SOURCES = "products.documents.sources"
 
 
 class PackIngestionConfig:
-    def __init__(self, runtime: ResolveRuntimeConfiguration) -> None:
+    def __init__(
+        self, runtime: ResolveRuntimeConfiguration, selection: IntakeSelection | None = None
+    ) -> None:
         self._runtime = runtime
+        self._selection = selection
 
     def for_unit(self, org_unit: str) -> IngestionConfig:
         try:
@@ -44,12 +49,20 @@ class PackIngestionConfig:
                 f"source interdite, {first.parameter} ({first.file}) : {first.reason}"
             )
         try:
+            sources = read_sources(_tree(_section(runtime, SOURCES)))
+            if self._selection and (selected := self._selection.selected_source(org_unit)):
+                sources = (
+                    *[source for source in sources if source.kind is not SourceKind.FOLDER],
+                    selected,
+                )
             return IngestionConfig(
                 IngestionLimits.from_config(_section(runtime, INGESTION)),
-                read_sources(_tree(_section(runtime, SOURCES))),
+                sources,
             )
         except InvalidSourceError as error:
             raise DocumentsError(f"source mal déclarée, {error}") from error
+        except (ValueError, OSError):
+            raise DocumentsError("source de synchronisation indisponible") from None
 
 
 def _section(runtime: RuntimeConfiguration, prefix: str) -> dict[str, Any]:

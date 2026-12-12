@@ -152,6 +152,10 @@ def screen(file: IncomingFile, limits: IngestionLimits, pages: int | None) -> Sc
 class SourceKind(StrEnum):
     FOLDER = "dossier"
     IMAP = "imap"
+    DRIVE = "google-drive"
+    SHAREPOINT = "sharepoint"
+    ONEDRIVE = "onedrive"
+    SFTP = "sftp"
 
 
 _TLS = ("implicite", "starttls")
@@ -182,6 +186,8 @@ def _source(name: str, values: Mapping[str, Any]) -> SourceConfig:
         raise InvalidSourceError(
             f"{name} : type de source inconnu {values.get('kind')!r}"
         ) from None
+    if kind not in _REQUIRED:
+        raise InvalidSourceError(f"{name} : utilisez un profil de synchronisation distant.")
     missing = [key for key in _REQUIRED[kind] if key not in values]
     if missing:
         raise InvalidSourceError(f"{name} : paramètre obligatoire manquant : {', '.join(missing)}")

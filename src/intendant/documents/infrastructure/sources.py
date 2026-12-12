@@ -20,12 +20,14 @@ import os
 import re
 import ssl
 import stat
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
 from intendant.documents.application.ports import Settlement, SourceReader
 from intendant.documents.domain.ingestion import IncomingFile, SourceConfig, SourceKind
+from intendant.documents.infrastructure.microsoft_intake import MicrosoftFiles
+from intendant.documents.infrastructure.remote_sources import DriveFiles, SftpFiles
 
 FOLDERS: Mapping[str, str] = {"traite": "traites", "refuse": "refuses", "ignore": "ignores"}
 REFUSED_KEYWORD = "intendant-refuse"
@@ -104,7 +106,7 @@ def _open_directory(path: Path) -> int:
     """Descripteur du dossier, chaque élément du chemin ouvert sans suivre de lien."""
     descriptor = os.open("/", _DIRECTORY)
     try:
-        for part in path.resolve().parts[1:]:
+        for part in path.absolute().parts[1:]:
             child = os.open(part, _DIRECTORY, dir_fd=descriptor)
             os.close(descriptor)
             descriptor = child
@@ -214,6 +216,14 @@ def _reveal(secret: object) -> str:
     return str(reveal() if callable(reveal) else secret)
 
 
+_REMOTE_READERS: dict[SourceKind, Callable[[str, Mapping[str, Any], int], SourceReader]] = {
+    SourceKind.DRIVE: DriveFiles,
+    SourceKind.SHAREPOINT: MicrosoftFiles,
+    SourceKind.ONEDRIVE: MicrosoftFiles,
+    SourceKind.SFTP: SftpFiles,
+}
+
+
 class PackSourceReaders:
     """Ouvre la source déclarée. Un dossier relatif l'est par rapport au pack, sans en
     sortir ni traverser de lien symbolique ; un dossier absolu ne vient que du groupe."""
@@ -224,6 +234,8 @@ class PackSourceReaders:
     def open(self, org_unit: str, source: SourceConfig, max_bytes: int) -> SourceReader:  # noqa: ARG002 (port)
         if source.kind is SourceKind.IMAP:
             return ImapSource(source.name, source.settings, max_bytes)
+        if reader := _REMOTE_READERS.get(source.kind):
+            return reader(source.name, source.settings, max_bytes)
         declared = Path(str(source.settings["path"]))
         folder = (self._pack_dir / declared).resolve()
         if not declared.is_absolute():

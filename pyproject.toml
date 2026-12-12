@@ -11,6 +11,7 @@ dependencies = [
   "boto3>=1.42,<2",
   "factur-x>=7.10,<8",
   "fastapi>=0.166.0",
+  "google-auth[requests]>=2,<3",
   "jsonschema>=4.26.0",
   "langgraph>=1.3.1",
   "langgraph-checkpoint-postgres>=3.2.1",
@@ -20,6 +21,7 @@ dependencies = [
   "opentelemetry-api>=1.46.1",
   "opentelemetry-exporter-otlp-proto-http>=1.46.1",
   "opentelemetry-sdk>=1.46.1",
+  "paramiko>=4,<6",
   "pillow>=13.0.0",
   "psycopg[binary]>=3.3.10",
   "pyjwt[crypto]>=2.15.1",
@@ -38,7 +40,6 @@ intendant = "intendant.bootstrap.cli:app"
 [project.optional-dependencies]
 connaissances = [
     "fastembed>=0.7,<1",
-    "google-auth[requests]>=2,<3",
 ]
 
 [dependency-groups]

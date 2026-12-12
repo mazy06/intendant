@@ -1,0 +1,69 @@
+<app-ui-modal title="Navigation SFTP">
+  <div class="folder-browser sftp" [attr.aria-busy]="busy()">
+    @if (listing(); as directory) {
+      <div class="folder-location">
+        <code>{{ directory.chemin }}</code>
+        <button
+          mat-button
+          type="button"
+          [disabled]="!directory.dossier || busy()"
+          (click)="parent()"
+        >
+          Dossier parent
+        </button>
+      </div>
+      <ul class="folder-list" aria-label="Sous-dossiers">
+        @for (folder of directory.dossiers; track folder.relatif) {
+          <li>
+            <button type="button" [disabled]="busy()" (click)="open(folder.relatif)">
+              <span>{{ folder.nom }}</span><span aria-hidden="true">›</span>
+            </button>
+          </li>
+        } @empty {
+          <li class="folder-message">Aucun sous-dossier.</li>
+        }
+      </ul>
+      <form class="terminal" (submit)="execute($event, command)">
+        <label for="sftp-command" class="ui-field-label">Navigation SFTP</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <span matTextPrefix>sftp&gt;&nbsp;</span>
+          <input
+            matInput
+            #command
+            id="sftp-command"
+            maxlength="220"
+            placeholder="ls, pwd ou cd"
+            [disabled]="busy()"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </mat-form-field>
+        @if (output()) {
+          <p class="folder-message" role="status">{{ output() }}</p>
+        }
+      </form>
+    }
+    @if (busy()) {
+      <p class="folder-message" role="status">Lecture des dossiers…</p>
+    }
+    @if (error()) {
+      <app-ui-alert tone="error">{{ error() }}</app-ui-alert>
+      @if (!listing()) {
+        <button mat-button type="button" [disabled]="busy()" (click)="open('')">
+          Réessayer à la racine
+        </button>
+      }
+    }
+  </div>
+  <ng-container modalActions>
+    <button mat-button mat-dialog-close type="button">Annuler</button>
+    <button
+      mat-flat-button
+      type="button"
+      [disabled]="busy() || !listing() || !!error()"
+      (click)="dialog.close(listing()?.dossier)"
+    >
+      Choisir ce dossier
+    </button>
+  </ng-container>
+</app-ui-modal>

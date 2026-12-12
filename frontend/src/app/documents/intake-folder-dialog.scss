@@ -1,0 +1,70 @@
+.folder-browser,
+.terminal {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.folder-location {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.65rem;
+}
+
+code,
+.folder-message {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: var(--text-control);
+  margin: 0;
+}
+
+.folder-list {
+  border: var(--border-subtle);
+  border-radius: var(--radius-control);
+  max-block-size: min(14rem, 32dvh);
+  overflow: auto;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.folder-list li + li {
+  border-block-start: var(--border-subtle);
+}
+
+.folder-list button {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  inline-size: 100%;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: start;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-control);
+  overflow-wrap: anywhere;
+  padding: 0.5rem 0.7rem;
+}
+
+.folder-list button:hover {
+  background: var(--wash);
+}
+
+.folder-list button:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.folder-list .folder-message {
+  padding: 0.6rem 0.7rem;
+}
+
+.sftp code,
+.terminal input,
+.terminal [matTextPrefix] {
+  font-family: ui-monospace, monospace;
+}

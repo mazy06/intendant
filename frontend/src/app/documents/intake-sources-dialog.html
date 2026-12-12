@@ -1,0 +1,160 @@
+<app-ui-modal title="Sources de synchronisation">
+  @if (state(); as config) {
+    @if (config.uo) {
+      <div class="source-settings">
+        <div class="ui-field">
+          <span id="intake-unit" class="ui-field-label">Unité organisationnelle</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-select
+              aria-labelledby="intake-unit"
+              [value]="config.uo"
+              [disabled]="busy() || picking()"
+              (selectionChange)="load($event.value)"
+            >
+              @for (unit of config.unites; track unit) {
+                <mat-option [value]="unit">{{ unit }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <input
+          type="file"
+          webkitdirectory
+          hidden
+          #localPicker
+          (change)="pickFromInput(localPicker)"
+        />
+        <div class="provider-list" role="group" aria-label="Type de source">
+          @for (provider of providers; track provider.type) {
+            <button
+              type="button"
+              class="ui-panel provider"
+              [disabled]="
+                busy() || picking() || (provider.type === 'dossier' && !config.modifiable)
+              "
+              [attr.aria-pressed]="kind() === provider.type"
+              (click)="select(provider.type, localPicker)"
+              [title]="'Choisir ' + provider.label + ' comme source'"
+            >
+              @if (provider.icon; as logo) {
+                <img [src]="'/partenaires/' + logo + '.png'" alt="" width="24" height="24" />
+              }
+              @switch (provider.type) {
+                @case ('dossier') {
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+                    />
+                  </svg>
+                }
+                @case ('sftp') {
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 4h14v6H5zm0 10h14v6H5zM8 7h1m-1 10h1" />
+                  </svg>
+                }
+              }
+              <span>{{ provider.label }}</span>
+            </button>
+          }
+        </div>
+        @if (local(); as selected) {
+          <div class="folder-choice">
+            <code aria-label="Dossier local sélectionné">{{ selected.name }}</code>
+            <p class="source-hint">
+              @if (selected.files.length) {
+                {{ selected.files.length }} pièce(s) dans le dossier. L’import se lance
+                manuellement.
+              } @else {
+                Aucune pièce compatible à la racine du dossier.
+              }
+            </p>
+          </div>
+        } @else if (!kind()) {
+          @if (savedLabel(); as label) {
+            <p class="source-hint">Source enregistrée · {{ label }}</p>
+          }
+        } @else if (profiles().length) {
+          <div class="ui-field">
+            <span class="ui-field-label" id="intake-profile">Connexion autorisée</span>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-select
+                aria-labelledby="intake-profile"
+                placeholder="Choisir une connexion"
+                [value]="target()"
+                [disabled]="busy() || !config.modifiable"
+                (selectionChange)="selectProfile($event.value)"
+              >
+                @for (profile of profiles(); track profile.id) {
+                  <mat-option [value]="profile.id">{{ profile.nom }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </div>
+          @if (kind() === 'sftp' && target()) {
+            <div class="folder-choice">
+              <button
+                matButton="tonal"
+                type="button"
+                [disabled]="busy() || !config.modifiable"
+                (click)="chooseSftpFolder()"
+              >
+                Se connecter et choisir un dossier
+              </button>
+              <code aria-label="Dossier SFTP sélectionné">{{ sftpPath() }}</code>
+            </div>
+          }
+        } @else {
+          <p class="source-hint">
+            Aucune connexion {{ providerLabel() }} préparée pour cette unité.
+          </p>
+        }
+        @if (!config.modifiable) {
+          <p class="source-hint">
+            La configuration est accessible en lecture seule avec ce compte.
+          </p>
+        }
+        @if (message()) {
+          <app-ui-alert tone="success">{{ message() }}</app-ui-alert>
+        }
+      </div>
+    } @else {
+      <app-ui-view-state [embedded]="true" kind="empty" message="Aucune unité consultable." />
+    }
+  } @else if (busy()) {
+    <app-ui-view-state [embedded]="true" kind="loading" message="Chargement des sources…" />
+  }
+  @if (error()) {
+    <app-ui-alert tone="error">{{ error() }}</app-ui-alert>
+    @if (!state()) {
+      <button mat-button type="button" (click)="load()">Réessayer</button>
+    }
+  }
+  <ng-container modalActions>
+    <button mat-button mat-dialog-close [disabled]="busy()" type="button">Fermer</button>
+    @if (state()?.modifiable && state()?.uo) {
+      @if (local(); as selected) {
+        <button
+          mat-flat-button
+          type="button"
+          [disabled]="busy() || picking() || !selected.files.length"
+          (click)="importLocal()"
+        >
+          Importer les pièces
+        </button>
+      } @else if (saved() || (!kind() && state()?.source)) {
+        <button matButton="tonal" type="button" [disabled]="busy()" (click)="sync()">
+          Synchroniser maintenant
+        </button>
+      } @else if (kind()) {
+        <button
+          mat-flat-button
+          type="button"
+          [disabled]="busy() || !validTarget()"
+          (click)="save()"
+        >
+          Enregistrer
+        </button>
+      }
+    }
+  </ng-container>
+</app-ui-modal>
