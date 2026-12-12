@@ -185,6 +185,28 @@ def retry(monde: Monde, erp: ERP) -> None:
     assert CliRunner().invoke(cli.app, command).exit_code == 1
 
 
+def _listed(status: str) -> list[dict[str, Any]]:
+    with TestClient(api.create_app(), headers={"Authorization": "Bearer demo"}) as client:
+        response = client.get("/v1/pieces-recues", params={"reference": "F-19", "statut": status})
+        assert response.status_code == 200
+        return list(response.json()["pieces"])
+
+
+@then("la facture validée figure parmi les traitements en échec")
+def failed_piece() -> None:
+    [piece] = _listed("echec")
+    assert piece["validation"] == "validee"
+    assert piece["action_erp"]["statut"] == "a_reprendre"
+    assert _listed("termine") == []
+
+
+@then("la facture figure de nouveau parmi les traitements terminés")
+def finished_piece() -> None:
+    [piece] = _listed("termine")
+    assert piece["action_erp"]["statut"] == "brouillon_cree"
+    assert _listed("echec") == []
+
+
 @then(parsers.parse('"{kind}" contient un seul brouillon pour la facture'))
 def draft(monde: Monde, erp: ERP, kind: str) -> None:
     [(destination, values)] = erp.created

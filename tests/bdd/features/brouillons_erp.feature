@@ -33,8 +33,10 @@ Fonctionnalité: Créer un brouillon ERP après validation
     Étant donné une facture reçue dans "exemple-france/bu-services" avec le connecteur "odoo"
     Et un ERP qui devient indisponible après avoir créé le brouillon
     Quand le comptable valide cette facture
-    Et l'opérateur reprend l'envoi après redémarrage
+    Alors la facture validée figure parmi les traitements en échec
+    Quand l'opérateur reprend l'envoi après redémarrage
     Alors "odoo" contient un seul brouillon pour la facture
+    Et la facture figure de nouveau parmi les traitements terminés
 
   Scénario: Une facture arrivée par e-mail va de la relève au brouillon
     Étant donné un e-mail avec une facture PDF fiable

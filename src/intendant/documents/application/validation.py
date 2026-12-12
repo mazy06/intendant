@@ -74,6 +74,9 @@ class DocumentValidation:
     def kind_for(self, org_unit: str, piece: Mapping[str, Any]) -> DocumentType | None:
         return _piece_kind(self._types_for(org_unit), piece)
 
+    def invoice_types_for(self, org_unit: str) -> tuple[str, ...]:
+        return tuple(kind.name for kind in self._types_for(org_unit) if kind.canonical == "facture")
+
     def request_kind_lookup(self) -> KindLookup:
         """Réutilise les types d'une unité pendant la consultation en cours."""
         types_for = cache(self._types_for)

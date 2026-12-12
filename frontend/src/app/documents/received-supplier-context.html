@@ -1,0 +1,213 @@
+<button
+  matButton="tonal"
+  type="button"
+  [disabled]="saving()"
+  [attr.aria-expanded]="page() > 0"
+  [attr.aria-controls]="page() > 0 ? 'supplier-context-' + pieceId() : null"
+  (click)="toggle()"
+>
+  {{ page() === 0 ? 'Consulter le contexte fournisseur' : 'Masquer le contexte fournisseur' }}
+</button>
+@if (page() > 0) {
+  <section
+    class="supplier-context"
+    [id]="'supplier-context-' + pieceId()"
+    aria-label="Contexte fournisseur"
+  >
+    @if (context.isLoading()) {
+      <app-ui-view-state
+        [embedded]="true"
+        kind="loading"
+        message="Lecture des sources fournisseur…"
+      />
+    } @else if (context.error()) {
+      <app-ui-view-state
+        [embedded]="true"
+        kind="error"
+        message="Le contexte fournisseur est momentanément indisponible."
+        actionLabel="Réessayer"
+        (action)="context.reload()"
+      />
+    } @else if (context.hasValue()) {
+      @if (context.value(); as result) {
+        <p class="supplier-tax"><span>Nº de TVA</span> {{ result.tva }}</p>
+        @if (result.a_verifier) {
+          <app-ui-alert tone="warning"
+            >Les noms affichés diffèrent pour ce numéro de TVA.</app-ui-alert
+          >
+        }
+        @if (reviewError() && !activeReview()) {
+          <app-ui-alert tone="warning">{{ reviewError() }}</app-ui-alert>
+        }
+        <ul aria-label="Sources du contexte fournisseur">
+          @for (observation of result.observations; track observation.source.piece_id) {
+            <li>
+              <span>{{ observation.nom }}</span>
+              <span class="supplier-source">
+                @if (observation.source.piece_id === pieceId()) {
+                  {{ observation.source.reference }}
+                } @else {
+                  <a
+                    routerLink="/pieces-recues"
+                    [queryParams]="{ piece: observation.source.piece_id }"
+                    >{{ observation.source.reference }}</a
+                  >
+                }
+                <span>{{ observation.source.uo }}</span>
+              </span>
+              @if (reviews().get(observation.source.piece_id); as comparison) {
+                @if (comparison.decision; as decision) {
+                  <div class="supplier-decision" role="status">
+                    <span class="ui-status ui-status-success">Divergence validée</span>
+                    <p>Nom retenu · {{ decision.nom_retenu }}</p>
+                    <p class="supplier-source">
+                      {{ decision.motif }} · {{ decision.decide_le | date: 'dd/MM/yyyy HH:mm' }}
+                    </p>
+                  </div>
+                } @else {
+                  <div>
+                    <button
+                      mat-button
+                      type="button"
+                      [disabled]="saving()"
+                      [attr.aria-expanded]="activeReview() === comparison.source_piece_id"
+                      (click)="openReview(comparison.source_piece_id)"
+                    >
+                      {{
+                        activeReview() === comparison.source_piece_id
+                          ? 'Fermer la revue'
+                          : 'Examiner la divergence'
+                      }}
+                    </button>
+                  </div>
+                  @if (activeReview() === comparison.source_piece_id) {
+                    @if (review.isLoading()) {
+                      <app-ui-view-state
+                        [embedded]="true"
+                        kind="loading"
+                        message="Lecture des factures sources…"
+                      />
+                    } @else if (review.error()) {
+                      <app-ui-view-state
+                        [embedded]="true"
+                        kind="error"
+                        message="La divergence est momentanément indisponible."
+                        actionLabel="Réessayer"
+                        (action)="review.reload()"
+                      />
+                    } @else if (review.hasValue()) {
+                      @if (review.value().decision) {
+                        <app-ui-alert tone="info">Une décision est déjà enregistrée.</app-ui-alert>
+                        <button
+                          mat-button
+                          type="button"
+                          (click)="openReview(null); context.reload()"
+                        >
+                          Actualiser
+                        </button>
+                      } @else if (review.value().modifiable) {
+                        <form
+                          class="supplier-review-form"
+                          aria-label="Valider le nom du fournisseur"
+                          (submit)="saveReview($event)"
+                        >
+                          <mat-radio-group
+                            class="supplier-review-options"
+                            aria-label="Nom à retenir"
+                            [disabled]="saving()"
+                            [value]="retainedPiece()"
+                            (change)="retainedPiece.set($event.value)"
+                          >
+                            @for (source of review.value().sources; track source.source.piece_id) {
+                              <mat-radio-button [value]="source.source.piece_id">
+                                {{ source.nom }}
+                                <span class="supplier-source"
+                                  >{{ source.source.reference }} · {{ source.source.uo }}</span
+                                >
+                              </mat-radio-button>
+                            }
+                          </mat-radio-group>
+                          <div class="ui-field">
+                            <label
+                              class="ui-field-label"
+                              [for]="'motif-' + comparison.source_piece_id"
+                              >Motif de la décision</label
+                            >
+                            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                              <textarea
+                                matInput
+                                required
+                                rows="2"
+                                maxlength="500"
+                                [id]="'motif-' + comparison.source_piece_id"
+                                [value]="reason()"
+                                [readOnly]="saving()"
+                                (input)="reason.set($any($event.target).value)"
+                              ></textarea>
+                            </mat-form-field>
+                          </div>
+                          @if (reviewError()) {
+                            <app-ui-alert tone="error">{{ reviewError() }}</app-ui-alert>
+                          }
+                          <div>
+                            <button
+                              matButton="tonal"
+                              type="submit"
+                              [disabled]="saving() || !retainedPiece() || !reason().trim()"
+                            >
+                              {{ saving() ? 'Enregistrement…' : 'Valider le nom' }}
+                            </button>
+                          </div>
+                        </form>
+                      } @else {
+                        <p>La décision requiert les droits de validation sur les deux factures.</p>
+                      }
+                    }
+                  }
+                }
+              }
+            </li>
+          }
+        </ul>
+        @if (result.observations.length === 1) {
+          <p role="status">
+            {{
+              page() === 1
+                ? 'Aucune autre facture approuvée de ce fournisseur dans vos unités accessibles.'
+                : 'Aucune autre facture disponible sur cette page.'
+            }}
+          </p>
+        }
+      } @else {
+        <app-ui-view-state
+          [embedded]="true"
+          kind="empty"
+          message="Aucun contexte fournisseur disponible pour cette pièce."
+        />
+      }
+    }
+    @if (showPagination() || hasNext()) {
+      <nav class="supplier-pagination" aria-label="Pagination des factures du fournisseur">
+        <button
+          mat-button
+          type="button"
+          [disabled]="page() <= 1 || context.isLoading() || saving()"
+          [disabledInteractive]="true"
+          (click)="navigate(page() - 1)"
+        >
+          Précédente
+        </button>
+        <span role="status">Page {{ page() }}</span>
+        <button
+          mat-button
+          type="button"
+          [disabled]="!hasNext() || context.isLoading() || saving()"
+          [disabledInteractive]="true"
+          (click)="navigate(page() + 1)"
+        >
+          Suivante
+        </button>
+      </nav>
+    }
+  </section>
+}

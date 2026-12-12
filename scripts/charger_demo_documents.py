@@ -79,6 +79,7 @@ def _factures(*, pagination: bool, pagination_validations: bool = False) -> dict
     )
     exemples = (
         Facture("DEMO-AUTO"),
+        Facture("DEMO-NOM-FOURNISSEUR", "Hydraulique Michel Services"),
         Facture("DEMO-CONFIANCE", score=0.82),
         Facture("DEMO-LOT-A", score=0.9),
         Facture("DEMO-LOT-B", ht="200.00", taxe="40.00", ttc="240.00"),
@@ -274,6 +275,9 @@ def _deposer(
         "07-scan.pdf": _scan(_pdf([factures["DEMO-SCAN"]], "Scan pour OCR")),
         "08-factur-x-memoire.pdf": _memoire(factures["DEMO-MEMOIRE"]),
         "09-facture-ubl-iban.xml": _ubl(),
+        "10-nom-fournisseur.pdf": _pdf(
+            [factures["DEMO-NOM-FOURNISSEUR"]], "Divergence de dénomination"
+        ),
     }
     for name, content in documents.items():
         (france / name).write_bytes(content)
