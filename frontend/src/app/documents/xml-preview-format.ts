@@ -6,7 +6,6 @@ export interface XmlToken {
 const XML_PARTS =
   /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<!DOCTYPE(?:\s[^<]*?\]>|[^>]*>)|<\/?(?:[^<>"']|"[^"]*"|'[^']*')*>|[^<]+|</g;
 const TAG_START = /^<\/?([^\s/>]+)/;
-const ATTRIBUTES = /(\s+)([^\s=<>/"']+)(\s*=\s*)("[^"]*"|'[^']*')/gy;
 const ENTITIES = /(&#(?:x[0-9a-f]+|[0-9]+);|&[^\s;<&]+;)/gi;
 
 export function decodeXml(bytes: ArrayBuffer): string {
@@ -88,8 +87,9 @@ function highlight(part: string): XmlToken[] {
 
   const tokens: XmlToken[] = [{ text: start, tone: 'tag' }];
   const tail = part.slice(start.length);
+  const attributes = /(\s+)([^\s=<>/"']+)(\s*=\s*)("[^"]*"|'[^']*')/y;
   let end = 0;
-  for (const match of tail.matchAll(ATTRIBUTES)) {
+  for (let match = attributes.exec(tail); match; match = attributes.exec(tail)) {
     tokens.push(
       { text: match[1], tone: 'tag' },
       { text: match[2], tone: 'attribute' },
