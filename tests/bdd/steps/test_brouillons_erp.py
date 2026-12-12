@@ -44,6 +44,8 @@ class ERP:
             rows = [{"id": 8, "amount": 20, "price_include": False}]
             if "account.move" in path:
                 rows = [{"id": 42, "state": "draft"}] if self.created else []
+            if "account.tax" in path:
+                assert ["id", "=", 8] in body["domain"]
             return urllib3.HTTPResponse(body=json.dumps(rows).encode(), status=200)
         if method == "GET":
             rows = [{"name": "SUP-001"}] if path.endswith("/Supplier") else []
@@ -77,6 +79,7 @@ def erp(monkeypatch: pytest.MonkeyPatch) -> ERP:
         "INTENDANT_ODOO_DRAFT_DATABASE": "demo",
         "INTENDANT_ODOO_DRAFT_API_KEY": "fictive",
         "INTENDANT_ODOO_DRAFT_EXPENSE_ACCOUNT": "10",
+        "INTENDANT_ODOO_DRAFT_TAX_ID": "8",
         "INTENDANT_ERPNEXT_DRAFT_API_KEY": "fictive",
         "INTENDANT_ERPNEXT_DRAFT_API_SECRET": "fictif",
         "INTENDANT_ERPNEXT_DRAFT_COMPANY": "Exemple Deutschland GmbH",
