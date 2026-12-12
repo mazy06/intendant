@@ -53,16 +53,11 @@ class DraftRouting:
             raise DraftError("endpoint_erp_invalide")
         if kind == "odoo":
             key, db, expense = self._values("ODOO", "API_KEY", "DATABASE", "EXPENSE_ACCOUNT")
-            if (
-                not expense.isascii()
-                or not expense.isdecimal()
-                or len(expense) > _MAX_ODOO_ID_LENGTH
-                or not int(expense)
-            ):
-                raise DraftError("compte_de_charge_invalide")
+            tax = self.env.get("INTENDANT_ODOO_DRAFT_TAX_ID", "").strip()
             return kind, OdooDrafts(
                 DraftHttp(url, {"Authorization": f"Bearer {key}", "X-Odoo-Database": db}),
-                int(expense),
+                _odoo_id(expense),
+                _odoo_id(tax) if tax else None,
             )
         if kind == "erpnext":
             key, secret, company, expense, tax = self._values(
@@ -97,6 +92,15 @@ def build_draft_actions(pack: Path, env: Mapping[str, str]) -> CreateDrafts:
         csv,
         documents_audit(pack, env),
     )
+
+
+def _odoo_id(value: str) -> int:
+    if not value.isascii() or not value.isdecimal() or len(value) > _MAX_ODOO_ID_LENGTH:
+        raise DraftError("parametre_odoo_invalide")
+    identifier = int(value)
+    if not identifier:
+        raise DraftError("parametre_odoo_invalide")
+    return identifier
 
 
 def draft_step(pack: Path, env: Mapping[str, str], tracer: OtelTracer) -> ProductStep:

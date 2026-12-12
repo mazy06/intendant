@@ -61,6 +61,7 @@ class DraftHttp:
 class OdooDrafts:
     http: DraftHttp
     expense_account: int
+    tax_id: int | None = None
 
     def save(self, _unit: str, draft: SupplierDraft) -> str:
         existing = self._find(draft.key)
@@ -132,13 +133,15 @@ class OdooDrafts:
     def _tax(self, draft: SupplierDraft) -> list[int]:
         if not draft.tax:
             return []
+        domain: list[list[Any]] = [
+            ["type_tax_use", "=", "purchase"],
+            ["amount_type", "=", "percent"],
+        ]
+        if self.tax_id is not None:
+            domain.append(["id", "=", self.tax_id])
         rows = self._search(
             "account.tax",
-            [
-                ["type_tax_use", "=", "purchase"],
-                ["amount_type", "=", "percent"],
-                ["price_include", "=", False],
-            ],
+            domain,
             ["id", "amount", "price_include"],
             limit=100,
         )

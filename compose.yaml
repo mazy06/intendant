@@ -16,6 +16,7 @@ x-drafts-env: &drafts-env
   INTENDANT_ODOO_DRAFT_DATABASE: ${INTENDANT_ODOO_DRAFT_DATABASE:-}
   INTENDANT_ODOO_DRAFT_API_KEY: ${INTENDANT_ODOO_DRAFT_API_KEY:-}
   INTENDANT_ODOO_DRAFT_EXPENSE_ACCOUNT: ${INTENDANT_ODOO_DRAFT_EXPENSE_ACCOUNT:-}
+  INTENDANT_ODOO_DRAFT_TAX_ID: ${INTENDANT_ODOO_DRAFT_TAX_ID:-}
   INTENDANT_ERPNEXT_DRAFT_API_KEY: ${INTENDANT_ERPNEXT_DRAFT_API_KEY:-}
   INTENDANT_ERPNEXT_DRAFT_API_SECRET: ${INTENDANT_ERPNEXT_DRAFT_API_SECRET:-}
   INTENDANT_ERPNEXT_DRAFT_COMPANY: ${INTENDANT_ERPNEXT_DRAFT_COMPANY:-}
@@ -81,6 +82,7 @@ services:
         intendant directory import packs/exemple-groupe --scim packs/exemple-groupe/annuaire-demo
         && { ! getent hosts langfuse-web >/dev/null || . /run/demo/langfuse-api.env; }
         && . /run/demo/documents.env
+        && { [ ! -r /run/demo/s19.env ] || . /run/demo/s19.env; }
         && exec intendant serve --host 0.0.0.0
     environment:
       <<: *drafts-env
@@ -276,7 +278,13 @@ services:
   documents-worker:
     profiles: [documents]
     image: intendant:local
-    entrypoint: ["sh", "-c", ". /run/demo/documents.env && exec intendant documents worker packs/exemple-groupe"]
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        . /run/demo/documents.env
+        && { [ ! -r /run/demo/s19.env ] || . /run/demo/s19.env; }
+        && exec intendant documents worker packs/exemple-groupe
     environment:
       <<: *drafts-env
       INTENDANT_DATABASE_URL: postgresql://intendant@postgres:5432/intendant
