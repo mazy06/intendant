@@ -23,7 +23,7 @@ jobs:
           version: v3.19.0
       - name: Installer k3d
         run: |
-          curl -fsSL https://github.com/k3d-io/k3d/releases/download/v5.8.3/k3d-linux-amd64 -o "$RUNNER_TEMP/k3d"
+          curl --proto '=https' --proto-redir '=https' -fsSL https://github.com/k3d-io/k3d/releases/download/v5.8.3/k3d-linux-amd64 -o "$RUNNER_TEMP/k3d"
           printf '%s  %s\n' dbaa79a76ace7f4ca230a1ff41dc7d8a5036a8ad0309e9c54f9bf3836dbe853e "$RUNNER_TEMP/k3d" | sha256sum -c
           chmod +x "$RUNNER_TEMP/k3d"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
@@ -44,8 +44,9 @@ jobs:
           python-version: "3.12"
       - name: Installer et vérifier le déploiement
         run: |
-          python -m pip install uv
-          uv sync --frozen
+          printf '%s\n' 'uv==0.12.19 --hash=sha256:a63d18a0aa38ee9f21a5406afbbaeb41303bcd954be9d6b7c1b95ac275e53958' |
+            python -m pip install --only-binary=:all: --no-deps --require-hashes -r /dev/stdin
+          uv sync --frozen --no-build --no-install-project
           scripts/test_helm_k3d.sh
       - name: Vérifier le profil Bedrock sans appel AWS
         env:

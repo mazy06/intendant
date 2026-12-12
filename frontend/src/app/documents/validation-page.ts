@@ -33,6 +33,7 @@ import { ValidationQueue } from '../api/models/validation-queue';
 import { ValidationZone } from '../api/models/validation-zone';
 import { UiAlert } from '../ui/alert/alert';
 import { UiResetFilters } from '../ui/reset-filters/reset-filters';
+import { UiScrollRegion } from '../ui/scroll-region/scroll-region';
 import { UiSearchField } from '../ui/search-field/search-field';
 import { UiViewState } from '../ui/view-state/view-state';
 import { ReceivedPdfPreview } from './received-pdf-preview';
@@ -96,6 +97,7 @@ interface ValidationTablePosition {
     MatTableModule,
     UiAlert,
     UiResetFilters,
+    UiScrollRegion,
     UiSearchField,
     UiViewState,
     ReceivedPdfPreview,
@@ -135,7 +137,9 @@ export class ValidationPage {
   }));
   protected readonly hasFilters = computed(() => Object.values(this.query()).some(Boolean));
   protected readonly unitOptions = computed(() =>
-    availableOptions(this.filters()?.unites ?? [], this.unit()).sort(),
+    availableOptions(this.filters()?.unites ?? [], this.unit()).sort((a, b) =>
+      a.localeCompare(b, 'fr'),
+    ),
   );
   protected readonly reasonOptions = computed(() =>
     availableOptions(this.filters()?.motifs ?? [], this.reviewReason()).sort((a, b) =>

@@ -5,6 +5,7 @@ import json
 import re
 from collections import Counter
 from pathlib import Path
+from typing import TextIO
 from xml.etree import ElementTree
 
 _GROUPS = {
@@ -77,10 +78,10 @@ def _score_row(row: object) -> tuple[str, int, int] | None:
     return None
 
 
-def evaluation_summary(path: Path) -> tuple[list[str], bool]:
+def evaluation_summary(contents: TextIO) -> tuple[list[str], bool]:
     lines = ["## Évaluation Documents", ""]
     try:
-        report = json.loads(path.read_text(encoding="utf-8"))
+        report = json.load(contents)
     except (OSError, ValueError):
         return [*lines, "Rapport d'évaluation indisponible."], False
     if not isinstance(report, dict) or not isinstance(report.get("scores"), list):
@@ -102,11 +103,12 @@ def evaluation_summary(path: Path) -> tuple[list[str], bool]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--securite", required=True, type=Path)
-    parser.add_argument("--evaluation", type=Path)
+    parser.add_argument("--evaluation", type=argparse.FileType("r", encoding="utf-8"))
     args = parser.parse_args()
     lines, passed = security_summary(args.securite)
     if args.evaluation is not None:
-        evaluation, evaluation_passed = evaluation_summary(args.evaluation)
+        with args.evaluation as evaluation_file:
+            evaluation, evaluation_passed = evaluation_summary(evaluation_file)
         lines += ["", *evaluation]
         passed = passed and evaluation_passed
     print("\n".join(lines))

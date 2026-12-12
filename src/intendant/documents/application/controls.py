@@ -110,14 +110,14 @@ class CheckDocuments:
 
     def _supplier_reviews(
         self, org_unit: str, supplier: str | None, fields: Mapping[str, Any]
-    ) -> tuple[str, ...]:
+    ) -> list[str]:
         account = self.suppliers.bank_identity(org_unit, supplier) if supplier else None
         if account is None:
-            return (HumanReview.UNKNOWN_SUPPLIER.value,)
+            return [HumanReview.UNKNOWN_SUPPLIER.value]
         iban = compact(fields.get("fournisseur_iban"))
         if iban and iban != account.iban:
-            return (HumanReview.IBAN_CHANGE.value,)
-        return ()
+            return [HumanReview.IBAN_CHANGE.value]
+        return []
 
 
 def _result(piece: Mapping[str, Any], checks: list[Check], reviews: list[str]) -> dict[str, Any]:

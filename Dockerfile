@@ -9,10 +9,11 @@ ARG INTENDANT_KNOWLEDGE_EXTRA=""
 WORKDIR /app
 # Dépendances d'abord : cette couche reste en cache tant que uv.lock ne change pas.
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project ${INTENDANT_KNOWLEDGE_EXTRA:+--extra connaissances}
+RUN uv sync --frozen --no-dev --no-build --no-install-project ${INTENDANT_KNOWLEDGE_EXTRA:+--extra connaissances}
 COPY README.md ./
 COPY src ./src
-RUN uv sync --frozen --no-dev --no-editable ${INTENDANT_KNOWLEDGE_EXTRA:+--extra connaissances}
+RUN uv build --wheel --out-dir /tmp/intendant-wheel \
+    && uv pip install --no-build --no-deps /tmp/intendant-wheel/*.whl
 
 FROM python:3.12-slim AS runtime
 RUN apt-get update \

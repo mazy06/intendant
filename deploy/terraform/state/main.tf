@@ -17,11 +17,27 @@ variable "bucket_name" {
   description = "Nom globalement unique du bucket d'état dédié."
 }
 
+variable "access_log_bucket" {
+  type        = string
+  description = "Bucket existant et privé pour les journaux S3, dans le même compte et la même région."
+
+  validation {
+    condition     = var.access_log_bucket != "" && var.access_log_bucket != var.bucket_name
+    error_message = "Indiquer un bucket de journaux distinct du bucket d'état."
+  }
+}
+
 resource "aws_s3_bucket" "state" {
   bucket = var.bucket_name
   lifecycle {
     prevent_destroy = true
   }
+}
+
+resource "aws_s3_bucket_logging" "state" {
+  bucket        = aws_s3_bucket.state.id
+  target_bucket = var.access_log_bucket
+  target_prefix = "tofu-state/${var.bucket_name}/"
 }
 
 resource "aws_s3_bucket_public_access_block" "state" {

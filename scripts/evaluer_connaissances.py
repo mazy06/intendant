@@ -11,7 +11,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 from intendant.connaissances.application.answer import Answer, KnowledgeAnswer
 from intendant.connaissances.domain.search import Hit, passages
@@ -94,15 +94,14 @@ def _isolated(
     )
 
 
-def evaluate(reference: Path) -> dict[str, object]:
+def evaluate(ranking: dict[str, Any]) -> dict[str, object]:
     corpus = generate(profile("eti-standard"), 42).knowledge
     if corpus is None:
         raise CorpusMissingError()
-    return _evaluate(corpus, reference)
+    return _evaluate(corpus, ranking)
 
 
-def _evaluate(corpus: KnowledgeCorpus, reference: Path) -> dict[str, object]:
-    ranking = json.loads(reference.read_text(encoding="utf-8"))
+def _evaluate(corpus: KnowledgeCorpus, ranking: dict[str, Any]) -> dict[str, object]:
     scores: defaultdict[tuple[str, str], Score] = defaultdict(Score)
     errors: list[str] = []
     sources = {source.id: source for source in corpus.sources}
@@ -153,7 +152,9 @@ def _dot(left: tuple[float, ...], right: tuple[float, ...]) -> float:
     )
 
 
-def evaluate_mkqa(dataset: Path, model: Path, size: int = 64) -> dict[str, Any]:
+def evaluate_mkqa(dataset: BinaryIO, model: Path, size: int = 64) -> dict[str, Any]:
+    digest = hashlib.file_digest(dataset, "sha256").hexdigest()
+    dataset.seek(0)
     with gzip.open(dataset, "rt", encoding="utf-8") as handle:
         queries = []
         for line in handle:
@@ -171,7 +172,7 @@ def evaluate_mkqa(dataset: Path, model: Path, size: int = 64) -> dict[str, Any]:
     matrix = [[_dot(left, right) for right in german] for left in french]
     return {
         "jeu": "MKQA FR/DE (Longpre, Lu et Daiber, CC BY-SA 3.0)",
-        "sha256": hashlib.sha256(dataset.read_bytes()).hexdigest(),
+        "sha256": digest,
         "mesure": "alignement des questions traduites, rappel au rang 1",
         "total": len(queries),
         "fr_vers_de": sum(row.index(max(row)) == index for index, row in enumerate(matrix)),
@@ -184,16 +185,16 @@ def evaluate_mkqa(dataset: Path, model: Path, size: int = 64) -> dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--classements", type=Path, default=REFERENCE)
     parser.add_argument("--rapport", type=Path, required=True)
-    parser.add_argument("--mkqa", type=Path)
+    parser.add_argument("--mkqa", type=argparse.FileType("rb"))
     parser.add_argument("--modele", type=Path)
     args = parser.parse_args()
-    report = evaluate(args.classements)
+    report = evaluate(json.loads(REFERENCE.read_text(encoding="utf-8")))
     if bool(args.mkqa) != bool(args.modele):
         parser.error("--mkqa et --modele doivent être fournis ensemble")
     if args.mkqa:
-        report["jeu_public"] = evaluate_mkqa(args.mkqa, args.modele)
+        with args.mkqa as dataset:
+            report["jeu_public"] = evaluate_mkqa(dataset, args.modele)
     output = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
     args.rapport.parent.mkdir(parents=True, exist_ok=True)
     args.rapport.write_text(output, encoding="utf-8")

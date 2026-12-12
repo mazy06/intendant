@@ -1,7 +1,6 @@
 """Prépare le pack fictif utilisé par le profil cloud S26."""
 
 import shutil
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -47,4 +46,4 @@ def prepare_pack(source: Path, target: Path) -> Path:
 
 
 if __name__ == "__main__":
-    prepare_pack(Path(sys.argv[1]), Path(sys.argv[2]))
+    prepare_pack(Path("/app/packs/exemple-groupe"), Path("/run/intendant-pack/demo"))
