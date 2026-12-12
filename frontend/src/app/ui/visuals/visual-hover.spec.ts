@@ -82,7 +82,7 @@ it('permet de consulter une pièce liée sans décision enregistrée', () => {
 
   view.querySelector<HTMLButtonElement>('.source-row')!.click();
   fixture.detectChanges();
-  expect(view.querySelector('.decision-body p')?.textContent).toContain(
+  expect(view.querySelector('.record-summary p')?.textContent).toContain(
     'Facture électronique reçue.',
   );
 });

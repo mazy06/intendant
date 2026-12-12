@@ -8,6 +8,7 @@
     matInput
     [id]="fieldId()"
     type="search"
+    [attr.maxlength]="maxLength()"
     [value]="value()"
     [disabled]="disabled()"
     (input)="value.set(search.value)"

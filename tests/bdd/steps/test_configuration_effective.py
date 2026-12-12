@@ -110,3 +110,17 @@ def pack_valide(monde: Monde) -> None:
 @then(parsers.parse('une erreur nomme "{source}" et "{path}"'))
 def erreur_nomme(monde: Monde, source: str, path: str) -> None:
     assert any(v.source == source and v.path == path for v in monde.violations)
+
+
+@given(parsers.parse('le groupe déclare la politique ERP "{mode}" avec le rôle "{role}"'))
+def politique_erp(monde: Monde, mode: str, role: str) -> None:
+    file = monde.pack_dir / "pack.yaml"
+    pack = yaml.safe_load(file.read_text(encoding="utf-8"))
+    settings = pack["defaults"]["products"]["documents"]
+    settings.update(mcp_draft_mode=mode, mcp_draft_role=role)
+    file.write_text(yaml.safe_dump(pack, allow_unicode=True), encoding="utf-8")
+
+
+@given(parsers.parse('la surcharge "{org_unit}" fixe "{path}" à la valeur "{valeur}"'))
+def surcharge_texte(monde: Monde, org_unit: str, path: str, valeur: str) -> None:
+    _edit_overlay(monde, org_unit, path, valeur)

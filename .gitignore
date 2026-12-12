@@ -30,3 +30,12 @@ prive/
 packs/*/depot/**
 !packs/*/depot/**/
 !packs/*/depot/**/.gitkeep
+
+# OpenTofu : état local, paramètres et plans. Les exemples et verrous restent versionnables.
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+deploy/terraform/backend.hcl

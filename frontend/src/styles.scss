@@ -159,6 +159,12 @@ code {
   }
 }
 
+.ui-page-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 .ui-view-filters {
   display: flex;
   flex-wrap: wrap;
@@ -167,6 +173,49 @@ code {
 
   .ui-field {
     inline-size: min(100%, 16rem);
+  }
+}
+
+app-workspace .navigation-tools {
+  margin-block-start: auto;
+  padding-block: 1.25rem 0.75rem;
+}
+
+.workspace-scroll
+  .workspace-main:has(app-received-pieces-page, app-validation-page.validation-list) {
+  padding-block-end: var(--workspace-content-top);
+}
+
+.workspace-scroll .workspace-main:has(app-validation-page.validation-list) {
+  flex: 1 1 0;
+  min-block-size: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+@media (min-width: 860px) {
+  .workspace-scroll .workspace-main:has(app-received-pieces-page) {
+    flex: 1 1 0;
+    min-block-size: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .received-workspace .evidence {
+    block-size: 100%;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .received-workspace :is(.inspector, .records) {
+    align-self: stretch;
+    min-block-size: 0;
+  }
+
+  .received-workspace .decision {
+    block-size: 100%;
+  }
+
+  .received-workspace .decision-body {
+    min-block-size: 0;
+    overflow: auto;
   }
 }
 

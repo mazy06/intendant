@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 from datetime import UTC, datetime
 from decimal import Decimal
+from unittest.mock import Mock
 
 import pytest
 
@@ -269,3 +270,14 @@ def test_overspending_blocks_the_next_calls() -> None:
 
 def _prompt_bytes() -> bytes:
     return ("Extrais le montant." + SECRET_TEXT).encode()
+
+
+def test_provider_refusal_is_charged_without_delivering_text() -> None:
+    world = World()
+
+    provider = Mock(complete=Mock(return_value=ProviderAnswer("", 1000, 500, refused=True)))
+    gateway = dataclasses.replace(world.gateway, provider=provider)
+    with pytest.raises(ProviderError, match="réponse refusée"):
+        gateway.complete(_request())
+    assert world.ledger.spent("2026-12") == {"fr/services": Decimal("0.007000")}
+    assert next(iter(world.log.records())).outcome == "refuse_fournisseur"

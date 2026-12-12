@@ -1,0 +1,3 @@
+publicOrigin: https://intendant.example.test
+keycloak:
+  demoAccounts: false

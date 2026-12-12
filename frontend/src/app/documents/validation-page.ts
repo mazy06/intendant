@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -15,7 +16,9 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MatSelectModule } from '@angular/material/select';
+import { MatTableModule } from '@angular/material/table';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 
 import { Api } from '../api/api';
 import { lirePieceOriginale } from '../api/fn/documents/lire-piece-originale';
@@ -23,13 +26,17 @@ import { deciderValidation } from '../api/fn/validations/decider-validation';
 import { lireValidation } from '../api/fn/validations/lire-validation';
 import { listerValidations } from '../api/fn/validations/lister-validations';
 import { ValidationDetail } from '../api/models/validation-detail';
+import { ValidationFilters } from '../api/models/validation-filters';
 import { ValidationInput } from '../api/models/validation-input';
 import { ValidationProof } from '../api/models/validation-proof';
 import { ValidationQueue } from '../api/models/validation-queue';
 import { ValidationZone } from '../api/models/validation-zone';
 import { UiAlert } from '../ui/alert/alert';
+import { UiResetFilters } from '../ui/reset-filters/reset-filters';
+import { UiSearchField } from '../ui/search-field/search-field';
 import { UiViewState } from '../ui/view-state/view-state';
 import { ReceivedPdfPreview } from './received-pdf-preview';
+import { ReceivedPiecesNavigation } from './received-pieces-return';
 import { ReceivedXmlPreview } from './received-xml-preview';
 
 const reasons: Record<string, string> = {
@@ -68,14 +75,28 @@ const fieldLabels: Record<string, string> = {
   total_ttc: 'Total TTC',
 };
 
+interface ValidationTablePosition {
+  page: number;
+  query: Params;
+  pieceId: string;
+  scrollTop: number;
+  scrollLeft: number;
+}
+
 @Component({
+  selector: 'app-validation-page',
+  host: { '[class.validation-list]': '!id()' },
   imports: [
     RouterLink,
     FormsModule,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    MatSelectModule,
+    MatTableModule,
     UiAlert,
+    UiResetFilters,
+    UiSearchField,
     UiViewState,
     ReceivedPdfPreview,
     ReceivedXmlPreview,
@@ -88,18 +109,48 @@ export class ValidationPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  private readonly location = inject(Location);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly heading = viewChild<ElementRef<HTMLHeadingElement>>('heading');
+  private readonly tableScroll = viewChild<ElementRef<HTMLElement>>('tableScroll');
+  private readonly savedState = this.location.getState() as
+    ({ validationTable?: ValidationTablePosition } & ReceivedPiecesNavigation) | null;
+  protected readonly returnPosition = this.savedState?.validationTable;
+  private readonly tableOffset = signal({ scrollTop: 0, scrollLeft: 0 });
   private request = 0;
+  private searchDelay?: ReturnType<typeof setTimeout>;
 
   protected readonly id = signal<string | null>(null);
   protected readonly queue = signal<ValidationQueue | null>(null);
   protected readonly detail = signal<ValidationDetail | null>(null);
   protected readonly page = signal(1);
+  protected readonly reference = signal(this.initialFilter('reference'));
+  protected readonly unit = signal(this.initialFilter('uo'));
+  protected readonly reviewReason = signal(this.initialFilter('motif'));
+  protected readonly filters = signal<ValidationFilters | null>(null);
+  protected readonly query = computed(() => ({
+    reference: this.reference().trim() || null,
+    uo: this.unit() || null,
+    motif: this.reviewReason() || null,
+  }));
+  protected readonly hasFilters = computed(() => Object.values(this.query()).some(Boolean));
+  protected readonly unitOptions = computed(() =>
+    availableOptions(this.filters()?.unites ?? [], this.unit()).sort(),
+  );
+  protected readonly reasonOptions = computed(() =>
+    availableOptions(this.filters()?.motifs ?? [], this.reviewReason()).sort((a, b) =>
+      this.reason(a).localeCompare(this.reason(b), 'fr'),
+    ),
+  );
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
   protected readonly loadError = signal('');
   protected readonly decisionError = signal('');
   protected readonly notice = signal('');
+  protected readonly decidedId = signal<string | null>(null);
+  protected readonly columns = ['document', 'unit', 'reasons'];
+  protected readonly fromReceived = this.route.snapshot.queryParamMap.get('retour') === 'pieces';
+  protected readonly receivedState = this.fromReceived ? this.savedState : null;
   protected readonly edits = signal<Record<string, string>>({});
   protected readonly motif = signal('');
   protected readonly focusPage = signal<{ page: number } | null>(null);
@@ -158,14 +209,42 @@ export class ValidationPage {
   );
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => {
+    this.destroyRef.onDestroy(() => {
+      clearTimeout(this.searchDelay);
       this.request++;
       this.releaseOriginal();
     });
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.id.set(params.get('id'));
-      this.page.set(1);
-      void this.load();
+      this.page.set(this.id() ? 1 : (this.returnPosition?.page ?? 1));
+      void this.load(this.page(), true, this.id() ? undefined : this.returnPosition);
+    });
+  }
+
+  private initialFilter(key: string): string {
+    return this.route.snapshot.queryParamMap.get(key) ?? this.returnPosition?.query[key] ?? '';
+  }
+
+  protected rememberTableScroll(table?: HTMLElement): void {
+    this.tableOffset.set({ scrollTop: table?.scrollTop ?? 0, scrollLeft: table?.scrollLeft ?? 0 });
+  }
+
+  protected tableState(pieceId: string): { validationTable: ValidationTablePosition } {
+    return {
+      validationTable: {
+        pieceId,
+        page: this.page(),
+        query: this.query(),
+        ...this.tableOffset(),
+      },
+    };
+  }
+
+  protected rememberTable(pieceId: string): void {
+    this.rememberTableScroll(this.tableScroll()?.nativeElement);
+    this.location.replaceState(this.location.path(), '', {
+      ...(this.location.getState() as object),
+      ...this.tableState(pieceId),
     });
   }
 
@@ -173,7 +252,38 @@ export class ValidationPage {
     return reasons[code] ?? code.replaceAll('_', ' ');
   }
 
-  protected async load(page = this.page()): Promise<void> {
+  protected search(reference: string): void {
+    const unchanged = this.reference().trim() === reference.trim();
+    this.reference.set(reference);
+    if (unchanged) return;
+    clearTimeout(this.searchDelay);
+    this.request++;
+    this.page.set(1);
+    this.loading.set(true);
+    this.searchDelay = setTimeout(() => void this.load(), 250);
+  }
+
+  protected selectFilter(key: 'uo' | 'motif', value: string): void {
+    (key === 'uo' ? this.unit : this.reviewReason).set(value);
+    this.page.set(1);
+    void this.load();
+  }
+
+  protected resetFilters(): void {
+    if (!this.hasFilters()) return;
+    this.reference.set('');
+    this.unit.set('');
+    this.reviewReason.set('');
+    this.page.set(1);
+    void this.load();
+  }
+
+  protected async load(
+    page = this.page(),
+    focusHeading = false,
+    restore?: ValidationTablePosition,
+  ): Promise<void> {
+    clearTimeout(this.searchDelay);
     const version = ++this.request;
     this.loading.set(true);
     this.loadError.set('');
@@ -193,17 +303,58 @@ export class ValidationPage {
         this.detail.set(detail);
         if (detail.type_mime.startsWith('image/')) void this.loadOriginal(id, version);
       } else {
-        const queue = await this.api.invoke(listerValidations, { page });
-        if (version !== this.request) return;
+        const { reference, uo, motif } = this.query();
+        const filters = {
+          reference: reference ?? undefined,
+          uo: uo ?? undefined,
+          motif: motif ?? undefined,
+          inclure_filtres: this.filters() ? undefined : true,
+        };
+        let queue: ValidationQueue;
+        while (true) {
+          queue = await this.api.invoke(listerValidations, { page, ...filters });
+          if (version !== this.request) return;
+          if (queue.filtres) {
+            this.filters.set(queue.filtres);
+            filters.inclure_filtres = undefined;
+          }
+          const lastPage = Math.max(1, queue.total_pages ?? page);
+          if (page <= lastPage) break;
+          page = lastPage;
+        }
         this.queue.set(queue);
         this.page.set(page);
       }
-      afterNextRender(() => this.heading()?.nativeElement.focus(), { injector: this.injector });
+      if (focusHeading || !id) {
+        afterNextRender(
+          () => {
+            if (version !== this.request) return;
+            if (!id) this.restoreTable(restore);
+            if (focusHeading && !restore) this.heading()?.nativeElement.focus();
+          },
+          { injector: this.injector },
+        );
+      }
     } catch (error) {
       if (version === this.request) this.loadError.set(errorMessage(error));
     } finally {
       if (version === this.request) this.loading.set(false);
     }
+  }
+
+  private restoreTable(position?: ValidationTablePosition): void {
+    const table = this.tableScroll()?.nativeElement;
+    if (position) {
+      const row = Array.from(
+        table?.querySelectorAll<HTMLAnchorElement>('.validation-document') ?? [],
+      ).find((link) => link.dataset['pieceId'] === position.pieceId);
+      (row ?? this.heading()?.nativeElement)?.focus({ preventScroll: true });
+    }
+    if (table) {
+      table.scrollTop = position?.scrollTop ?? 0;
+      table.scrollLeft = position?.scrollLeft ?? 0;
+    }
+    this.rememberTableScroll(table);
   }
 
   protected edit(name: string, value: string): void {
@@ -243,7 +394,18 @@ export class ValidationPage {
       });
       if (version !== this.request) return;
       this.notice.set(result.statut === 'rejetee' ? 'Pièce rejetée.' : 'Pièce validée.');
-      await this.router.navigate(['/validations']);
+      this.decidedId.set(piece.id);
+      if (this.fromReceived) {
+        await this.router.navigate(['/pieces-recues'], {
+          queryParams: { piece: piece.id },
+          state: this.receivedState ?? undefined,
+        });
+      } else {
+        await this.router.navigate(['/validations'], {
+          queryParams: this.query(),
+          state: { validationTable: this.returnPosition },
+        });
+      }
     } catch (error) {
       if (version !== this.request) return;
       this.decisionError.set(
@@ -270,6 +432,10 @@ export class ValidationPage {
     if (url) URL.revokeObjectURL(url);
     this.original.set(null);
   }
+}
+
+function availableOptions(options: string[], selected: string): string[] {
+  return selected ? Array.from(new Set([...options, selected])) : [...options];
 }
 
 function displayValue(value: unknown): string {

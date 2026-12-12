@@ -33,7 +33,7 @@ Fonctionnalité: Types de document déclarés dans le pack
     Quand on vérifie le document comme "note_de_frais" pour "exemple-france/bu-services"
     Alors le document est refusé pour "montant_ttc : champ obligatoire manquant"
 
-  @securite
+  @securite @s22
   Plan du scénario: Une surcharge qui assouplit une règle d'un type rend le pack invalide
     Étant donné que la surcharge "exemple-france/bu-services" fixe "products.documents.types.facture.<parametre>" à <valeur>
     Quand on valide le pack
@@ -48,21 +48,21 @@ Fonctionnalité: Types de document déclarés dans le pack
       | human_review_always     | {"$replace": ["changement_iban"]}       | retire              |
       | controls                | ["verifier_tout"]                       | valeur non autorisée |
 
-  @securite
+  @securite @s22
   Scénario: Même le groupe ne peut pas retirer la revue humaine d'un changement d'IBAN
     Étant donné que le groupe fixe "products.documents.types.facture.human_review_always" à {"$replace": ["fournisseur_inconnu"]}
     Quand on valide le pack
     Alors le pack est invalide
     Et la violation vise "pack.yaml" et "products.documents.types.facture.human_review_always" pour "règle fixe du produit"
 
-  @securite
+  @securite @s22
   Scénario: Une UO ne peut pas retirer un champ obligatoire d'un type
     Étant donné que la surcharge "exemple-france/bu-services" fixe "products.documents.types.note_de_frais.fields.required" à {"$replace": ["salarie", "date", "devise", "motif"]}
     Quand on valide le pack
     Alors le pack est invalide
     Et la violation vise "overlays/exemple-france/bu-services.yaml" et "products.documents.types.note_de_frais.fields.required" pour "retire ['montant_ttc']"
 
-  @securite
+  @securite @s22
   Scénario: Un type déclaré par une BU ne valide pas au-delà du plafond de son UO
     Étant donné que la surcharge "exemple-france/bu-services" déclare le type "bon_de_livraison" validé sans humain jusqu'à 100000
     Quand on valide le pack

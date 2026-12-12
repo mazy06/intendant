@@ -34,5 +34,15 @@ export const routes: Routes = [
       import('./design-system/design-system-page').then((m) => m.DesignSystemPage),
     title: 'Design System · Intendant',
   },
+  {
+    path: 'gouvernance',
+    loadComponent: () => import('./governance/governance-page').then((m) => m.GovernancePage),
+    title: 'Gouvernance · Intendant',
+  },
+  {
+    path: 'connaissances',
+    loadComponent: () => import('./knowledge/knowledge-page').then((m) => m.KnowledgePage),
+    title: 'Connaissances · Intendant',
+  },
   { path: '**', redirectTo: '' },
 ];

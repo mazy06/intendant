@@ -1,0 +1,2 @@
+bucket = "intendant-state-example-123456789012"
+key    = "demo/terraform.tfstate"

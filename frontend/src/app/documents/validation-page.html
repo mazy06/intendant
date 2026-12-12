@@ -1,14 +1,91 @@
-@if (id()) {
-  <a mat-button routerLink="/validations">Retour aux validations</a>
+@if (id() && !fromReceived) {
+  <a
+    class="validation-back"
+    mat-button
+    routerLink="/validations"
+    [queryParams]="query()"
+    [state]="{ validationTable: returnPosition }"
+  >
+    ← Retour aux validations
+  </a>
 }
-<header class="ui-page-heading">
-  <h1 #heading tabindex="-1">
-    {{ detail()?.reference ?? (id() ? 'Valider une pièce' : 'Validations') }}
-  </h1>
-  @if (detail(); as piece) {
-    <p>{{ piece.uo }} · {{ piece.type_document }}</p>
-  }
+<header class="ui-page-heading ui-page-heading-with-actions">
+  <div>
+    <div class="validation-title">
+      <h1 #heading tabindex="-1">
+        {{ detail()?.reference ?? (id() ? 'Valider une pièce' : 'Validations') }}
+      </h1>
+      @if (detail()) {
+        <span class="ui-status ui-status-warning">En attente de validation</span>
+      }
+    </div>
+    @if (detail(); as piece) {
+      <p>{{ piece.type_document.replaceAll('_', ' ') }} · {{ piece.uo }}</p>
+    } @else if (!id()) {
+      <p>Relisez les pièces qui nécessitent une décision avant la suite du traitement.</p>
+    }
+  </div>
+  <div class="ui-page-actions">
+    <a
+      matButton="tonal"
+      routerLink="/pieces-recues"
+      [queryParams]="id() ? { piece: id() } : null"
+      [state]="receivedState ?? undefined"
+      >{{
+        fromReceived
+          ? 'Retour à la pièce reçue'
+          : id()
+            ? 'Voir dans Pièces reçues'
+            : 'Voir les pièces reçues'
+      }}</a
+    >
+    @if (!id()) {
+      <app-ui-reset-filters [disabled]="!hasFilters()" (resetRequested)="resetFilters()" />
+    }
+  </div>
 </header>
+
+@if (!id()) {
+  <div class="ui-view-filters validation-filters" role="group" aria-label="Filtrer les validations">
+    <app-ui-search-field
+      fieldId="validation-reference"
+      label="Rechercher par référence"
+      [maxLength]="256"
+      [value]="reference()"
+      (valueChange)="search($event)"
+    />
+    <div class="ui-field">
+      <span class="ui-field-label" id="validation-unit-label">Unité organisationnelle</span>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-select
+          aria-labelledby="validation-unit-label"
+          [value]="unit()"
+          (selectionChange)="selectFilter('uo', $event.value)"
+        >
+          <mat-option value="">Toutes les unités</mat-option>
+          @for (option of unitOptions(); track option) {
+            <mat-option [value]="option">{{ option }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+    <div class="ui-field">
+      <span class="ui-field-label" id="validation-reason-label">Motif de revue</span>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-select
+          aria-labelledby="validation-reason-label"
+          [value]="reviewReason()"
+          (selectionChange)="selectFilter('motif', $event.value)"
+        >
+          <mat-option value="">Tous les motifs</mat-option>
+          @for (option of reasonOptions(); track option) {
+            <mat-option [value]="option">{{ reason(option) }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+  </div>
+}
 
 @if (loading()) {
   <app-ui-view-state kind="loading" message="Chargement des validations…" />
@@ -21,52 +98,6 @@
   />
 } @else if (detail(); as piece) {
   <div class="validation-layout">
-    <section aria-label="Pièce originale" class="validation-original">
-      @switch (piece.type_mime) {
-        @case ('application/pdf') {
-          <app-received-pdf-preview
-            [pieceId]="piece.id"
-            [range]="piece.plage_pdf ?? null"
-            [highlights]="highlights()"
-            [focusPage]="focusPage()"
-          />
-        }
-        @case ('application/xml') {
-          <app-received-xml-preview [pieceId]="piece.id" />
-        }
-        @default {
-          @if (original(); as url) {
-            @if (piece.type_mime === 'image/png' || piece.type_mime === 'image/jpeg') {
-              <div class="validation-image">
-                <img
-                  #scan
-                  [src]="url"
-                  alt="Image de la pièce originale"
-                  (load)="measureImage(scan)"
-                />
-                @for (mark of imageMarks(); track $index) {
-                  <span
-                    class="validation-mark"
-                    aria-hidden="true"
-                    [style.left.%]="mark.left"
-                    [style.top.%]="mark.top"
-                    [style.width.%]="mark.width"
-                    [style.height.%]="mark.height"
-                  ></span>
-                }
-              </div>
-            } @else {
-              <a matButton="tonal" [href]="url" download="piece-originale.tiff"
-                >Télécharger le TIFF</a
-              >
-            }
-          } @else if (originalError()) {
-            <app-ui-alert tone="warning">L’original est momentanément indisponible.</app-ui-alert>
-          }
-        }
-      }
-    </section>
-
     <section aria-labelledby="validation-fields" class="ui-panel validation-fields">
       <h2 id="validation-fields">Champs à vérifier</h2>
       <ul class="validation-motifs" aria-label="Motifs de revue">
@@ -133,43 +164,151 @@
         </button>
       </div>
     </section>
+
+    <section aria-labelledby="validation-original" class="validation-original">
+      <h2 id="validation-original">Pièce originale</h2>
+      @switch (piece.type_mime) {
+        @case ('application/pdf') {
+          <app-received-pdf-preview
+            [pieceId]="piece.id"
+            [range]="piece.plage_pdf ?? null"
+            [highlights]="highlights()"
+            [focusPage]="focusPage()"
+          />
+        }
+        @case ('application/xml') {
+          <app-received-xml-preview [pieceId]="piece.id" />
+        }
+        @default {
+          @if (original(); as url) {
+            @if (piece.type_mime === 'image/png' || piece.type_mime === 'image/jpeg') {
+              <div class="validation-image">
+                <img
+                  #scan
+                  [src]="url"
+                  alt="Image de la pièce originale"
+                  (load)="measureImage(scan)"
+                />
+                @for (mark of imageMarks(); track $index) {
+                  <span
+                    class="validation-mark"
+                    aria-hidden="true"
+                    [style.left.%]="mark.left"
+                    [style.top.%]="mark.top"
+                    [style.width.%]="mark.width"
+                    [style.height.%]="mark.height"
+                  ></span>
+                }
+              </div>
+            } @else {
+              <a matButton="tonal" [href]="url" download="piece-originale.tiff"
+                >Télécharger le TIFF</a
+              >
+            }
+          } @else if (originalError()) {
+            <app-ui-alert tone="warning">L’original est momentanément indisponible.</app-ui-alert>
+          }
+        }
+      }
+    </section>
   </div>
 } @else if (queue(); as result) {
   @if (notice()) {
-    <app-ui-alert tone="success">{{ notice() }}</app-ui-alert>
+    <div class="validation-notice">
+      <app-ui-alert tone="success">{{ notice() }}</app-ui-alert>
+      <a matButton="tonal" routerLink="/pieces-recues" [queryParams]="{ piece: decidedId() }">
+        Suivre la pièce reçue
+      </a>
+    </div>
   }
-  @if (result.pieces.length) {
-    <ul class="validation-queue">
-      @for (piece of result.pieces; track piece.id) {
-        <li>
-          <a mat-button [routerLink]="['/validations', piece.id]">{{ piece.reference }}</a>
-          <span>{{ piece.uo }} · {{ piece.type_document }}</span>
-          @if (piece.motifs[0]; as motif) {
-            <span class="ui-status ui-status-warning">{{ reason(motif) }}</span>
-          }
-        </li>
-      }
-    </ul>
-  } @else {
-    <app-ui-view-state
-      kind="empty"
-      message="Aucune pièce à valider dans vos unités pour le moment."
-    />
-  }
-  @if (page() > 1 || result.page_suivante) {
-    <nav class="validation-actions" aria-label="Pagination des validations">
-      <button mat-button type="button" [disabled]="page() === 1" (click)="load(page() - 1)">
-        Précédente
-      </button>
-      <span role="status">Page {{ page() }}</span>
-      <button
-        mat-button
-        type="button"
-        [disabled]="!result.page_suivante"
-        (click)="load(page() + 1)"
+  <section class="ui-panel validation-queue" aria-labelledby="queue-title">
+    <header class="validation-queue-heading">
+      <h2 id="queue-title">Pièces à valider</h2>
+      <span role="status">
+        {{ result.pieces.length }}
+        {{ result.pieces.length === 1 ? 'pièce affichée' : 'pièces affichées' }}
+      </span>
+    </header>
+    <div
+      #tableScroll
+      class="ui-table-scroll"
+      tabindex="0"
+      role="region"
+      aria-label="Table des validations"
+      (scroll)="rememberTableScroll(tableScroll)"
+    >
+      <table
+        mat-table
+        [dataSource]="result.pieces"
+        class="ui-data-table"
+        aria-labelledby="queue-title"
       >
-        Suivante
-      </button>
-    </nav>
-  }
+        <ng-container matColumnDef="document">
+          <th mat-header-cell *matHeaderCellDef scope="col">Pièce</th>
+          <td mat-cell *matCellDef="let piece">
+            <a
+              class="validation-document"
+              [routerLink]="['/validations', piece.id]"
+              [queryParams]="query()"
+              [attr.data-piece-id]="piece.id"
+              [state]="tableState(piece.id)"
+              (click)="rememberTable(piece.id)"
+            >
+              <svg viewBox="0 0 18 18" aria-hidden="true">
+                <path d="M5 2.75h5l3 3v9.5H5zM10 2.75v3h3M7 9h4m-4 3h4" />
+              </svg>
+              <span>
+                <span class="validation-reference">{{ piece.reference }}</span>
+                <span class="validation-kind">{{ piece.type_document.replaceAll('_', ' ') }}</span>
+              </span>
+            </a>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="unit">
+          <th mat-header-cell *matHeaderCellDef scope="col">Unité organisationnelle</th>
+          <td mat-cell *matCellDef="let piece" class="validation-unit">{{ piece.uo }}</td>
+        </ng-container>
+        <ng-container matColumnDef="reasons">
+          <th mat-header-cell *matHeaderCellDef scope="col">Motifs de revue</th>
+          <td mat-cell *matCellDef="let piece">
+            <ul class="validation-motifs" aria-label="Motifs de revue">
+              @for (motif of piece.motifs; track motif) {
+                <li class="ui-status ui-status-warning">{{ reason(motif) }}</li>
+              }
+            </ul>
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns"></tr>
+      </table>
+      @if (!result.pieces.length) {
+        <app-ui-view-state
+          [embedded]="true"
+          [kind]="hasFilters() ? 'no-results' : 'empty'"
+          [message]="
+            hasFilters()
+              ? 'Aucune pièce ne correspond à ces filtres.'
+              : 'Aucune pièce à valider dans vos unités pour le moment.'
+          "
+        />
+      }
+      <div class="validation-table-fill" aria-hidden="true"></div>
+    </div>
+  </section>
+  <nav class="validation-actions" aria-label="Pagination des validations">
+    <button mat-button type="button" [disabled]="page() === 1" (click)="load(page() - 1)">
+      Précédente
+    </button>
+    <span class="validation-pagination-summary" role="status">
+      <span
+        >{{ result.total_pieces }} {{ result.total_pieces > 1 ? 'pièces' : 'pièce' }} au total</span
+      >
+      <span>{{
+        result.total_pages ? 'Page ' + page() + ' sur ' + result.total_pages : '0 page'
+      }}</span>
+    </span>
+    <button mat-button type="button" [disabled]="!result.page_suivante" (click)="load(page() + 1)">
+      Suivante
+    </button>
+  </nav>
 }

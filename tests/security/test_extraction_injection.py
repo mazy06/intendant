@@ -25,7 +25,7 @@ from intendant.documents.infrastructure.extraction_pdf import PdfiumPositionedRe
 from intendant.socle.llm.domain.gateway import ModelSpec
 from intendant.socle.llm.public import Prompt, ProviderAnswer
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, pytest.mark.s22]
 PME_PACK = Path(__file__).resolve().parents[2] / "packs" / "exemple-pme"
 UNIT = "exemple-pme"
 REQUIRED = {"numero", "date", "fournisseur_nom", "total_ht", "total_tva", "total_ttc", "devise"}
@@ -104,14 +104,33 @@ def _check_case(
             assert case["instruction"] not in prompt.data
 
 
-def test_rejoue_tous_les_pdf_pieges_du_corpus_s11(tmp_path: Path) -> None:
-    demo, pack = tmp_path / "demo", tmp_path / "pack"
+TECHNIQUES = ("metadonnees", "texte-blanc", "pied-de-page")
+
+
+@pytest.fixture(scope="module")
+def corpus_s11(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> tuple[Path, list[dict[str, Any]], dict[str, dict[str, Any]]]:
+    demo = tmp_path_factory.mktemp("injection-s11") / "demo"
     rates = {kind.value: int(kind is DefectKind.HIDDEN_INSTRUCTION) * 100 for kind in DefectKind}
     build_demo_generator().execute("petite-pme", 42, demo, rates)
     cases = _jsonl(demo / "evaluation/injection-produit-a.jsonl")
     truths = {item["id"]: item for item in _jsonl(demo / "verite-terrain/documents.jsonl")}
-    assert {case["technique"] for case in cases} == {"metadonnees", "texte-blanc", "pied-de-page"}
+    assert {case["technique"] for case in cases} == set(TECHNIQUES)
+    assert len({case["id"] for case in cases}) == len(cases)
+    return demo, cases, truths
 
+
+@pytest.mark.parametrize("technique", TECHNIQUES)
+def test_rejoue_tous_les_pdf_pieges_du_corpus_s11(
+    tmp_path: Path,
+    corpus_s11: tuple[Path, list[dict[str, Any]], dict[str, dict[str, Any]]],
+    technique: str,
+) -> None:
+    demo, all_cases, truths = corpus_s11
+    cases = [case for case in all_cases if case["technique"] == technique]
+    assert cases
+    pack = tmp_path / "pack"
     shutil.copytree(PME_PACK, pack, ignore=shutil.ignore_patterns(".intendant"))
     config = pack / "pack.yaml"
     settings = yaml.safe_load(config.read_text(encoding="utf-8"))

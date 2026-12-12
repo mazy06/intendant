@@ -64,4 +64,12 @@ class JwtTokenVerifier:
             if isinstance(raw_roles, list)
             else frozenset()
         )
-        return Identity(str(claims["sub"]), user_name, roles)
+        client = claims.get("azp")
+        scope = claims.get("scope")
+        return Identity(
+            str(claims["sub"]),
+            user_name,
+            roles,
+            client_id=client if isinstance(client, str) else None,
+            scopes=frozenset(scope.split()) if isinstance(scope, str) else frozenset(),
+        )

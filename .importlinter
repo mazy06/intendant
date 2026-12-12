@@ -18,7 +18,9 @@ layers =
     domain
 containers =
     intendant.demo
+    intendant.connaissances
     intendant.documents
+    intendant.gouvernance
     intendant.organisation
     intendant.socle.audit
     intendant.socle.llm
@@ -31,7 +33,9 @@ name = Les entrypoints reçoivent les adaptateurs par injection, sans importer l
 type = forbidden
 source_modules =
     intendant.demo.entrypoints
+    intendant.connaissances.entrypoints
     intendant.documents.entrypoints
+    intendant.gouvernance.entrypoints
     intendant.organisation.entrypoints
     intendant.socle.audit.entrypoints
     intendant.socle.llm.entrypoints
@@ -40,7 +44,9 @@ source_modules =
     intendant.socle.identite.entrypoints
 forbidden_modules =
     intendant.demo.infrastructure
+    intendant.connaissances.infrastructure
     intendant.documents.infrastructure
+    intendant.gouvernance.infrastructure
     intendant.organisation.infrastructure
     intendant.socle.audit.infrastructure
     intendant.socle.llm.infrastructure
@@ -54,7 +60,9 @@ name = Le domaine ne dépend d'aucun framework ni du socle technique
 type = forbidden
 source_modules =
     intendant.demo.domain
+    intendant.connaissances.domain
     intendant.documents.domain
+    intendant.gouvernance.domain
     intendant.organisation.domain
     intendant.shared_kernel
 forbidden_modules =
@@ -79,7 +87,9 @@ name = La couche application ne dépend pas des frameworks d'infrastructure
 type = forbidden
 source_modules =
     intendant.demo.application
+    intendant.connaissances.application
     intendant.documents.application
+    intendant.gouvernance.application
     intendant.organisation.application
 forbidden_modules =
     intendant.socle
@@ -103,6 +113,7 @@ source_modules =
     intendant.shared_kernel
 forbidden_modules =
     intendant.organisation
+    intendant.connaissances
     intendant.documents
     intendant.socle
     intendant.bootstrap
@@ -112,6 +123,7 @@ name = Personne n'importe la racine de composition
 type = forbidden
 source_modules =
     intendant.demo
+    intendant.connaissances
     intendant.documents
     intendant.organisation
     intendant.socle
@@ -145,6 +157,7 @@ type = forbidden
 source_modules =
     intendant.socle
 forbidden_modules =
+    intendant.connaissances
     intendant.documents
     intendant.organisation
 
@@ -167,6 +180,7 @@ forbidden_modules =
 name = Les contextes métier tracent via le port Tracer, sans importer OpenTelemetry
 type = forbidden
 source_modules =
+    intendant.connaissances
     intendant.documents
     intendant.organisation
 forbidden_modules =
@@ -182,6 +196,8 @@ source_modules =
 forbidden_modules =
     anthropic
     openai
+    boto3
+    botocore
     httpx
     urllib
     opentelemetry
@@ -203,6 +219,8 @@ source_modules =
 forbidden_modules =
     anthropic
     openai
+    boto3
+    botocore
 ; La racine de composition instancie les adaptateurs : seul l'import direct est interdit.
 allow_indirect_imports = True
 
@@ -276,6 +294,7 @@ allow_indirect_imports = True
 name = Le générateur de démonstration est un outil : ni les contextes métier ni le socle ne l'importent
 type = forbidden
 source_modules =
+    intendant.connaissances
     intendant.documents
     intendant.organisation
     intendant.socle

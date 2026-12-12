@@ -30,7 +30,14 @@ from intendant.organisation.domain.configuration import (
     EffectiveConfiguration,
     Resolution,
 )
-from intendant.organisation.domain.directory import DirectoryImportError, Member
+from intendant.organisation.domain.directory import (
+    Directory,
+    DirectoryExport,
+    DirectoryImportError,
+    GroupMapping,
+    Member,
+    build_directory,
+)
 from intendant.organisation.domain.org_unit import InvalidOrgUnitPathError, OrgUnitPath
 from intendant.organisation.domain.secrets import RuntimeConfiguration, SecretValue
 
@@ -39,11 +46,14 @@ __all__ = [
     "AuditTrail",
     "AuditUnavailableError",
     "ConfigViolation",
+    "Directory",
+    "DirectoryExport",
     "DirectoryImportError",
     "DirectoryNotImportedError",
     "DirectoryQueries",
     "DirectorySource",
     "EffectiveConfiguration",
+    "GroupMapping",
     "ImportDirectory",
     "ImportReport",
     "InvalidOrgUnitPathError",
@@ -66,4 +76,5 @@ __all__ = [
     "UnknownMemberError",
     "UnknownOrgUnitError",
     "ValidatePack",
+    "build_directory",
 ]

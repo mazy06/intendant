@@ -22,6 +22,7 @@ from intendant.demo.public import ErpInjector, GenerateDemoGroup, InjectDemoGrou
 from intendant.documents.application.drafts import DRAFT_RETRY, DRAFT_STEP
 from intendant.documents.application.ingestion import (
     DOCUMENT_WORKFLOW,
+    GOVERNANCE_WAIT_PREFIX,
     OPTIONAL_INPUTS,
     RECORD_STEP,
     WAIT_STEP,
@@ -47,6 +48,7 @@ from intendant.documents.public import (
     Next,
     document_reference_matches,
 )
+from intendant.gouvernance.infrastructure.switches import Switches
 from intendant.organisation.infrastructure.approval_policy import PackApprovalPolicy
 from intendant.organisation.infrastructure.audit import SocleAuditTrail
 from intendant.organisation.infrastructure.directory import (
@@ -76,7 +78,12 @@ from intendant.socle.audit.infrastructure.jsonl_log import JsonlAuditLog, System
 from intendant.socle.audit.public import AuditRecorder, VerifyAuditLog
 from intendant.socle.llm.infrastructure.catalog import YamlModelCatalog
 from intendant.socle.llm.infrastructure.ledger import JsonlCostLedger
-from intendant.socle.llm.public import LlmGateway, LlmProvider, MonthlySpending
+from intendant.socle.llm.public import (
+    CompletionPausedError,
+    LlmGateway,
+    LlmProvider,
+    MonthlySpending,
+)
 from intendant.socle.observabilite.tracing import OtelTracer, configure_tracing
 from intendant.socle.orchestration.public import (
     GetRun,
@@ -167,36 +174,17 @@ def build_llm_gateway(
     tracer_provider: TracerProvider | None = None,
     provider: LlmProvider | None = None,
 ) -> LlmGateway:
-    """`provider` : fournisseur imposé (tests) ; sinon `INTENDANT_LLM_SIMULATION=1` pour une
-    démonstration sans clé, ou les vrais fournisseurs du catalogue."""
-    # Imports différés : le SDK Anthropic coûte ~1,5 s au démarrage de chaque commande.
-    from intendant.socle.llm.infrastructure.providers import (  # noqa: PLC0415
-        AnthropicProvider,
-        OpenAICompatibleProvider,
-        ProviderRouter,
-        SimulatedProvider,
-    )
-
+    """Construit la passerelle sans contacter le fournisseur."""
     env = os.environ if environ is None else environ
     otel = tracer_provider if tracer_provider is not None else _tracer_provider(env)
     actor = audit_actor(env)
     catalog = YamlModelCatalog(_MODEL_CATALOG)
-    if provider is None:
-        provider = (
-            SimulatedProvider()
-            if env.get("INTENDANT_LLM_SIMULATION") == "1"
-            else ProviderRouter(
-                {
-                    "anthropic": AnthropicProvider(),
-                    "openai_compatible": OpenAICompatibleProvider(catalog.endpoints, env),
-                }
-            )
-        )
     services = build_pack_services(pack_dir, env, otel)
+    switches = Switches(pack_dir)
     return LlmGateway(
         policies=PackLlmPolicy(services.resolve),
         catalog=catalog,
-        provider=provider,
+        provider=provider if provider is not None else _llm_provider(catalog, env),
         ledger=JsonlCostLedger(pack_dir / COST_LEDGER),
         audit=AuditRecorder(
             JsonlAuditLog(pack_dir / AUDIT_LOG), SystemClock(), actor, ORGANISATION_PRODUCT
@@ -204,6 +192,32 @@ def build_llm_gateway(
         tracer=OtelTracer(otel, product=ORGANISATION_PRODUCT),
         clock=SystemClock(),
         actor=actor,
+        paused=lambda req: (
+            req.product == "documents" and switches.paused(req.org_unit, f"{req.task}_llm")
+        ),
+    )
+
+
+def _llm_provider(catalog: YamlModelCatalog, env: Mapping[str, str]) -> LlmProvider:
+    # Imports différés : les SDK n'interviennent pas dans les autres commandes.
+    from intendant.socle.llm.infrastructure.bedrock import BedrockProvider  # noqa: PLC0415
+    from intendant.socle.llm.infrastructure.providers import (  # noqa: PLC0415
+        AnthropicProvider,
+        OpenAICompatibleProvider,
+        ProviderRouter,
+        SimulatedProvider,
+    )
+
+    if env.get("INTENDANT_LLM_PROFILE") == "bedrock-demo":
+        return ProviderRouter({"bedrock": BedrockProvider()})
+    if env.get("INTENDANT_LLM_SIMULATION") == "1":
+        return SimulatedProvider()
+    return ProviderRouter(
+        {
+            "anthropic": AnthropicProvider(),
+            "openai_compatible": OpenAICompatibleProvider(catalog.endpoints, env),
+            "bedrock": BedrockProvider(),
+        }
     )
 
 
@@ -251,7 +265,13 @@ def build_workflow_services(
                 following=(controles, decision, action),
                 review_waits=(VALIDATION_WAIT_STEP, CONTROLS_REVIEW_STEP),
                 review_followup=DRAFT_STEP,
-                retries={DRAFT_RETRY: DRAFT_STEP},
+                retries={
+                    DRAFT_RETRY: DRAFT_STEP,
+                    **{
+                        GOVERNANCE_WAIT_PREFIX + step.name: step.name
+                        for step in (lecture, extraction, controles, decision)
+                    },
+                },
             ),
         },
         StepJournal(audit, tracer),
@@ -275,7 +295,7 @@ def build_workflow_services(
     )
 
 
-def _document_steps(
+def _document_steps(  # noqa: C901, PLR0915 (composition des étapes du produit)
     pack_dir: Path, env: Mapping[str, str], otel: TracerProvider
 ) -> tuple[ProductStep, ProductStep, ProductStep, ProductStep, ProductStep]:
     """Les étapes produit délèguent le traitement au contexte documents."""
@@ -298,6 +318,8 @@ def _document_steps(
     controls = build_document_controls(pack_dir, env)
     validation = build_document_validation(pack_dir, env)
     tracer = OtelTracer(otel, product="documents")
+    switches = Switches(pack_dir)
+
     destinations = {
         Next.CONTROLS: CONTROLS_STEP,
         Next.EXTRACTION: EXTRACTION_STEP,
@@ -335,11 +357,28 @@ def _document_steps(
         )
         return StepResult("en_attente", wait, data, versioned_review=True)
 
+    def gated(step: ProductStep, tool: str = "produit") -> ProductStep:
+        wait = GOVERNANCE_WAIT_PREFIX + step.name
+
+        def run(unit: str, inputs: Mapping[str, str], previous: Mapping[str, Any]) -> StepResult:
+            if not switches.paused(unit, tool):
+                try:
+                    return step.run(unit, inputs, previous)
+                except CompletionPausedError:
+                    # La pause LLM a pu être activée après le début de l'étape.
+                    pass
+            return StepResult("arret_gouvernance", wait, previous)
+
+        return ProductStep(step.name, run, (*step.waits, wait))
+
     return (
-        ProductStep(EINVOICE_STEP, read, (CONTROLS_WAIT_STEP,)),
-        ProductStep(EXTRACTION_STEP, extract, (CONTROLS_WAIT_STEP, LOT_REVIEW_STEP)),
-        ProductStep(CONTROLS_STEP, check),
-        ProductStep(DECISION_STEP, decide, (VALIDATION_WAIT_STEP, CONTROLS_REVIEW_STEP)),
+        gated(ProductStep(EINVOICE_STEP, read, (CONTROLS_WAIT_STEP,))),
+        gated(ProductStep(EXTRACTION_STEP, extract, (CONTROLS_WAIT_STEP, LOT_REVIEW_STEP))),
+        gated(ProductStep(CONTROLS_STEP, check)),
+        gated(
+            ProductStep(DECISION_STEP, decide, (VALIDATION_WAIT_STEP, CONTROLS_REVIEW_STEP)),
+            "validation",
+        ),
         draft_step(pack_dir, env, tracer),
     )
 

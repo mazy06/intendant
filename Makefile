@@ -1,5 +1,13 @@
 # Makefile — commandes qualité de la plateforme.
-.PHONY: install fmt lint type arch test test-all cov reports sonar audit bench einvoices check check-front api-client openapi up up-langfuse down
+.PHONY: install fmt lint type arch test test-all cov reports sonar audit bench einvoices eval-documents securite-documents check check-front api-client openapi up up-langfuse down demo-local
+.PHONY: eval-connaissances
+
+demo-local:
+	docker compose --profile documents up --build --wait --wait-timeout 240 web documents-s3
+	docker compose --profile documents up -d documents-worker greenmail
+	docker compose --profile documents exec -T documents-worker sh -ec \
+		'. /run/demo/documents.env; unset ODOO_FR_URL ERPNEXT_DE_URL; exec python - /app/packs/exemple-groupe' \
+		< scripts/charger_demo_documents.py
 
 install:
 	uv sync --all-extras
@@ -45,6 +53,18 @@ einvoices:
 	uv run intendant demo generate --profile eti-standard --seed 42 --out .cache/demo-kosit
 	scripts/valider-factures-electroniques.sh .cache/demo-kosit
 
+eval-documents:
+	mkdir -p reports
+	uv run intendant eval run --pack exemple-groupe --produit documents --rapport reports/evaluation-documents.json
+
+eval-connaissances:
+	uv run python scripts/evaluer_connaissances.py --rapport reports/evaluation-connaissances.json
+
+securite-documents:
+	mkdir -p reports
+	uv run pytest -m s22 --strict-markers -o xfail_strict=true --junitxml=reports/securite-documents.xml
+	uv run python scripts/rapport_qualite.py --securite reports/securite-documents.xml
+
 reports:
 	mkdir -p reports
 	uv run ruff check src tests --output-format json --output-file reports/ruff.json || true
@@ -84,5 +104,5 @@ check-front: api-client
 	cd frontend && npm audit --audit-level=high
 
 # Ordre : du plus rapide au plus lent, arrêt au premier échec.
-check: lint type arch cov audit check-front
+check: lint type arch eval-documents eval-connaissances cov audit check-front
 	@echo "Tous les contrôles bloquants sont passés."

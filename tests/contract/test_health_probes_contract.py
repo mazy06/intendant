@@ -54,6 +54,17 @@ def test_redis_answering_pong_is_available() -> None:
         assert RedisProbe.from_url(f"redis://127.0.0.1:{port}").check()
 
 
+@pytest.mark.parametrize(("reply", "available"), [(b"+OK\r\n", True), (b"-WRONGPASS\r\n", False)])
+def test_redis_probe_authenticates_with_the_credentials_in_the_url(
+    reply: bytes, *, available: bool
+) -> None:
+    auth = b"*3\r\n$4\r\nAUTH\r\n$5\r\nprobe\r\n$10\r\npass@local\r\n"
+    with line_server(b"+PONG\r\n", authentication=(auth, reply)) as port:
+        probe = RedisProbe.from_url(f"redis://probe:pass%40local@127.0.0.1:{port}", timeout=0.2)
+        assert "pass@local" not in repr(probe)
+        assert probe.check() is available
+
+
 @pytest.mark.parametrize("answer", [b"-NOAUTH Authentication required.\r\n", b""])
 def test_redis_refusing_ping_is_unavailable(answer: bytes) -> None:
     with line_server(answer) as port:

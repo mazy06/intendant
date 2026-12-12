@@ -1,0 +1,26 @@
+{
+  "seuil": "0.95",
+  "tolerance_regression": "0.02",
+  "groupes": {
+    "global": {
+      "reussis": 13,
+      "total": 13
+    },
+    "langue:fr": {
+      "reussis": 6,
+      "total": 6
+    },
+    "langue:de": {
+      "reussis": 7,
+      "total": 7
+    },
+    "uo:exemple-france/bu-services": {
+      "reussis": 6,
+      "total": 6
+    },
+    "uo:exemple-deutschland/bu-equipements": {
+      "reussis": 7,
+      "total": 7
+    }
+  }
+}

@@ -1,6 +1,142 @@
 {
   "components": {
     "schemas": {
+      "ActionErpPiece": {
+        "properties": {
+          "destination": {
+            "anyOf": [
+              {
+                "enum": [
+                  "odoo",
+                  "erpnext",
+                  "csv"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination"
+          },
+          "lien": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lien"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "statut": {
+            "enum": [
+              "brouillon_cree",
+              "csv_exporte",
+              "a_reprendre"
+            ],
+            "title": "Statut",
+            "type": "string"
+          }
+        },
+        "required": [
+          "statut"
+        ],
+        "title": "ActionErpPiece",
+        "type": "object"
+      },
+      "Answer": {
+        "properties": {
+          "citations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language",
+          "text"
+        ],
+        "title": "Answer",
+        "type": "object"
+      },
+      "Citation": {
+        "properties": {
+          "document": {
+            "title": "Document",
+            "type": "string"
+          },
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document",
+          "title",
+          "path",
+          "language",
+          "start",
+          "end",
+          "excerpt"
+        ],
+        "title": "Citation",
+        "type": "object"
+      },
       "ConfigurationEffective": {
         "properties": {
           "parametres": {
@@ -80,6 +216,61 @@
         "title": "Dependance",
         "type": "object"
       },
+      "DraftDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "approuver",
+              "refuser"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "decision"
+        ],
+        "title": "DraftDecision",
+        "type": "object"
+      },
+      "DraftRequest": {
+        "properties": {
+          "statut": {
+            "enum": [
+              "en_attente_validation",
+              "autorisee",
+              "refusee",
+              "brouillon_cree",
+              "csv_exporte",
+              "a_reprendre"
+            ],
+            "title": "Statut",
+            "type": "string"
+          },
+          "uo": {
+            "title": "Uo",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "uo",
+          "version",
+          "statut"
+        ],
+        "title": "DraftRequest",
+        "type": "object"
+      },
       "EtapePiece": {
         "properties": {
           "code": {
@@ -112,6 +303,74 @@
         "title": "EtapePiece",
         "type": "object"
       },
+      "GovernanceJournal": {
+        "properties": {
+          "chaine_verifiee": {
+            "title": "Chaine Verifiee",
+            "type": "boolean"
+          },
+          "evenements": {
+            "items": {
+              "$ref": "#/components/schemas/JournalEvent"
+            },
+            "title": "Evenements",
+            "type": "array"
+          },
+          "suite": {
+            "title": "Suite",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "chaine_verifiee",
+          "evenements",
+          "suite"
+        ],
+        "title": "GovernanceJournal",
+        "type": "object"
+      },
+      "GovernanceSwitches": {
+        "properties": {
+          "modifiable": {
+            "title": "Modifiable",
+            "type": "boolean"
+          },
+          "outils": {
+            "items": {
+              "$ref": "#/components/schemas/ToolStatus"
+            },
+            "title": "Outils",
+            "type": "array"
+          }
+        },
+        "required": [
+          "modifiable",
+          "outils"
+        ],
+        "title": "GovernanceSwitches",
+        "type": "object"
+      },
+      "GovernanceUnits": {
+        "properties": {
+          "mois": {
+            "title": "Mois",
+            "type": "string"
+          },
+          "unites": {
+            "items": {
+              "$ref": "#/components/schemas/UnitCost"
+            },
+            "title": "Unites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mois",
+          "unites"
+        ],
+        "title": "GovernanceUnits",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -125,7 +384,112 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "JournalEvent": {
+        "properties": {
+          "acteur": {
+            "title": "Acteur",
+            "type": "string"
+          },
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "horodatage": {
+            "format": "date-time",
+            "title": "Horodatage",
+            "type": "string"
+          },
+          "produit": {
+            "title": "Produit",
+            "type": "string"
+          },
+          "ressource": {
+            "title": "Ressource",
+            "type": "string"
+          },
+          "resultat": {
+            "title": "Resultat",
+            "type": "string"
+          },
+          "uo": {
+            "title": "Uo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "horodatage",
+          "acteur",
+          "uo",
+          "produit",
+          "action",
+          "resultat",
+          "ressource"
+        ],
+        "title": "JournalEvent",
+        "type": "object"
+      },
       "JsonValue": {},
+      "KnowledgeFeedback": {
+        "properties": {
+          "reponse_id": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Reponse Id",
+            "type": "string"
+          },
+          "utile": {
+            "title": "Utile",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reponse_id",
+          "utile"
+        ],
+        "title": "KnowledgeFeedback",
+        "type": "object"
+      },
+      "KnowledgeQuestion": {
+        "properties": {
+          "langue": {
+            "default": "fr",
+            "enum": [
+              "fr",
+              "de"
+            ],
+            "title": "Langue",
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 420,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "KnowledgeQuestion",
+        "type": "object"
+      },
+      "KnowledgeReply": {
+        "properties": {
+          "reponse": {
+            "$ref": "#/components/schemas/Answer"
+          },
+          "reponse_id": {
+            "title": "Reponse Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reponse_id",
+          "reponse"
+        ],
+        "title": "KnowledgeReply",
+        "type": "object"
+      },
       "Parametre": {
         "properties": {
           "chemin": {
@@ -184,12 +548,32 @@
       },
       "PieceRecue": {
         "properties": {
+          "action_erp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionErpPiece"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "controles": {
             "items": {
               "$ref": "#/components/schemas/ControlePiece"
             },
             "title": "Controles",
             "type": "array"
+          },
+          "demande_brouillon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "etapes": {
             "items": {
@@ -287,6 +671,11 @@
               }
             ],
             "title": "Validation"
+          },
+          "validation_accessible": {
+            "default": false,
+            "title": "Validation Accessible",
+            "type": "boolean"
           }
         },
         "required": [
@@ -314,6 +703,13 @@
               "$ref": "#/components/schemas/PieceRecue"
             },
             "title": "Pieces",
+            "type": "array"
+          },
+          "unites": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unites",
             "type": "array"
           }
         },
@@ -420,6 +816,118 @@
           "dependances"
         ],
         "title": "Sante",
+        "type": "object"
+      },
+      "SwitchChange": {
+        "additionalProperties": false,
+        "properties": {
+          "outil": {
+            "enum": [
+              "produit",
+              "releve",
+              "classification_llm",
+              "extraction_llm",
+              "validation",
+              "brouillon_erp",
+              "rechercher_factures",
+              "lire_facture",
+              "demander_brouillon"
+            ],
+            "title": "Outil",
+            "type": "string"
+          },
+          "suspendu": {
+            "title": "Suspendu",
+            "type": "boolean"
+          },
+          "uo": {
+            "maxLength": 512,
+            "title": "Uo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uo",
+          "outil",
+          "suspendu"
+        ],
+        "title": "SwitchChange",
+        "type": "object"
+      },
+      "ToolStatus": {
+        "properties": {
+          "effectif": {
+            "title": "Effectif",
+            "type": "boolean"
+          },
+          "origine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origine"
+          },
+          "outil": {
+            "enum": [
+              "produit",
+              "releve",
+              "classification_llm",
+              "extraction_llm",
+              "validation",
+              "brouillon_erp",
+              "rechercher_factures",
+              "lire_facture",
+              "demander_brouillon"
+            ],
+            "title": "Outil",
+            "type": "string"
+          },
+          "suspendu": {
+            "title": "Suspendu",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "outil",
+          "suspendu",
+          "effectif",
+          "origine"
+        ],
+        "title": "ToolStatus",
+        "type": "object"
+      },
+      "UnitCost": {
+        "properties": {
+          "cout_eur": {
+            "title": "Cout Eur",
+            "type": "string"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "uo": {
+            "title": "Uo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uo",
+          "parent",
+          "cout_eur"
+        ],
+        "title": "UnitCost",
         "type": "object"
       },
       "UnitesOrganisationnelles": {
@@ -575,6 +1083,30 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "ValidationFilters": {
+        "properties": {
+          "motifs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Motifs",
+            "type": "array"
+          },
+          "unites": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "unites",
+          "motifs"
+        ],
+        "title": "ValidationFilters",
+        "type": "object"
+      },
       "ValidationInput": {
         "additionalProperties": false,
         "properties": {
@@ -712,6 +1244,16 @@
       },
       "ValidationQueue": {
         "properties": {
+          "filtres": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValidationFilters"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "page_suivante": {
             "title": "Page Suivante",
             "type": "boolean"
@@ -722,11 +1264,21 @@
             },
             "title": "Pieces",
             "type": "array"
+          },
+          "total_pages": {
+            "title": "Total Pages",
+            "type": "integer"
+          },
+          "total_pieces": {
+            "title": "Total Pieces",
+            "type": "integer"
           }
         },
         "required": [
           "pieces",
-          "page_suivante"
+          "page_suivante",
+          "total_pieces",
+          "total_pages"
         ],
         "title": "ValidationQueue",
         "type": "object"
@@ -926,6 +1478,470 @@
         ]
       }
     },
+    "/v1/connaissances/reponses": {
+      "post": {
+        "operationId": "repondreConnaissances",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeReply"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Answer",
+        "tags": [
+          "connaissances"
+        ]
+      }
+    },
+    "/v1/connaissances/retours": {
+      "post": {
+        "operationId": "noterReponseConnaissances",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeFeedback"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Feedback",
+        "tags": [
+          "connaissances"
+        ]
+      }
+    },
+    "/v1/demandes-brouillon/{piece_id}": {
+      "get": {
+        "operationId": "lireDemandeBrouillon",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "pattern": "^document_recu-[0-9a-f]{32}(--[0-9a-f]{32})?$",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftRequest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/demandes-brouillon/{piece_id}/decision": {
+      "post": {
+        "operationId": "deciderDemandeBrouillon",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "pattern": "^document_recu-[0-9a-f]{32}(--[0-9a-f]{32})?$",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftRequest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/gouvernance/arret": {
+      "get": {
+        "operationId": "lireArretsGouvernance",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "uo",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "title": "Uo",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GovernanceSwitches"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Status",
+        "tags": [
+          "gouvernance"
+        ]
+      },
+      "put": {
+        "operationId": "modifierArretGouvernance",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwitchChange"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Administration de la gouvernance requise"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change",
+        "tags": [
+          "gouvernance"
+        ]
+      }
+    },
+    "/v1/gouvernance/audit": {
+      "get": {
+        "operationId": "lireJournalGouvernance",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "uo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uo"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GovernanceJournal"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Journal",
+        "tags": [
+          "gouvernance"
+        ]
+      }
+    },
+    "/v1/gouvernance/audit/export": {
+      "get": {
+        "operationId": "exporterJournalGouvernance",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "uo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export",
+        "tags": [
+          "gouvernance"
+        ]
+      }
+    },
+    "/v1/gouvernance/unites": {
+      "get": {
+        "operationId": "listerUnitesGouvernance",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "mois",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Mois"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GovernanceUnits"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Units",
+        "tags": [
+          "gouvernance"
+        ]
+      }
+    },
     "/v1/pieces-recues": {
       "get": {
         "operationId": "listerPiecesRecues",
@@ -939,6 +1955,72 @@
               "minimum": 1,
               "title": "Page",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "piece_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^document_recu-[0-9a-f]{32}(--[0-9a-f]{32})?$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Piece Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "uo",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 256,
+              "title": "Uo",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reference",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 256,
+              "title": "Reference",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "statut",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en_cours",
+                    "attente_extraction",
+                    "attente_controles",
+                    "attente_validation",
+                    "a_revoir",
+                    "termine",
+                    "rejete",
+                    "arrete",
+                    "echec"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Statut"
             }
           }
         ],
@@ -1242,6 +2324,49 @@
               "minimum": 1,
               "title": "Page",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reference",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 256,
+              "title": "Reference",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "uo",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 256,
+              "title": "Uo",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "motif",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 128,
+              "title": "Motif",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "inclure_filtres",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Inclure Filtres",
+              "type": "boolean"
             }
           }
         ],

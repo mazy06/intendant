@@ -23,14 +23,14 @@ Fonctionnalité: Configuration effective d'une unité organisationnelle
     Alors le paramètre "locale.language" vaut "fr"
     Et le paramètre "products.documents.max_auto_amount" vaut "5000"
 
-  @securite
+  @securite @s22
   Scénario: Une surcharge qui assouplit un plafond de sécurité rend le pack invalide
     Étant donné que la surcharge "exemple-france/bu-services" fixe "products.documents.max_auto_amount" à 8000
     Quand on valide le pack
     Alors le pack est invalide
     Et une erreur nomme "overlays/exemple-france/bu-services.yaml" et "products.documents.max_auto_amount"
 
-  @securite
+  @securite @s22
   Scénario: Une surcharge qui retire un masquage de données personnelles rend le pack invalide
     Étant donné que la surcharge "exemple-france/bu-services" remplace "security.pii_masking" par "iban"
     Quand on valide le pack
@@ -40,3 +40,33 @@ Fonctionnalité: Configuration effective d'une unité organisationnelle
   Scénario: Le pack de démonstration est valide
     Quand on valide le pack
     Alors le pack est valide
+
+  @securite @s22
+  Plan du scénario: Une BU ne peut pas remplacer la politique d'approbation ERP héritée
+    Étant donné que le groupe déclare la politique ERP "validation" avec le rôle "comptable"
+    Et que la surcharge "exemple-france/bu-services" fixe "products.documents.<parametre>" à la valeur "<valeur>"
+    Quand on valide le pack
+    Alors le pack est invalide
+    Et une erreur nomme "overlays/exemple-france/bu-services.yaml" et "products.documents.<parametre>"
+
+    Exemples:
+      | parametre      | valeur  |
+      | mcp_draft_mode | direct  |
+      | mcp_draft_mode | refuse  |
+      | mcp_draft_role | manager |
+
+  @securite @s22
+  Scénario: Une BU peut déclarer une politique ERP en l'absence de règle parente
+    Étant donné que la surcharge "exemple-france/bu-services" fixe "products.documents.mcp_draft_mode" à la valeur "validation"
+    Et que la surcharge "exemple-france/bu-services" fixe "products.documents.mcp_draft_role" à la valeur "comptable"
+    Quand on valide le pack
+    Alors le pack est valide
+
+  @securite @s22
+  Scénario: Une BU peut exiger une approbation ERP quand le groupe autorise une demande directe
+    Étant donné que le groupe déclare la politique ERP "direct" avec le rôle "comptable"
+    Et que la surcharge "exemple-france/bu-services" fixe "products.documents.mcp_draft_mode" à la valeur "validation"
+    Quand on valide le pack
+    Alors le pack est valide
+    Quand on calcule la configuration effective de "exemple-france/bu-services"
+    Alors le paramètre "products.documents.mcp_draft_mode" vaut "validation"

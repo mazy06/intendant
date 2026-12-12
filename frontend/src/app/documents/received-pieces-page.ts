@@ -1,16 +1,38 @@
+import { Location, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  linkedSignal,
+  resource,
+  signal,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
 
 import { Api } from '../api/api';
+import { deciderDemandeBrouillon } from '../api/fn/documents/decider-demande-brouillon';
 import { lirePieceOriginale } from '../api/fn/documents/lire-piece-originale';
 import { listerPiecesRecues } from '../api/fn/documents/lister-pieces-recues';
+import { ControlePiece } from '../api/models/controle-piece';
+import { DraftDecision } from '../api/models/draft-decision';
+import { DraftRequest } from '../api/models/draft-request';
 import { PieceRecue } from '../api/models/piece-recue';
 import { PiecesRecues } from '../api/models/pieces-recues';
 import { UiAlert } from '../ui/alert/alert';
+import { UiResetFilters } from '../ui/reset-filters/reset-filters';
+import { UiSearchField } from '../ui/search-field/search-field';
 import { UiViewState } from '../ui/view-state/view-state';
 import { EvidenceDetail, UiEvidenceCard } from '../ui/visuals/evidence-card';
 import { ReceivedPdfPreview } from './received-pdf-preview';
+import { ReceivedPiecesNavigation } from './received-pieces-return';
 import { ReceivedXmlPreview } from './received-xml-preview';
 
 const statusLabels: Record<PieceRecue['statut'], string> = {
@@ -39,6 +61,26 @@ const controlLabels: Record<string, string> = {
   date_valide: 'Dates et échéance',
   doublon: 'Recherche de doublons',
 };
+const controlCounts = {
+  anomalie: ['anomalie', 'anomalies'],
+  indisponible: ['indisponible', 'indisponibles'],
+  conforme: ['conforme', 'conformes'],
+  non_applicable: ['non applicable', 'non applicables'],
+} satisfies Record<ControlePiece['statut'], [string, string]>;
+
+const controlsStep = 'controles_deterministes';
+const extractionStep = 'extraction_pdf';
+const validationStep = 'decision_document';
+const draftStep = 'action_erp';
+const draftRequestStep = 'demande_brouillon';
+const draftRequestLabels: Record<DraftRequest['statut'], string> = {
+  en_attente_validation: 'En attente',
+  autorisee: 'Autorisée',
+  refusee: 'Refusée',
+  brouillon_cree: 'Brouillon créé',
+  csv_exporte: 'CSV exporté',
+  a_reprendre: 'Envoi à reprendre',
+};
 
 const mimeLabels: Partial<Record<string, string>> = {
   'application/pdf': 'PDF',
@@ -57,8 +99,15 @@ const originalTypes = new Set([
 ]);
 
 @Component({
+  selector: 'app-received-pieces-page',
   imports: [
+    NgTemplateOutlet,
     MatButtonModule,
+    MatFormFieldModule,
+    MatSelectModule,
+    RouterLink,
+    UiResetFilters,
+    UiSearchField,
     UiViewState,
     UiAlert,
     UiEvidenceCard,
@@ -70,58 +119,258 @@ const originalTypes = new Set([
 })
 export class ReceivedPiecesPage implements OnInit {
   private readonly api = inject(Api);
+  private readonly route = inject(ActivatedRoute);
+  private readonly location = inject(Location);
+  private readonly saved = (this.location.getState() as ReceivedPiecesNavigation | null)
+    ?.receivedPieces;
   private readonly results = signal<PiecesRecues | null>(null);
-  private requestedPage = 1;
+  private nextPage = 1;
+  private restoreThrough = Math.max(1, this.saved?.pages ?? 1);
+  private request = 0;
+  private searchDelay?: ReturnType<typeof setTimeout>;
 
-  protected readonly page = signal(1);
   protected readonly loading = signal(false);
   protected readonly error = signal('');
+  protected readonly reference = signal(this.saved?.reference ?? '');
+  protected readonly unit = signal(this.saved?.unit ?? '');
+  protected readonly status = signal<PieceRecue['statut'] | ''>(this.saved?.status ?? '');
+  protected readonly restoredScroll = signal(this.saved?.scrollTop ?? 0);
+  protected readonly scrollTop = signal(this.saved?.scrollTop ?? 0);
+  protected readonly units = signal<string[]>([]);
+  protected readonly filterVersion = signal(0);
+  protected readonly statusOptions = Object.entries({ ...statusLabels, a_revoir: 'À revoir' });
+  protected readonly hasFilters = computed(
+    () => !!(this.reference().trim() || this.unit() || this.status()),
+  );
   protected readonly openingOriginal = signal(false);
   protected readonly originalError = signal<{ pieceId: string; message: string } | null>(null);
   protected readonly hasNext = computed(() => this.results()?.page_suivante ?? false);
-  protected readonly pieces = computed(() => (this.results()?.pieces ?? []).map(toEvidence));
+  protected readonly initialLoading = computed(() => this.loading() && !this.results());
+  private readonly routePiece = toSignal(
+    this.route.queryParamMap.pipe(map((params) => params.get('piece'))),
+  );
+  protected readonly requestedId = linkedSignal(
+    () => this.routePiece() ?? this.saved?.pieceId ?? null,
+  );
+  protected readonly requestedPiece = resource({
+    params: () => this.requestedId() || undefined,
+    loader: async ({ params }) => {
+      const { pieces } = await this.api.invoke(listerPiecesRecues, { piece_id: params });
+      return pieces[0] ?? null;
+    },
+  });
+  private readonly records = computed(() => {
+    const records = this.results()?.pieces ?? [];
+    if (!this.requestedPiece.hasValue()) return records;
+    const requested = this.requestedPiece.value();
+    if (!requested) return records;
+    if (this.saved && !this.saved.pinned) return records;
+    const listed = records.find((piece) => piece.id === requested.id);
+    return [listed ?? requested, ...records.filter((piece) => piece.id !== requested.id)];
+  });
+  private readonly draftUpdates = signal(new Map<string, DraftRequest>());
+  protected readonly activeDraftDecision = signal<string | null>(null);
+  protected readonly draftDecisionError = signal<{ pieceId: string; message: string } | null>(null);
+  protected readonly pieces = computed(() =>
+    this.records().map((piece) => toEvidence(piece, this.draftRequestFor(piece))),
+  );
+  protected readonly fallbackDetail = computed(() => {
+    const piece = this.requestedPiece.hasValue() ? this.requestedPiece.value() : null;
+    return piece ? toEvidence(piece, this.draftRequestFor(piece)) : undefined;
+  });
+  private readonly detailRecords = computed(() => {
+    const records = new Map(this.records().map((piece) => [piece.id, piece]));
+    const requested = this.requestedPiece.hasValue() ? this.requestedPiece.value() : null;
+    if (requested) records.set(requested.id, requested);
+    return records;
+  });
   protected readonly mimeById = computed(
-    () => new Map(this.results()?.pieces.map((piece) => [piece.id, piece.type_mime])),
+    () => new Map(Array.from(this.detailRecords(), ([id, piece]) => [id, piece.type_mime])),
   );
-  protected readonly recordsById = computed(
-    () => new Map(this.results()?.pieces.map((piece) => [piece.id, piece])),
+  protected readonly recordsById = this.detailRecords;
+  protected readonly controlsByPiece = computed(
+    () =>
+      new Map(
+        Array.from(this.detailRecords(), ([id, piece]) => {
+          const controls = piece.controles ?? [];
+          return [
+            id,
+            {
+              toReview: controls.filter(isReviewControl),
+              others: controls.filter((control) => !isReviewControl(control)),
+            },
+          ];
+        }),
+      ),
   );
+  protected readonly controlsStep = controlsStep;
+  protected readonly extractionStep = extractionStep;
+  protected readonly validationStep = validationStep;
+  protected readonly draftStep = draftStep;
+  protected readonly draftRequestStep = draftRequestStep;
   protected readonly controlLabels = controlLabels;
-  protected readonly controlStates = {
+  protected readonly draftStatusLabels = {
+    brouillon_cree: 'Brouillon créé',
+    a_reprendre: 'Envoi à reprendre',
+    csv_exporte: 'CSV exporté',
+  };
+  protected readonly erpLabels = { odoo: 'Odoo', erpnext: 'ERPNext', csv: 'CSV' };
+  private readonly controlStates = {
     conforme: 'Conforme',
     anomalie: 'Anomalie',
     indisponible: 'Indisponible',
     non_applicable: 'Non applicable',
   };
   protected readonly rangeById = computed(
-    () => new Map(this.results()?.pieces.map((piece) => [piece.id, piece.plage_pdf])),
+    () => new Map(Array.from(this.detailRecords(), ([id, piece]) => [id, piece.plage_pdf])),
   );
 
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.searchDelay);
+      this.request++;
+    });
+  }
+
   ngOnInit(): void {
-    void this.load(1);
+    void this.loadMore();
   }
 
-  protected retry(): void {
-    void this.load(this.requestedPage);
+  protected labelForControlState(status: ControlePiece['statut']): string {
+    return this.controlStates[status];
   }
 
-  protected async load(page: number): Promise<void> {
-    if (this.loading()) return;
-    this.requestedPage = page;
+  protected draftRequestFor(piece: PieceRecue): DraftRequest | null | undefined {
+    return this.draftUpdates().get(piece.id) ?? piece.demande_brouillon;
+  }
+
+  protected async decideDraft(
+    piece: PieceRecue,
+    request: DraftRequest,
+    decision: DraftDecision['decision'],
+  ): Promise<void> {
+    if (this.activeDraftDecision()) return;
+    this.activeDraftDecision.set(piece.id);
+    this.draftDecisionError.set(null);
+    try {
+      const updated = await this.api.invoke(deciderDemandeBrouillon, {
+        piece_id: piece.id,
+        body: { version: request.version, decision },
+      });
+      this.draftUpdates.update((current) => new Map(current).set(piece.id, updated));
+    } catch (error) {
+      this.draftDecisionError.set({
+        pieceId: piece.id,
+        message:
+          error instanceof HttpErrorResponse && error.status === 409
+            ? 'La demande a changé. Actualisez la page pour voir son nouvel état.'
+            : 'Impossible d’enregistrer la décision. Réessayez.',
+      });
+    } finally {
+      this.activeDraftDecision.set(null);
+    }
+  }
+
+  protected returnState(pieceId: string): ReceivedPiecesNavigation {
+    return {
+      receivedPieces: {
+        pieceId,
+        reference: this.reference(),
+        unit: this.unit(),
+        status: this.status(),
+        pages: this.nextPage - 1,
+        scrollTop: this.scrollTop(),
+        pinned: this.requestedId() === pieceId && (!this.saved || this.saved.pinned),
+      },
+    };
+  }
+
+  protected rememberReturn(pieceId: string): void {
+    this.location.replaceState(this.location.path(), '', {
+      ...(this.location.getState() as object),
+      ...this.returnState(pieceId),
+    });
+  }
+
+  protected search(reference: string): void {
+    const unchanged = this.reference().trim() === reference.trim();
+    this.reference.set(reference);
+    if (!unchanged) this.restart(true);
+  }
+
+  protected selectUnit(unit: string): void {
+    this.unit.set(unit);
+    this.restart();
+  }
+
+  protected selectStatus(status: PieceRecue['statut'] | ''): void {
+    this.status.set(status);
+    this.restart();
+  }
+
+  protected resetFilters(): void {
+    this.reference.set('');
+    this.unit.set('');
+    this.status.set('');
+    this.restart();
+  }
+
+  private restart(debounce = false): void {
+    clearTimeout(this.searchDelay);
+    const version = ++this.request;
+    this.requestedId.set(null);
+    this.restoredScroll.set(0);
+    this.scrollTop.set(0);
+    this.filterVersion.update((version) => version + 1);
+    this.results.set(null);
+    this.error.set('');
+    this.nextPage = 1;
+    this.restoreThrough = 1;
+    this.loading.set(debounce);
+    if (!debounce) {
+      void this.loadMore();
+      return;
+    }
+    this.searchDelay = setTimeout(() => {
+      if (version !== this.request) return;
+      this.loading.set(false);
+      void this.loadMore();
+    }, 250);
+  }
+
+  protected async loadMore(): Promise<void> {
+    const current = this.results();
+    if (this.loading() || current?.page_suivante === false) return;
+    const version = ++this.request;
     this.loading.set(true);
     this.error.set('');
-    this.originalError.set(null);
     try {
-      this.results.set(await this.api.invoke(listerPiecesRecues, { page }));
-      this.page.set(page);
+      const filters = {
+        reference: this.reference().trim() || undefined,
+        uo: this.unit() || undefined,
+        statut: this.status() || undefined,
+      };
+      const all = new Map(current?.pieces.map((piece) => [piece.id, piece]));
+      let page = this.nextPage;
+      let next: PiecesRecues;
+      do {
+        next = await this.api.invoke(listerPiecesRecues, { page, ...filters });
+        if (version !== this.request) return;
+        if (page === 1) this.units.set(next.unites ?? []);
+        for (const piece of next.pieces) all.set(piece.id, piece);
+        page++;
+      } while (page <= this.restoreThrough && next.page_suivante);
+      this.nextPage = page;
+      this.results.set({ ...next, pieces: [...all.values()] });
     } catch (error) {
+      if (version !== this.request) return;
       this.error.set(
         error instanceof HttpErrorResponse && error.status === 401
           ? 'Votre session a expiré. Rechargez la page pour vous reconnecter.'
           : 'La liste des pièces est momentanément indisponible.',
       );
     } finally {
-      this.loading.set(false);
+      if (version === this.request) this.loading.set(false);
     }
   }
 
@@ -164,13 +413,22 @@ export class ReceivedPiecesPage implements OnInit {
   }
 }
 
-function toEvidence(piece: PieceRecue): EvidenceDetail {
+function toEvidence(piece: PieceRecue, request?: DraftRequest | null): EvidenceDetail {
   const format = mimeLabels[piece.type_mime] ?? piece.type_mime;
+  const reasonStep =
+    (piece.action_erp?.statut === 'a_reprendre' &&
+    piece.etapes.some((step) => step.code === draftStep)
+      ? draftStep
+      : piece.etapes.find((step) => step.statut === 'bloquee')?.code) ??
+    (piece.statut === 'attente_extraction' &&
+    piece.etapes.some((step) => step.code === extractionStep)
+      ? extractionStep
+      : undefined);
+  const controls = piece.controles ?? [];
+  const controlsSummary = summarizeControls(controls);
   const state =
     piece.statut === 'a_revoir' &&
-    piece.etapes.some(
-      (step) => step.code === 'controles_deterministes' && step.statut === 'bloquee',
-    )
+    piece.etapes.some((step) => step.code === controlsStep && step.statut === 'bloquee')
       ? 'Contrôles à revoir'
       : piece.validation
         ? validationLabels[piece.validation]
@@ -192,7 +450,56 @@ function toEvidence(piece: PieceRecue): EvidenceDetail {
       .filter(Boolean)
       .join(' · '),
     verified: piece.statut === 'termine',
-    steps: piece.etapes,
-    reason: piece.motif,
+    steps: [
+      ...piece.etapes.map((step) => {
+        const showsControls = step.code === controlsStep && !!controlsSummary;
+        const showsValidation = step.code === validationStep && !!piece.validation_accessible;
+        const showsMemory = step.code === extractionStep && !!piece.memoire_fournisseur;
+        const showsErp = step.code === draftStep && !!piece.action_erp;
+        const alreadyShown =
+          showsControls && controls.some((control) => control.motif === piece.motif);
+        const reason =
+          step.code === reasonStep && !alreadyShown ? (piece.motif ?? undefined) : undefined;
+        if (!showsControls && !showsValidation && !showsMemory && !showsErp && !reason) return step;
+
+        return {
+          ...step,
+          statusLabel: showsControls && step.statut === 'bloquee' ? 'À vérifier' : undefined,
+          details: {
+            summary: showsControls ? controlsSummary : undefined,
+            reason,
+            open: step.statut === 'bloquee' || showsValidation || !!reason,
+          },
+        };
+      }),
+      ...(request ? [draftReviewStep(request)] : []),
+    ],
+    reason: reasonStep ? undefined : piece.motif,
   };
+}
+
+function draftReviewStep(request: DraftRequest): NonNullable<EvidenceDetail['steps']>[number] {
+  const pending = request.statut === 'en_attente_validation';
+  const blocked = request.statut === 'refusee' || request.statut === 'a_reprendre';
+  return {
+    code: draftRequestStep,
+    libelle: 'Demande de brouillon ERP',
+    statut: pending ? 'en_attente' : blocked ? 'bloquee' : 'terminee',
+    statusLabel: draftRequestLabels[request.statut],
+    details: pending ? { open: true } : undefined,
+  };
+}
+
+function isReviewControl(control: ControlePiece): boolean {
+  return control.statut === 'anomalie' || control.statut === 'indisponible';
+}
+
+function summarizeControls(controls: readonly ControlePiece[]): string {
+  const counts = { anomalie: 0, indisponible: 0, conforme: 0, non_applicable: 0 };
+  for (const control of controls) counts[control.statut]++;
+
+  return (Object.keys(counts) as ControlePiece['statut'][])
+    .filter((status) => counts[status] > 0)
+    .map((status) => `${counts[status]} ${controlCounts[status][counts[status] === 1 ? 0 : 1]}`)
+    .join(' · ');
 }

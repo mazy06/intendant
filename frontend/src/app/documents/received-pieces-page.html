@@ -1,27 +1,109 @@
-<header class="ui-page-heading">
-  <h1>Pièces reçues</h1>
-  <p>Consultez les documents de vos unités et leur état de traitement.</p>
+<header class="ui-page-heading ui-page-heading-with-actions">
+  <div>
+    <h1>Pièces reçues</h1>
+    <p>Suivez le traitement des documents de vos unités, de la réception à la décision.</p>
+  </div>
+  <div class="ui-page-actions">
+    <a matButton="tonal" routerLink="/validations">Voir les validations</a>
+    <app-ui-reset-filters [disabled]="!hasFilters()" (resetRequested)="resetFilters()" />
+  </div>
 </header>
 
-@if (loading()) {
-  <app-ui-view-state kind="loading" message="Chargement des pièces reçues…" />
-} @else if (error()) {
-  <app-ui-view-state kind="error" [message]="error()" actionLabel="Réessayer" (action)="retry()" />
-} @else if (pieces().length) {
-  <app-ui-evidence-card
-    [sources]="pieces()"
-    [showState]="true"
-    [checklistActions]="fileAction"
-    [checklistDetails]="processingDetails"
-    [checklistPreview]="filePreview"
+<div class="ui-view-filters received-filters" role="group" aria-label="Filtrer les pièces reçues">
+  <app-ui-search-field
+    fieldId="received-reference"
+    label="Rechercher par référence"
+    [maxLength]="256"
+    [value]="reference()"
+    (valueChange)="search($event)"
   />
-} @else {
+  <div class="ui-field">
+    <span class="ui-field-label" id="received-unit-label">Unité organisationnelle</span>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-select
+        aria-labelledby="received-unit-label"
+        [value]="unit()"
+        (selectionChange)="selectUnit($event.value)"
+      >
+        <mat-option value="">Toutes les unités</mat-option>
+        @for (option of units(); track option) {
+          <mat-option [value]="option">{{ option }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
+  <div class="ui-field">
+    <span class="ui-field-label" id="received-status-label">Statut de traitement</span>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-select
+        aria-labelledby="received-status-label"
+        [value]="status()"
+        (selectionChange)="selectStatus($event.value)"
+      >
+        <mat-option value="">Tous les statuts</mat-option>
+        @for (option of statusOptions; track option[0]) {
+          <mat-option [value]="option[0]">{{ option[1] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
+</div>
+
+@if (requestedId() && requestedPiece.isLoading()) {
+  <app-ui-view-state kind="loading" message="Ouverture de la pièce…" />
+} @else if (initialLoading() && !pieces().length) {
+  <app-ui-view-state kind="loading" message="Chargement des pièces reçues…" />
+} @else if (error() && !pieces().length) {
   <app-ui-view-state
-    kind="empty"
+    kind="error"
+    [message]="error()"
+    actionLabel="Réessayer"
+    (action)="loadMore()"
+  />
+}
+
+@if (requestedId() && !recordsById().has(requestedId()!)) {
+  @if (requestedPiece.error()) {
+    <app-ui-view-state
+      class="requested-piece-state"
+      kind="error"
+      message="Impossible d’ouvrir cette pièce pour le moment."
+      actionLabel="Réessayer"
+      (action)="requestedPiece.reload()"
+    />
+  } @else if (requestedPiece.hasValue() && !requestedPiece.value()) {
+    <app-ui-alert class="requested-piece-state" tone="warning"
+      >Cette pièce est indisponible.</app-ui-alert
+    >
+  }
+}
+
+@if (!requestedPiece.isLoading() && !initialLoading() && (pieces().length || fallbackDetail())) {
+  @for (version of [filterVersion()]; track version) {
+    <app-ui-evidence-card
+      class="received-workspace"
+      [sources]="pieces()"
+      [initialSelection]="requestedId()"
+      [detailFallback]="fallbackDetail()"
+      [initialScrollTop]="restoredScroll()"
+      [showRecordsHeading]="false"
+      [showState]="true"
+      [checklistActions]="fileAction"
+      [checklistStepDetails]="processingStepDetails"
+      [checklistPreview]="filePreview"
+      [recordsFooter]="pagination"
+      [observeRecordsEnd]="hasNext() && !loading() && !error()"
+      (recordsEnd)="loadMore()"
+      (scrollPosition)="scrollTop.set($event)"
+    />
+  }
+} @else if (!requestedId() && !initialLoading() && !error()) {
+  <app-ui-view-state
+    [kind]="hasFilters() ? 'no-results' : 'empty'"
     [message]="
-      page() === 1
-        ? 'Aucune pièce reçue dans vos unités pour le moment.'
-        : 'Aucune pièce sur cette page.'
+      hasFilters()
+        ? 'Aucune pièce ne correspond à ces filtres.'
+        : 'Aucune pièce reçue dans vos unités pour le moment.'
     "
   />
 }
@@ -42,34 +124,113 @@
   }
 </ng-template>
 
-<ng-template #processingDetails let-piece>
+<ng-template #processingStepDetails let-step let-piece="piece">
   @if (recordsById().get(piece.id); as record) {
-    @if (record.memoire_fournisseur) {
+    @if (step.code === validationStep && record.validation_accessible) {
+      <a
+        matButton="tonal"
+        [routerLink]="['/validations', record.id]"
+        [queryParams]="{ retour: 'pieces' }"
+        [state]="returnState(record.id)"
+        (click)="rememberReturn(record.id)"
+        >Ouvrir la validation</a
+      >
+    }
+    @if (step.code === draftRequestStep) {
+      @if (draftRequestFor(record); as request) {
+        <div class="draft-result" role="group" aria-label="Décider la demande de brouillon ERP">
+          <button
+            matButton="tonal"
+            type="button"
+            [disabled]="!!activeDraftDecision()"
+            (click)="decideDraft(record, request, 'approuver')"
+          >
+            Approuver le brouillon
+          </button>
+          <button
+            mat-button
+            type="button"
+            [disabled]="!!activeDraftDecision()"
+            (click)="decideDraft(record, request, 'refuser')"
+          >
+            Refuser
+          </button>
+        </div>
+        @if (draftDecisionError(); as error) {
+          @if (error.pieceId === record.id) {
+            <app-ui-alert tone="error">{{ error.message }}</app-ui-alert>
+          }
+        }
+      }
+    }
+    @if (step.code === draftStep) {
+      @if (record.action_erp; as action) {
+        <div class="draft-result" role="group" aria-label="Résultat ERP ou export">
+          <div class="draft-summary">
+            <span
+              class="ui-status"
+              [class.ui-status-success]="action.statut !== 'a_reprendre'"
+              [class.ui-status-warning]="action.statut === 'a_reprendre'"
+            >
+              {{ draftStatusLabels[action.statut] }}
+            </span>
+            @if (action.destination && action.reference) {
+              <span class="draft-reference">
+                {{ erpLabels[action.destination] }} · {{ action.reference }}
+              </span>
+            }
+          </div>
+          @if (action.lien && action.destination) {
+            <a matButton="tonal" [href]="action.lien" target="_blank" rel="noopener noreferrer">
+              Ouvrir dans {{ erpLabels[action.destination] }}
+            </a>
+          }
+        </div>
+      }
+    }
+    @if (step.code === extractionStep && record.memoire_fournisseur) {
       <p class="processing-context">Mémoire fournisseur consultée</p>
     }
-    @if (record.controles?.length) {
-      <details class="processing-controls">
-        <summary>Résultats des contrôles ({{ record.controles?.length }})</summary>
-        <ul>
-          @for (control of record.controles; track control.code) {
-            <li>
-              <span>{{ controlLabels[control.code] ?? control.code }}</span>
-              <span
-                class="ui-status"
-                [class.ui-status-success]="control.statut === 'conforme'"
-                [class.ui-status-warning]="control.statut === 'indisponible'"
-                [class.ui-status-error]="control.statut === 'anomalie'"
-                >{{ controlStates[control.statut] }}</span
-              >
-              @if (control.motif) {
-                <small>{{ control.motif }}</small>
-              }
-            </li>
+    @if (step.code === controlsStep) {
+      @if (controlsByPiece().get(record.id); as controls) {
+        @if (controls.toReview.length) {
+          <ng-container
+            *ngTemplateOutlet="controlList; context: { $implicit: controls.toReview }"
+          />
+          @if (controls.others.length) {
+            <details class="other-controls">
+              <summary>Afficher les autres contrôles ({{ controls.others.length }})</summary>
+              <ng-container
+                *ngTemplateOutlet="controlList; context: { $implicit: controls.others }"
+              />
+            </details>
           }
-        </ul>
-      </details>
+        } @else if (controls.others.length) {
+          <ng-container *ngTemplateOutlet="controlList; context: { $implicit: controls.others }" />
+        }
+      }
     }
   }
+</ng-template>
+
+<ng-template #controlList let-controls>
+  <ul class="control-results" aria-label="Résultats des contrôles">
+    @for (control of controls; track control.code) {
+      <li>
+        <span>{{ controlLabels[control.code] ?? control.code }}</span>
+        <span
+          class="ui-status"
+          [class.ui-status-success]="control.statut === 'conforme'"
+          [class.ui-status-warning]="control.statut === 'indisponible'"
+          [class.ui-status-error]="control.statut === 'anomalie'"
+          >{{ labelForControlState(control.statut) }}</span
+        >
+        @if (control.motif) {
+          <small>{{ control.motif }}</small>
+        }
+      </li>
+    }
+  </ul>
 </ng-template>
 
 <ng-template #filePreview let-piece>
@@ -83,14 +244,17 @@
   }
 </ng-template>
 
-@if (!loading() && !error() && (page() > 1 || hasNext())) {
-  <nav class="pagination" aria-label="Pagination des pièces reçues">
-    <button mat-button type="button" [disabled]="page() === 1" (click)="load(page() - 1)">
-      Précédente
-    </button>
-    <span role="status">Page {{ page() }}</span>
-    <button mat-button type="button" [disabled]="!hasNext()" (click)="load(page() + 1)">
-      Suivante
-    </button>
-  </nav>
-}
+<ng-template #pagination>
+  @if (hasNext()) {
+    <div class="pagination">
+      @if (error()) {
+        <p role="status">{{ error() }}</p>
+      }
+      <button mat-button type="button" [attr.aria-disabled]="loading()" (click)="loadMore()">
+        {{ loading() ? 'Chargement…' : error() ? 'Réessayer' : 'Afficher plus de pièces' }}
+      </button>
+    </div>
+  } @else if (!pieces().length && hasFilters()) {
+    <p class="pagination">Aucune autre pièce ne correspond à ces filtres.</p>
+  }
+</ng-template>

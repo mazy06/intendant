@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from intendant.documents.application.ports import (
@@ -31,6 +32,8 @@ from intendant.documents.domain.ingestion import (
     screen,
     storage_key,
 )
+
+GOVERNANCE_WAIT_PREFIX = "attente_gouvernance_"
 
 __all__ = [
     "DOCUMENT_WORKFLOW",
@@ -89,12 +92,16 @@ class IngestSources:
     audit: IngestionAudit
     alerts: QuotaAlerts
     clock: Clock
+    paused: Callable[[str], bool] | None = None
 
     def execute(self, org_unit: str) -> IngestionReport:
         """Relève chaque source de l'UO une fois. Une source injoignable n'arrête pas les
         autres. Complexité : O(F) pour F fichiers relevés, plus la lecture des PDF."""
-        config = self.config.for_unit(org_unit)
         report = IngestionReport()
+        if self.paused is not None and self.paused(org_unit):
+            report.errors["gouvernance"] = "arret_gouvernance"
+            return report
+        config = self.config.for_unit(org_unit)
         for source in config.sources:
             try:
                 reader = self.readers.open(org_unit, source, config.limits.max_bytes)
@@ -119,6 +126,9 @@ class IngestSources:
     ) -> None:
         alerted = False
         for file in reader.read():
+            if self.paused is not None and self.paused(org_unit):
+                report.errors["gouvernance"] = "arret_gouvernance"
+                return
             outcome, settlement = self._take(org_unit, config, source, file)
             reader.settle(file, settlement)
             report.count(source.name, outcome)

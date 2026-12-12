@@ -1,0 +1,63 @@
+name: Déploiement Helm sur k3d
+
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: helm-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  k3d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e  # v5.1.0
+        with:
+          version: v3.19.0
+      - name: Installer k3d
+        run: |
+          curl -fsSL https://github.com/k3d-io/k3d/releases/download/v5.8.3/k3d-linux-amd64 -o "$RUNNER_TEMP/k3d"
+          printf '%s  %s\n' dbaa79a76ace7f4ca230a1ff41dc7d8a5036a8ad0309e9c54f9bf3836dbe853e "$RUNNER_TEMP/k3d" | sha256sum -c
+          chmod +x "$RUNNER_TEMP/k3d"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Construire les images du dépôt
+        run: |
+          docker build -t intendant:local .
+          docker build -t intendant-web:local frontend
+      - name: Préparer k3d
+        run: |
+          k3d cluster create intendant-s24 --kubeconfig-update-default=false \
+            --kubeconfig-switch-context=false --no-lb \
+            --k3s-arg '--disable=traefik@server:*' --wait --timeout 120s
+          (umask 077; k3d kubeconfig get intendant-s24 > "$RUNNER_TEMP/intendant-kubeconfig")
+          echo "KUBECONFIG=$RUNNER_TEMP/intendant-kubeconfig" >> "$GITHUB_ENV"
+          k3d image import intendant:local intendant-web:local -c intendant-s24
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Installer et vérifier le déploiement
+        run: |
+          python -m pip install uv
+          uv sync --frozen
+          scripts/test_helm_k3d.sh
+      - name: Vérifier le profil Bedrock sans appel AWS
+        env:
+          INTENDANT_HELM_TEST_PROFILE: bedrock
+          INTENDANT_HELM_TEST_NAMESPACE: intendant-s26
+        run: scripts/test_helm_k3d.sh
+      - name: Afficher les événements Kubernetes en cas d'échec
+        if: failure() && env.KUBECONFIG != ''
+        run: |
+          kubectl -n intendant-s24 get deploy,pod,svc,pvc
+          kubectl -n intendant-s24 get events --sort-by=.metadata.creationTimestamp
+      - name: Supprimer le cluster de test
+        if: always()
+        run: |
+          if command -v k3d >/dev/null; then k3d cluster delete intendant-s24; fi

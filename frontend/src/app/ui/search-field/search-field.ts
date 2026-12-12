@@ -13,6 +13,7 @@ export class UiSearchField {
   readonly fieldId = input.required<string>();
   readonly label = input.required<string>();
   readonly value = model('');
+  readonly maxLength = input<number>();
   readonly disabled = input(false);
 
   protected clear(search: HTMLInputElement): void {

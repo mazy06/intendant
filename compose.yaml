@@ -13,6 +13,7 @@ name: intendant
 x-drafts-env: &drafts-env
   ODOO_FR_URL: ${ODOO_FR_URL:-}
   ERPNEXT_DE_URL: ${ERPNEXT_DE_URL:-}
+  INTENDANT_MCP_DRAFT_CLIENTS: ${INTENDANT_MCP_DRAFT_CLIENTS:-intendant-mcp-demo}
   INTENDANT_ODOO_DRAFT_DATABASE: ${INTENDANT_ODOO_DRAFT_DATABASE:-}
   INTENDANT_ODOO_DRAFT_API_KEY: ${INTENDANT_ODOO_DRAFT_API_KEY:-}
   INTENDANT_ODOO_DRAFT_EXPENSE_ACCOUNT: ${INTENDANT_ODOO_DRAFT_EXPENSE_ACCOUNT:-}
@@ -96,6 +97,8 @@ services:
       INTENDANT_OIDC_ISSUER: http://localhost:8080/realms/intendant
       INTENDANT_OIDC_JWKS_URL: http://keycloak:8080/realms/intendant/protocol/openid-connect/certs
       INTENDANT_OIDC_AUDIENCE: intendant-api
+      INTENDANT_MCP_URL: http://localhost:8000/mcp
+      INTENDANT_MCP_CLIENTS: intendant-mcp-demo
       OTEL_SERVICE_NAME: intendant-api
     ports: ["127.0.0.1:8000:8000"]
     volumes:
@@ -122,7 +125,7 @@ services:
       KC_HEALTH_ENABLED: "true"
     ports: ["127.0.0.1:8080:8080"]
     volumes:
-      - ./deploy/compose/keycloak:/opt/keycloak/data/import:ro
+      - ./deploy/helm/intendant/files/intendant-realm.json:/opt/keycloak/data/import/intendant-realm.json:ro
       - demo-secrets:/run/demo:ro
     depends_on:
       secrets: { condition: service_completed_successfully }

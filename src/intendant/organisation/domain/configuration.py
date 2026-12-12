@@ -23,6 +23,8 @@ class MergeStrategy(StrEnum):
     FLOOR = "plancher"
     GROWING_SET = "ensemble_croissant"
     BUDGET = "budget"
+    FIXED = "valeur_fixe"
+    STRICTER_APPROVAL = "approbation_renforcee"
 
 
 @dataclass(frozen=True, slots=True)
@@ -269,6 +271,15 @@ def _combine(
         return _growing_set(current, proposed, enforce=enforce)
     if strategy in {MergeStrategy.CEILING, MergeStrategy.FLOOR, MergeStrategy.BUDGET}:
         return _bounded(current, proposed, strategy, enforce=enforce)
+    if strategy is MergeStrategy.FIXED and enforce and proposed != current:
+        raise _RejectedError("remplace une valeur de sécurité héritée")
+    if (
+        strategy is MergeStrategy.STRICTER_APPROVAL
+        and enforce
+        and proposed != current
+        and (current, proposed) != ("direct", "validation")
+    ):
+        raise _RejectedError("remplace la politique d'approbation héritée sans la renforcer")
     return _as_list(proposed) if _is_replace(proposed) else proposed
 
 

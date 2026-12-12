@@ -5,6 +5,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { MatTabsModule } from '@angular/material/tabs';
+import { ActivatedRoute } from '@angular/router';
 
 import { Api } from '../api/api';
 import { lireConfigurationEffective } from '../api/fn/configuration/lire-configuration-effective';
@@ -36,6 +37,7 @@ import { UiViewState } from '../ui/view-state/view-state';
 })
 export class ConfigurationPage implements OnInit {
   private readonly api = inject(Api);
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
   protected readonly parameterColumns = ['chemin', 'valeur', 'origine'];
   protected readonly units = signal<string[] | null>(null);
@@ -86,7 +88,8 @@ export class ConfigurationPage implements OnInit {
       const { unites } = await this.api.invoke(listerUnitesConsultables);
       this.units.set(unites);
       if (unites.length > 0) {
-        await this.select(unites[0]);
+        const requested = this.route?.snapshot.queryParamMap.get('uo');
+        await this.select(requested != null && unites.includes(requested) ? requested : unites[0]);
       } else {
         this.loading.set(false);
       }

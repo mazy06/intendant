@@ -52,11 +52,12 @@ def build_demo_cli(
             ),
         ] = None,
         sans_defauts: Annotated[  # noqa: FBT002 (option booléenne --sans-defauts, imposée par Typer)
-            bool, typer.Option("--sans-defauts", help="Aucun défaut volontaire : jeu propre")
+            bool,
+            typer.Option("--sans-defauts", help="Aucun défaut volontaire dans les pièces d'achat"),
         ] = False,
     ) -> None:
         """Génère annuaire SCIM, référentiels, documents d'achat avec leurs défauts
-        volontaires et vérité terrain, de façon reproductible."""
+        volontaires, corpus de connaissances du profil ETI et vérité terrain reproductible."""
         try:
             overrides = _defect_overrides(defauts, without=sans_defauts)
             report = generator_factory().execute(profile, seed, out, overrides)

@@ -1,0 +1,98 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: intendant-edge
+data:
+  Caddyfile: |
+    {
+      email ${alert_email}
+      admin off
+      http_port 8080
+      https_port 8443
+    }
+    ${domain} {
+      @management path /auth/admin /auth/admin/* /auth/realms/master /auth/realms/master/* /docs /docs/* /openapi.json
+      respond @management 404
+      reverse_proxy intendant-web:8080
+    }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: intendant-edge
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: intendant-edge
+spec:
+  type: LoadBalancer
+  selector:
+    app: intendant-edge
+  ports:
+    - { name: http, port: 80, targetPort: 8080 }
+    - { name: https, port: 443, targetPort: 8443 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: intendant-edge
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: intendant-edge
+  template:
+    metadata:
+      labels:
+        app: intendant-edge
+      annotations:
+        intendant.io/revision: "${revision}"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: caddy
+          image: ${caddy_image}
+          command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { cpu: 300m, memory: 128Mi }
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: https, containerPort: 8443 }
+          readinessProbe:
+            tcpSocket: { port: https }
+          livenessProbe:
+            tcpSocket: { port: https }
+          volumeMounts:
+            - { name: config, mountPath: /etc/caddy, readOnly: true }
+            - { name: acme, mountPath: /data }
+            - { name: runtime, mountPath: /config }
+      volumes:
+        - name: config
+          configMap:
+            name: intendant-edge
+        - name: acme
+          persistentVolumeClaim:
+            claimName: intendant-edge
+        - name: runtime
+          emptyDir: {}

@@ -3,7 +3,7 @@ locale: { language: de, timezone: Europe/Berlin }
 llm:
   sensitive_tasks: local/modele-heberge-en-allemagne
 connectors:
-  erp: { type: erpnext, endpoint: env://ERPNEXT_DE_URL }
+  erp: { type: erpnext, endpoint: env://ERPNEXT_DE_URL, web_url: "http://localhost:8090" }
 budgets:
   llm_monthly_eur: 400
 products:

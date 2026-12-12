@@ -40,9 +40,15 @@ describe('Workspace', () => {
 
   it('affiche la navigation de la console et le compte sur grand écran', () => {
     const view = render(false).nativeElement as HTMLElement;
-    expect(view.querySelector('nav[aria-label="Espace de travail"] a')?.textContent).toContain(
-      'Configuration',
-    );
+    const linksIn = (label: string) =>
+      Array.from(view.querySelectorAll(`nav[aria-label="${label}"] a`), (link) =>
+        link.getAttribute('aria-label'),
+      );
+    expect(linksIn('Documents')).toEqual(['Pièces reçues', 'Validations']);
+    expect(linksIn('Outils')).toEqual(['Configuration', 'Gouvernance', 'Design System']);
+    expect(
+      view.querySelector('nav[aria-label="Outils"] a[aria-label="Configuration"] svg circle'),
+    ).not.toBeNull();
     expect(view.querySelector('a[href="/design-system"]')?.textContent).toContain('Design System');
     expect(view.querySelector('.session-name')?.textContent).toBe('Admin Local');
     expect(view.querySelector('.profile-button')?.getAttribute('href')).toBe('/profil');

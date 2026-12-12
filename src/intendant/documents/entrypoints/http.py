@@ -1,6 +1,8 @@
 """Consultation des métadonnées des pièces admises dans les UO de l'utilisateur."""
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from itertools import islice
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
@@ -11,6 +13,7 @@ from intendant.documents.application.controls import (
     CONTROLS_STEP,
     VALIDATION_WAIT_STEP,
 )
+from intendant.documents.application.draft_requests import DraftRequest
 from intendant.documents.application.drafts import DRAFT_STEP
 from intendant.documents.application.einvoice import CONTROLS_WAIT_STEP, EINVOICE_STEP
 from intendant.documents.application.extraction import (
@@ -18,8 +21,13 @@ from intendant.documents.application.extraction import (
     LOT_REVIEW_STEP,
     document_reference_matches,
 )
-from intendant.documents.application.ingestion import RECORD_STEP, WAIT_STEP
-from intendant.documents.application.validation import DECISION_STEP
+from intendant.documents.application.ingestion import GOVERNANCE_WAIT_PREFIX, RECORD_STEP, WAIT_STEP
+from intendant.documents.application.validation import (
+    DECISION_STEP,
+    DocumentValidation,
+    KindLookup,
+    pending_pieces,
+)
 from intendant.documents.domain.ingestion import Mime, detect_mime, fingerprint
 from intendant.documents.domain.pdf_lot import LOT_AMBIGU
 from intendant.organisation.public import OrganisationError
@@ -28,6 +36,9 @@ from intendant.socle.identite.public import Identity
 from intendant.socle.orchestration.public import OrchestrationError, RunInspection
 
 PAGE_SIZE = 30
+_SCAN_SIZE = 64
+DraftStatus = Callable[[RunInspection, Identity, str, KindLookup | None], DraftRequest | None]
+PIECE_ID_PATTERN = r"^document_recu-[0-9a-f]{32}(--[0-9a-f]{32})?$"
 DocumentStatus = Literal[
     "en_cours",
     "attente_extraction",
@@ -139,6 +150,16 @@ class ControlePiece(BaseModel):
     motif: str | None = None
 
 
+class ActionErpPiece(BaseModel):
+    statut: Literal["brouillon_cree", "csv_exporte", "a_reprendre"]
+    destination: Literal["odoo", "erpnext", "csv"] | None = None
+    reference: str | None = None
+    lien: str | None = None
+
+
+DraftLink = Callable[[str, str, str], str | None]
+
+
 class PieceRecue(BaseModel):
     id: str
     uo: str
@@ -152,15 +173,99 @@ class PieceRecue(BaseModel):
     plage_pdf: PlagePdf | None = None
     controles: list[ControlePiece] = Field(default_factory=list)
     validation: ValidationStatus | None = None
+    validation_accessible: bool = False
     memoire_fournisseur: bool = False
+    action_erp: ActionErpPiece | None = None
+    demande_brouillon: DraftRequest | None = None
 
 
 class PiecesRecues(BaseModel):
     pieces: list[PieceRecue]
     page_suivante: bool
+    unites: list[str] = Field(default_factory=list)
 
 
-def build_documents_router(  # noqa: PLR0913 (dépendances des deux routes injectées)
+class _PiecesQuery(BaseModel):
+    page: int = Field(default=1, ge=1)
+    piece_id: str | None = Field(default=None, pattern=PIECE_ID_PATTERN)
+    uo: str = Field(default="", max_length=256)
+    reference: str = Field(default="", max_length=256)
+    statut: DocumentStatus | None = None
+
+    def matches(self, reference: str, status: DocumentStatus) -> bool:
+        return (self.statut is None or status == self.statut) and (
+            self.reference.strip().casefold() in reference.casefold()
+        )
+
+
+class InvoiceResult(BaseModel):
+    id: str
+    reference: str
+    uo: str
+    statut: DocumentStatus
+    validation: ValidationStatus | None = None
+    controles: list[ControlePiece] = Field(default_factory=list)
+
+
+class InvoiceSearch(BaseModel):
+    pieces: list[InvoiceResult]
+    total_pieces: int
+    page_suivante: bool
+
+
+@dataclass(frozen=True, slots=True)
+class InvoiceReads:
+    """Projection minimale des factures, avec les références et statuts de Pièces reçues."""
+
+    readable_units: Callable[[str], set[str]]
+    inspect_runs: Callable[[set[str], int, int], list[RunInspection]]
+    inspect_run: Callable[[str, set[str]], RunInspection | None]
+    validation: DocumentValidation
+    paused: Callable[[str, str], bool] | None = None
+
+    def search(self, user: Identity, reference: str, page: int) -> InvoiceSearch:
+        units = self._available(user, "rechercher_factures")
+        query = _PiecesQuery(page=page, reference=reference)
+        start = (page - 1) * PAGE_SIZE
+        end = start + PAGE_SIZE
+        total = 0
+        visible: list[InvoiceResult] = []
+        for run in _inspect_batches(units, self.inspect_runs):
+            for invoice in self._invoices(run):
+                if query.matches(invoice.reference, invoice.statut):
+                    if start <= total < end:
+                        visible.append(invoice)
+                    total += 1
+        return InvoiceSearch(pieces=visible, total_pieces=total, page_suivante=total > end)
+
+    def read(self, user: Identity, piece_id: str) -> InvoiceResult | None:
+        units = self._available(user, "lire_facture")
+        run = self.inspect_run(piece_id.partition("--")[0], units) if units else None
+        if run is None or not document_reference_matches(run.org_unit, run.inputs):
+            return None
+        return next((invoice for invoice in self._invoices(run) if invoice.id == piece_id), None)
+
+    def _available(self, user: Identity, tool: str) -> set[str]:
+        units = self.readable_units(user.user_name)
+        paused = self.paused
+        return {unit for unit in units if not paused(unit, tool)} if paused else units
+
+    def _invoices(self, run: RunInspection) -> Iterable[InvoiceResult]:
+        for part in _parts(run):
+            data = run.data if part is None else part
+            kind = self.validation.kind_for(run.org_unit, data)
+            if kind is not None and kind.canonical == "facture":
+                yield InvoiceResult(
+                    id=_piece_id(run, part),
+                    uo=run.org_unit,
+                    reference=_piece_reference(run, data),
+                    statut=_piece_status(run, data),
+                    validation=data.get("validation", {}).get("statut"),
+                    controles=_control_results(data),
+                )
+
+
+def build_documents_router(  # noqa: PLR0913 (dépendances des routes injectées)
     identity: Callable[..., Identity],
     readable_units: Callable[[str], set[str]],
     inspect_runs: Callable[[set[str], int, int], list[RunInspection]],
@@ -168,6 +273,9 @@ def build_documents_router(  # noqa: PLR0913 (dépendances des deux routes injec
     *,
     inspect_run: Callable[[str, set[str]], RunInspection | None],
     read_file: Callable[[str], bytes],
+    draft_link: DraftLink | None = None,
+    validation: DocumentValidation | None = None,
+    draft_status: DraftStatus | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/v1", tags=["documents"])
 
@@ -183,23 +291,35 @@ def build_documents_router(  # noqa: PLR0913 (dépendances des deux routes injec
     def pieces_recues(
         user: Annotated[Identity, Depends(identity)],
         response: Response,
-        page: Annotated[int, Query(ge=1)] = 1,
+        query: Annotated[_PiecesQuery, Query()],
     ) -> PiecesRecues:
         response.headers["Cache-Control"] = "no-store"
+        kind_for = validation.request_kind_lookup() if validation is not None else None
         try:
             units = readable_units(user.user_name)
-            runs = inspect_runs(units, (page - 1) * PAGE_SIZE, PAGE_SIZE + 1) if units else []
+            scope = units.intersection({query.uo}) if query.uo else units
+            runs = _page_runs(query, scope, inspect_runs, inspect_run)
             batch = runs[:PAGE_SIZE]
             steps, refusals = _history(batch, audit_records()) if batch else ({}, {})
+            pieces = [
+                _attach_draft_status(piece, run, user, draft_status, kind_for)
+                for run in batch
+                for piece in _pieces(
+                    run,
+                    steps.get(run.run_id, {}),
+                    refusals.get(_source_key(run)),
+                    draft_link,
+                    reviewable=_reviewable_ids(run, user.roles, validation, kind_for),
+                )
+                if (query.piece_id is None or piece.id == query.piece_id)
+                and query.matches(piece.reference, piece.statut)
+            ]
         except (OSError, OrganisationError, OrchestrationError):
             raise HTTPException(503, "consultation des pièces indisponible") from None
         return PiecesRecues(
-            pieces=[
-                piece
-                for run in batch
-                for piece in _pieces(run, steps.get(run.run_id, {}), refusals.get(_source_key(run)))
-            ],
+            pieces=pieces,
             page_suivante=len(runs) > PAGE_SIZE,
+            unites=sorted(units) if query.piece_id is None and query.page == 1 else [],
         )
 
     @router.get(
@@ -220,7 +340,7 @@ def build_documents_router(  # noqa: PLR0913 (dépendances des deux routes injec
     )
     def original(
         user: Annotated[Identity, Depends(identity)],
-        piece_id: Annotated[str, Path(pattern=r"^document_recu-[0-9a-f]{32}(--[0-9a-f]{32})?$")],
+        piece_id: Annotated[str, Path(pattern=PIECE_ID_PATTERN)],
     ) -> Response:
         try:
             units = readable_units(user.user_name)
@@ -238,6 +358,68 @@ def build_documents_router(  # noqa: PLR0913 (dépendances des deux routes injec
         return _original_response(run, content)
 
     return router
+
+
+def _page_runs(
+    query: _PiecesQuery,
+    units: set[str],
+    inspect_runs: Callable[[set[str], int, int], list[RunInspection]],
+    inspect_run: Callable[[str, set[str]], RunInspection | None],
+) -> list[RunInspection]:
+    if not units:
+        return []
+    if query.piece_id:
+        run = inspect_run(query.piece_id.partition("--")[0], units)
+        return [run] if run and document_reference_matches(run.org_unit, run.inputs) else []
+    start = (query.page - 1) * PAGE_SIZE
+    limit = PAGE_SIZE + 1
+    if not (query.reference.strip() or query.statut):
+        return inspect_runs(units, start, limit)
+
+    matching_runs = _matching_runs(query, units, inspect_runs)
+    remaining = (run for index, run in enumerate(matching_runs) if index >= start)
+    return list(islice(remaining, limit))
+
+
+def _matching_runs(
+    query: _PiecesQuery,
+    units: set[str],
+    inspect_runs: Callable[[set[str], int, int], list[RunInspection]],
+) -> Iterable[RunInspection]:
+    for run in _inspect_batches(units, inspect_runs):
+        if any(
+            query.matches(_piece_reference(run, data), _piece_status(run, data))
+            for data in (run.data if part is None else part for part in _parts(run))
+        ):
+            yield run
+
+
+def _inspect_batches(
+    units: set[str], inspect_runs: Callable[[set[str], int, int], list[RunInspection]]
+) -> Iterable[RunInspection]:
+    offset = 0
+    while units and (batch := inspect_runs(units, offset, _SCAN_SIZE)):
+        yield from batch
+        if len(batch) < _SCAN_SIZE:
+            break
+        offset += len(batch)
+
+
+def _reviewable_ids(
+    run: RunInspection,
+    roles: frozenset[str],
+    validation: DocumentValidation | None,
+    kind_for: KindLookup | None,
+) -> set[str]:
+    if not validation or kind_for is None or not roles or not run.waiting:
+        return set()
+    if run.step not in {CONTROLS_REVIEW_STEP, VALIDATION_WAIT_STEP}:
+        return set()
+    return {
+        f"{run.run_id}--{piece['id']}" if "id" in piece else run.run_id
+        for piece in pending_pieces(run.data)
+        if validation.can_review(kind_for(run.org_unit, piece), piece, roles)
+    }
 
 
 def _original_response(run: RunInspection, content: bytes) -> Response:
@@ -289,25 +471,47 @@ def _lot_pieces(run: RunInspection) -> list[dict[str, Any]]:
     return pieces if isinstance(pieces, list) else []
 
 
+def _parts(run: RunInspection) -> Sequence[Mapping[str, Any] | None]:
+    return _lot_pieces(run) or (None,)
+
+
+def _piece_id(run: RunInspection, part: Mapping[str, Any] | None) -> str:
+    return f"{run.run_id}--{part['id']}" if part is not None else run.run_id
+
+
+def _attach_draft_status(
+    piece: PieceRecue,
+    run: RunInspection,
+    user: Identity,
+    read: DraftStatus | None,
+    kind_for: KindLookup | None,
+) -> PieceRecue:
+    if read is not None:
+        piece.demande_brouillon = read(run, user, piece.id, kind_for)
+    return piece
+
+
 def _pieces(
-    run: RunInspection, history: Mapping[str, str], refusal: str | None
-) -> list[PieceRecue]:
-    if parts := _lot_pieces(run):
-        return [_piece(run, history, refusal, part=part) for part in parts]
-    return [_piece(run, history, refusal)]
-
-
-def _piece(
     run: RunInspection,
     history: Mapping[str, str],
     refusal: str | None,
+    draft_link: DraftLink | None,
     *,
-    part: Mapping[str, Any] | None = None,
-) -> PieceRecue:
-    data = part if part is not None else run.data
+    reviewable: set[str],
+) -> list[PieceRecue]:
+    pieces = [_piece(run, history, refusal, draft_link, part=part) for part in _parts(run)]
+    for piece in pieces:
+        piece.validation_accessible = piece.id in reviewable
+    return pieces
+
+
+def _piece_reference(run: RunInspection, data: Mapping[str, Any]) -> str:
     fields = data.get("champs", {})
     reference = fields.get("numero") if isinstance(fields, dict) else None
-    kind = data.get("type")
+    return reference if isinstance(reference, str) and reference else run.inputs["empreinte"][:12]
+
+
+def _piece_status(run: RunInspection, data: Mapping[str, Any]) -> DocumentStatus:
     validation = data.get("validation", {}).get("statut")
     status = _PIECE_DECISIONS.get(validation, _status(run))
     if (
@@ -315,65 +519,114 @@ def _piece(
         and run.step == CONTROLS_REVIEW_STEP
         and data.get("bilan_controles") == "conforme"
     ):
-        status = "attente_validation"
+        return "attente_validation"
+    return status
+
+
+def _piece(
+    run: RunInspection,
+    history: Mapping[str, str],
+    refusal: str | None,
+    draft_link: DraftLink | None,
+    *,
+    part: Mapping[str, Any] | None = None,
+) -> PieceRecue:
+    data = part if part is not None else run.data
+    kind = data.get("type")
+    validation = data.get("validation", {}).get("statut")
+    status = _piece_status(run, data)
     steps = [
         EtapePiece(code=step, libelle=label, statut=_step_status(step, run, history, status))
         for step, label in _STEP_LABELS.items()
     ]
-    if validation is not None:
+    if validation is not None or _governance_step(run) == DECISION_STEP:
         steps.append(
             EtapePiece(
                 code=DECISION_STEP,
                 libelle="Validation",
-                statut="en_attente" if validation == "en_attente" else "terminee",
+                statut="en_attente" if validation in (None, "en_attente") else "terminee",
             )
         )
-    action = data.get(DRAFT_STEP, {})
-    if action.get("statut") != "non_requise" and action:
+    action = _erp_action(data.get(DRAFT_STEP, {}), run.org_unit, draft_link)
+    if action:
         steps.append(
             EtapePiece(
                 code=DRAFT_STEP,
                 libelle={
                     "brouillon_cree": "Brouillon ERP",
                     "csv_exporte": "Export CSV",
-                }.get(action["statut"], "Envoi du brouillon ou export"),
-                statut="bloquee" if action["statut"] == "a_reprendre" else "terminee",
+                }.get(action.statut, "Envoi du brouillon ou export"),
+                statut="bloquee" if action.statut == "a_reprendre" else "terminee",
             )
         )
     return PieceRecue(
-        id=f"{run.run_id}--{part['id']}" if part else run.run_id,
+        id=_piece_id(run, part),
         uo=run.org_unit,
         source=run.inputs["source"],
-        reference=reference
-        if isinstance(reference, str) and reference
-        else run.inputs["empreinte"][:12],
+        reference=_piece_reference(run, data),
         type_mime=run.inputs["type_mime"],
         type_document=kind if isinstance(kind, str) else None,
         statut=status,
         etapes=steps,
         motif=(
-            "L'envoi du brouillon ou l'export a échoué. Une reprise technique est nécessaire."
-            if action.get("statut") == "a_reprendre"
+            _draft_retry_reason(data.get(DRAFT_STEP, {}))
+            if action and action.statut == "a_reprendre"
             else _reason(run, status, history, refusal, data)
         ),
         plage_pdf=PlagePdf(debut=part["debut"], fin=part["fin"]) if part else None,
-        controles=[
-            ControlePiece(
-                code=row["code"], statut=row["statut"], motif=_CONTROL_REASONS.get(row.get("motif"))
-            )
-            for row in data.get("controles", ())
-        ],
+        controles=_control_results(data),
         validation=validation,
         memoire_fournisseur=bool(data.get("references_memoire_fournisseur")),
+        action_erp=action,
     )
+
+
+def _control_results(data: Mapping[str, Any]) -> list[ControlePiece]:
+    return [
+        ControlePiece(
+            code=row["code"], statut=row["statut"], motif=_CONTROL_REASONS.get(row.get("motif"))
+        )
+        for row in data.get("controles", ())
+    ]
+
+
+def _erp_action(
+    action: Mapping[str, Any], unit: str, draft_link: DraftLink | None
+) -> ActionErpPiece | None:
+    status = action.get("statut")
+    if status == "a_reprendre":
+        return ActionErpPiece(statut="a_reprendre")
+    if status == "csv_exporte":
+        return ActionErpPiece(statut="csv_exporte", destination="csv")
+    destination, reference = action.get("destination"), action.get("reference")
+    if status == "brouillon_cree" and destination in ("odoo", "erpnext"):
+        ref = reference if isinstance(reference, str) else None
+        url = draft_link(unit, destination, ref) if draft_link and ref else None
+        return ActionErpPiece(
+            statut="brouillon_cree", destination=destination, reference=ref, lien=url
+        )
+    return None
+
+
+def _draft_retry_reason(data: Mapping[str, Any]) -> str:
+    if data.get("motif") == "arret_gouvernance":
+        return "L'envoi ERP ou l'export est suspendu pour cette unité."
+    return "L'envoi du brouillon ou l'export a échoué. Une reprise technique est nécessaire."
+
+
+def _governance_step(run: RunInspection) -> str | None:
+    step = run.step or ""
+    if step.startswith(GOVERNANCE_WAIT_PREFIX):
+        return step.removeprefix(GOVERNANCE_WAIT_PREFIX)
+    return None
 
 
 def _step_status(
     step: str, run: RunInspection, history: Mapping[str, str], status: DocumentStatus
 ) -> StepStatus:
-    active_step = _active_step(run, status)
-    if step == active_step:
-        return _ACTIVE_STATES.get(status, "en_attente")
+    governance_step = _governance_step(run)
+    if step == (governance_step or _active_step(run, status)):
+        return "en_attente" if governance_step else _ACTIVE_STATES.get(status, "en_attente")
     if step in history:
         return "bloquee" if step == EINVOICE_STEP and status == "arrete" else "terminee"
     if step == EXTRACTION_STEP and history.get(EINVOICE_STEP) in {"lue", "incoherente"}:
@@ -391,13 +644,15 @@ def _active_step(run: RunInspection, status: DocumentStatus) -> str | None:
     return run.step
 
 
-def _reason(
+def _reason(  # noqa: PLR0911 (motifs selon l'étape)
     run: RunInspection,
     status: DocumentStatus,
     history: Mapping[str, str],
     refusal: str | None,
     data: Mapping[str, Any],
 ) -> str | None:
+    if _governance_step(run):
+        return "Cette étape est suspendue par la gouvernance pour cette unité."
     if status == "arrete":
         code = refusal or history.get(EINVOICE_STEP, "")
         return _REASONS.get(
@@ -432,7 +687,11 @@ def _status(run: RunInspection) -> DocumentStatus:
     if run.failed:
         return "echec"
     if run.waiting:
-        return _WAITING_STATUSES.get(run.step, "attente_extraction")
+        return (
+            "en_cours"
+            if _governance_step(run)
+            else _WAITING_STATUSES.get(run.step, "attente_extraction")
+        )
     if run.step is not None:
         return "en_cours"
     return _DECISIONS.get(run.outcome or "", "arrete")

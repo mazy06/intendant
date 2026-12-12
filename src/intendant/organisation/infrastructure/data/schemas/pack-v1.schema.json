@@ -161,6 +161,12 @@
                   "type": "string",
                   "description": "Adresse de l'API de l'ERP, ou référence de secret.",
                   "minLength": 1
+                },
+                "web_url": {
+                  "type": "string",
+                  "description": "Adresse publique de l'interface ERP, sans identifiant ni secret.",
+                  "pattern": "^https?://",
+                  "maxLength": 2048
                 }
               },
               "required": [
@@ -194,6 +200,18 @@
                   "description": "Montant maximal validable sans humain, en devise de l'UO.",
                   "default": 0,
                   "x-intendant-fusion": "plafond"
+                },
+                "mcp_draft_mode": {
+                  "type": "string",
+                  "enum": ["refuse", "direct", "validation"],
+                  "description": "Politique permettant de demander un brouillon ERP par MCP.",
+                  "x-intendant-fusion": "approbation_renforcee"
+                },
+                "mcp_draft_role": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]{0,63}$",
+                  "description": "Rôle requis pour une demande de brouillon par MCP.",
+                  "x-intendant-fusion": "valeur_fixe"
                 },
                 "einvoice_formats": {
                   "description": "Formats de facture électronique acceptés.",

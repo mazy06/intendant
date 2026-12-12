@@ -29,7 +29,9 @@ from intendant.documents.infrastructure.sources import PackSourceReaders
 
 FRANCE = "exemple-france/bu-services"
 ALLEMAGNE = "exemple-deutschland/bu-equipements"
-REFERENCE = re.compile(r"\bDEMO-[A-Z-]+\b")
+REFERENCE = re.compile(r"\bDEMO-[A-Z-]+(?:[0-9]+)?\b")
+PAGINATION_PREFIX = "DEMO-PAGE-"
+VALIDATIONS_PREFIX = "DEMO-VALIDATION-"
 LARGEUR, HAUTEUR = 595, 842
 FACTURE_UNIQUE = {"type": "facture", "piece_unique": True}
 SOURCE = "demo-documents"
@@ -60,7 +62,12 @@ class Facture:
         }
 
 
-def _factures() -> dict[str, Facture]:
+def _factures(*, pagination: bool, pagination_validations: bool = False) -> dict[str, Facture]:
+    if pagination_validations:
+        factures = (
+            Facture(f"{VALIDATIONS_PREFIX}{index:02d}", score=0.82) for index in range(1, 37)
+        )
+        return {facture.reference: facture for facture in factures}
     de = Facture(
         "DEMO-PLAFOND",
         "Bergmann Anlagen GmbH",
@@ -80,7 +87,10 @@ def _factures() -> dict[str, Facture]:
         Facture("DEMO-MEMOIRE", "Atelier de démonstration", "FR15000000001", score=0.89),
         de,
     )
-    return {facture.reference: facture for facture in exemples}
+    supplement = (
+        Facture(f"{PAGINATION_PREFIX}{index:02d}") for index in range(1, 25) if pagination
+    )
+    return {facture.reference: facture for facture in (*exemples, *supplement)}
 
 
 def _references(pages: tuple[str, ...]) -> Iterator[tuple[int, str]]:
@@ -242,9 +252,15 @@ class ConfigurationDemo:
         return replace(self.config.for_unit(unit), sources=(source,))
 
 
-def _deposer(staging: Path, factures: dict[str, Facture]) -> None:
+def _deposer(
+    staging: Path, factures: dict[str, Facture], *, pagination_validations: bool = False
+) -> None:
     france, allemagne = staging / FRANCE, staging / ALLEMAGNE
     france.mkdir(parents=True)
+    if pagination_validations:
+        for reference, facture in factures.items():
+            (france / f"{reference}.pdf").write_bytes(_pdf([facture], "Total à relire"))
+        return
     allemagne.mkdir(parents=True)
     auto, revue = factures["DEMO-AUTO"], factures["DEMO-CONFIANCE"]
     lot = [factures["DEMO-LOT-A"], factures["DEMO-LOT-B"]]
@@ -261,16 +277,19 @@ def _deposer(staging: Path, factures: dict[str, Facture]) -> None:
     }
     for name, content in documents.items():
         (france / name).write_bytes(content)
+    for reference, facture in factures.items():
+        if reference.startswith(PAGINATION_PREFIX):
+            (france / f"{reference}.pdf").write_bytes(_pdf([facture], "Essai de pagination"))
     (allemagne / "09-plafond-unite.pdf").write_bytes(
         _pdf([factures["DEMO-PLAFOND"]], "Plafond local dépassé")
     )
 
 
-def _charger(pack: Path) -> None:
+def _charger(pack: Path, *, pagination: bool, pagination_validations: bool = False) -> None:
     if pack.name != "exemple-groupe" or not (pack / "annuaire-demo").is_dir():
         message = "Le chargement est réservé au pack exemple-groupe."
         raise ValueError(message)
-    factures = _factures()
+    factures = _factures(pagination=pagination, pagination_validations=pagination_validations)
     env = dict(os.environ, INTENDANT_REDIS_URL="", INTENDANT_ACTOR="local:demo-documents")
     build_extraction = ingestion.build_document_extraction
     model = RejeuDemo(factures)
@@ -280,7 +299,7 @@ def _charger(pack: Path) -> None:
 
     with TemporaryDirectory(prefix="intendant-documents-demo-") as directory:
         staging = Path(directory)
-        _deposer(staging, factures)
+        _deposer(staging, factures, pagination_validations=pagination_validations)
         with patch.object(ingestion, "build_document_extraction", extraction):
             services = ingestion.build_ingestion_services(pack, env)
             releve = replace(
@@ -289,7 +308,7 @@ def _charger(pack: Path) -> None:
                 readers=PackSourceReaders(staging),
             )
             try:
-                for unit in (FRANCE, ALLEMAGNE):
+                for unit in (FRANCE,) if pagination_validations else (FRANCE, ALLEMAGNE):
                     report = releve.execute(unit)
                     print(f"{unit} · {report.counts(SOURCE)}")
                     if report.errors:
@@ -302,7 +321,19 @@ def _charger(pack: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pack", type=Path)
-    _charger(parser.parse_args().pack.resolve())
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--pagination", action="store_true", help="Ajoute 24 factures numérotées.")
+    modes.add_argument(
+        "--pagination-validations",
+        action="store_true",
+        help="Charge 36 factures numérotées en attente de validation.",
+    )
+    args = parser.parse_args()
+    _charger(
+        args.pack.resolve(),
+        pagination=args.pagination,
+        pagination_validations=args.pagination_validations,
+    )
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from intendant.bootstrap.draft_grants import DraftGate, PackDraftPolicy, draft_clients, draft_store
 from intendant.bootstrap.ingestion import documents_audit
 from intendant.bootstrap.services import _document_catalog, build_pack_services
 from intendant.documents.application.drafts import (
@@ -17,6 +18,7 @@ from intendant.documents.application.ports import DraftDestination
 from intendant.documents.domain.draft import DraftError
 from intendant.documents.infrastructure.draft_csv import DraftCsv
 from intendant.documents.infrastructure.draft_erp import DraftHttp, ErpNextDrafts, OdooDrafts
+from intendant.gouvernance.infrastructure.switches import Switches
 from intendant.organisation.public import (
     OrganisationError,
     OrgUnitPath,
@@ -86,11 +88,14 @@ class DraftRouting:
 def build_draft_actions(pack: Path, env: Mapping[str, str]) -> CreateDrafts:
     organization = build_pack_services(pack, env)
     csv = DraftCsv(pack / ".intendant" / "exports-documents")
+    switches = Switches(pack)
     return CreateDrafts(
         _document_catalog(organization.resolve),
         DraftRouting(organization.runtime, env, csv),
         csv,
         documents_audit(pack, env),
+        DraftGate(PackDraftPolicy(organization.resolve), draft_store(pack), draft_clients(env)),
+        paused=lambda unit: switches.paused(unit, "brouillon_erp"),
     )
 
 

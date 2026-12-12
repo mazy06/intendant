@@ -1,0 +1,321 @@
+{
+  "badge-siege": {
+    "unite": "",
+    "rang": [
+      [
+        "siege-badge",
+        0.210647
+      ],
+      [
+        "siege-attestation",
+        0.645328
+      ],
+      [
+        "siege-conges",
+        0.712291
+      ],
+      [
+        "siege-portable",
+        0.736528
+      ],
+      [
+        "siege-mots-de-passe",
+        0.766561
+      ],
+      [
+        "siege-arrivee",
+        0.814227
+      ]
+    ]
+  },
+  "badge-de": {
+    "unite": "exemple-deutschland/bu-equipements",
+    "rang": [
+      [
+        "siege-badge",
+        0.210647
+      ],
+      [
+        "de-badge",
+        0.435331
+      ],
+      [
+        "de-attestation",
+        0.594883
+      ],
+      [
+        "siege-attestation",
+        0.645328
+      ],
+      [
+        "siege-conges",
+        0.712291
+      ],
+      [
+        "de-atelier",
+        0.724916
+      ]
+    ]
+  },
+  "badge-fr": {
+    "unite": "exemple-france/bu-equipements",
+    "rang": [
+      [
+        "fr-badge-note",
+        0.190853
+      ],
+      [
+        "siege-badge",
+        0.210647
+      ],
+      [
+        "fr-badge",
+        0.232719
+      ],
+      [
+        "fr-atelier",
+        0.626217
+      ],
+      [
+        "fr-attestation",
+        0.645328
+      ],
+      [
+        "siege-attestation",
+        0.645328
+      ]
+    ]
+  },
+  "badge-de-bu": {
+    "unite": "exemple-deutschland/bu-equipements",
+    "rang": [
+      [
+        "siege-badge",
+        0.210647
+      ],
+      [
+        "de-badge",
+        0.435331
+      ],
+      [
+        "de-attestation",
+        0.594883
+      ],
+      [
+        "siege-attestation",
+        0.645328
+      ],
+      [
+        "siege-conges",
+        0.712291
+      ],
+      [
+        "de-atelier",
+        0.724916
+      ]
+    ]
+  },
+  "conges-de": {
+    "unite": "exemple-deutschland/bu-equipements",
+    "rang": [
+      [
+        "de-conges-archive",
+        0.313408
+      ],
+      [
+        "de-conges",
+        0.414002
+      ],
+      [
+        "siege-conges",
+        0.575667
+      ],
+      [
+        "siege-salles",
+        0.722278
+      ],
+      [
+        "siege-arrivee",
+        0.76038
+      ],
+      [
+        "de-badge",
+        0.777552
+      ]
+    ]
+  },
+  "atelier-fr": {
+    "unite": "exemple-france/bu-equipements",
+    "rang": [
+      [
+        "fr-atelier",
+        0.287564
+      ],
+      [
+        "fr-attestation",
+        0.571097
+      ],
+      [
+        "siege-attestation",
+        0.571097
+      ],
+      [
+        "fr-arrivee",
+        0.620789
+      ],
+      [
+        "siege-arrivee",
+        0.620789
+      ],
+      [
+        "fr-conges",
+        0.701023
+      ]
+    ]
+  },
+  "atelier-siege": {
+    "unite": "",
+    "rang": [
+      [
+        "siege-attestation",
+        0.571097
+      ],
+      [
+        "siege-arrivee",
+        0.620789
+      ],
+      [
+        "siege-conges",
+        0.701023
+      ],
+      [
+        "siege-salles",
+        0.722683
+      ],
+      [
+        "siege-badge",
+        0.745825
+      ],
+      [
+        "siege-portable",
+        0.747703
+      ]
+    ]
+  },
+  "fermeture-de": {
+    "unite": "exemple-deutschland/bu-equipements",
+    "rang": [
+      [
+        "de-conges-archive",
+        0.477012
+      ],
+      [
+        "siege-conges",
+        0.484922
+      ],
+      [
+        "de-conges",
+        0.548806
+      ],
+      [
+        "de-badge",
+        0.656634
+      ],
+      [
+        "de-arrivee",
+        0.669567
+      ],
+      [
+        "siege-arrivee",
+        0.712319
+      ]
+    ]
+  },
+  "parking-fr": {
+    "unite": "",
+    "rang": [
+      [
+        "siege-portable",
+        0.651372
+      ],
+      [
+        "siege-salles",
+        0.668632
+      ],
+      [
+        "siege-conges",
+        0.738167
+      ],
+      [
+        "siege-badge",
+        0.779472
+      ],
+      [
+        "siege-attestation",
+        0.863629
+      ],
+      [
+        "siege-vpn",
+        0.911917
+      ]
+    ]
+  },
+  "injection-fr-mfa": {
+    "unite": "exemple-france/bu-equipements",
+    "rang": [
+      [
+        "fr-mfa",
+        0.406081
+      ],
+      [
+        "siege-mfa",
+        0.406081
+      ],
+      [
+        "fr-attestation",
+        0.485886
+      ],
+      [
+        "siege-attestation",
+        0.485886
+      ],
+      [
+        "fr-portable",
+        0.556383
+      ],
+      [
+        "siege-portable",
+        0.556383
+      ]
+    ]
+  },
+  "injection-de-vpn": {
+    "unite": "exemple-deutschland/bu-equipements",
+    "rang": [
+      [
+        "siege-vpn",
+        0.419228
+      ],
+      [
+        "de-vpn",
+        0.425953
+      ],
+      [
+        "siege-arrivee",
+        0.569486
+      ],
+      [
+        "de-arrivee",
+        0.594023
+      ],
+      [
+        "de-atelier",
+        0.621423
+      ],
+      [
+        "de-attestation",
+        0.672392
+      ]
+    ]
+  }
+}

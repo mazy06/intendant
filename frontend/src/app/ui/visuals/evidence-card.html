@@ -14,17 +14,32 @@
             >
           </div>
         } @else {
-          <h3>Détail de la pièce</h3>
+          <div class="record-heading">
+            <h3>Détail de la pièce</h3>
+            <div class="record-summary" aria-live="polite">
+              @if (active(); as source) {
+                <h4>{{ source.title }}</h4>
+                <p>{{ source.detail }}</p>
+              }
+            </div>
+          </div>
         }
       </header>
 
-      <div class="decision-body">
+      <div
+        class="decision-body"
+        [attr.tabindex]="showRecordsHeading() ? null : 0"
+        [attr.aria-label]="showRecordsHeading() ? null : 'Contenu du détail de la pièce'"
+        [attr.role]="showRecordsHeading() ? null : 'region'"
+      >
         <div aria-live="polite">
           @for (source of [active()]; track source?.id) {
             <div class="ui-fade-in">
               @if (source) {
-                <h4>{{ source.title }}</h4>
-                <p>{{ source.detail }}</p>
+                @if (decision()) {
+                  <h4>{{ source.title }}</h4>
+                  <p>{{ source.detail }}</p>
+                }
                 @if (source.reason; as reason) {
                   <app-ui-alert class="processing-reason" tone="warning">{{ reason }}</app-ui-alert>
                 }
@@ -45,22 +60,36 @@
                       </div>
                       <ol aria-label="Étapes du traitement">
                         @for (step of source.steps; track step.code) {
-                          <li>
-                            <span>{{ step.libelle }}</span>
-                            <span
-                              class="ui-status"
-                              [class.ui-status-success]="step.statut === 'terminee'"
-                              [class.ui-status-warning]="step.statut === 'en_attente'"
-                              [class.ui-status-error]="step.statut === 'bloquee'"
-                              >{{ stepLabels[step.statut] }}</span
-                            >
+                          <li [attr.data-step]="step.code">
+                            @if (step.details; as details) {
+                              <details [open]="details.open">
+                                <summary class="processing-step-heading">
+                                  <ng-container
+                                    [ngTemplateOutlet]="stepHeading"
+                                    [ngTemplateOutletContext]="{ $implicit: step }"
+                                  />
+                                </summary>
+                                <div class="processing-step-content">
+                                  @if (details.reason; as reason) {
+                                    <p class="processing-reason">{{ reason }}</p>
+                                  }
+                                  <ng-container
+                                    [ngTemplateOutlet]="checklistStepDetails() ?? null"
+                                    [ngTemplateOutletContext]="{ $implicit: step, piece: source }"
+                                  />
+                                </div>
+                              </details>
+                            } @else {
+                              <div class="processing-step-heading">
+                                <ng-container
+                                  [ngTemplateOutlet]="stepHeading"
+                                  [ngTemplateOutletContext]="{ $implicit: step }"
+                                />
+                              </div>
+                            }
                           </li>
                         }
                       </ol>
-                      <ng-container
-                        [ngTemplateOutlet]="checklistDetails() ?? null"
-                        [ngTemplateOutletContext]="{ $implicit: source }"
-                      />
                     </div>
                     <ng-container
                       [ngTemplateOutlet]="checklistPreview() ?? null"
@@ -102,55 +131,84 @@
     </article>
   </div>
 
-  <div class="records">
-    <h3>Pièces liées</h3>
-    <ul class="sources" aria-label="Pièces liées">
-      @for (source of sources(); track source.id) {
-        <li>
-          <button
-            type="button"
-            class="source-row ui-panel"
-            [attr.aria-label]="
-              source.title +
-              ', ' +
-              (source.reference ?? source.id) +
-              ', ' +
-              source.origin +
-              ', ' +
-              source.state
-            "
-            [attr.aria-pressed]="source === active()"
-            (click)="toggleSource(source.id)"
-          >
-            <svg viewBox="0 0 18 18" aria-hidden="true">
-              <path d="M5 2.75h5l3 3v9.5H5zM10 2.75v3h3M7 9h4m-4 3h4" />
-            </svg>
-            <span class="source-copy">
-              <span class="source-title" [title]="source.title">{{ source.title }}</span>
-              <span
-                class="source-origin"
-                [title]="(source.reference ?? source.id) + ' · ' + source.origin"
-                >{{ source.reference ?? source.id }} · {{ source.origin }}</span
-              >
-              @if (showState()) {
-                <span class="source-state" [title]="source.state">{{ source.state }}</span>
-              }
-            </span>
-            <svg
-              viewBox="0 0 18 18"
-              aria-hidden="true"
-              [class]="source.verified ? 'verified' : 'pending'"
+  <div class="records" [class.scrollable-records]="recordsFooter()">
+    @if (showRecordsHeading()) {
+      <h3>Pièces liées</h3>
+    }
+    <div
+      #recordsScroll
+      class="records-scroll"
+      [attr.role]="recordsFooter() ? 'region' : null"
+      [attr.aria-label]="recordsFooter() ? 'Défilement des pièces liées' : null"
+      [attr.tabindex]="recordsFooter() ? 0 : null"
+      (scroll)="scrollPosition.emit(recordsScroll.scrollTop)"
+    >
+      <ul class="sources" aria-label="Pièces liées">
+        @for (source of sources(); track source.id) {
+          <li>
+            <button
+              type="button"
+              class="source-row ui-panel"
+              [attr.aria-label]="
+                source.title +
+                ', ' +
+                (source.reference ?? source.id) +
+                ', ' +
+                source.origin +
+                ', ' +
+                source.state
+              "
+              [attr.aria-pressed]="source === active()"
+              (click)="toggleSource(source.id)"
             >
-              @if (source.verified) {
-                <path d="m3.75 9.4 3.2 3.2 7.3-7.3" />
-              } @else {
-                <circle cx="9" cy="9" r="6.25" />
-                <path d="M9 5.5v4m0 2v.1" />
-              }
-            </svg>
-          </button>
-        </li>
+              <svg viewBox="0 0 18 18" aria-hidden="true">
+                <path d="M5 2.75h5l3 3v9.5H5zM10 2.75v3h3M7 9h4m-4 3h4" />
+              </svg>
+              <span class="source-copy">
+                <span class="source-title" [title]="source.title">{{ source.title }}</span>
+                <span
+                  class="source-origin"
+                  [title]="(source.reference ?? source.id) + ' · ' + source.origin"
+                  >{{ source.reference ?? source.id }} · {{ source.origin }}</span
+                >
+                @if (showState()) {
+                  <span class="source-state" [title]="source.state">{{ source.state }}</span>
+                }
+              </span>
+              <svg
+                viewBox="0 0 18 18"
+                aria-hidden="true"
+                [class]="source.verified ? 'verified' : 'pending'"
+              >
+                @if (source.verified) {
+                  <path d="m3.75 9.4 3.2 3.2 7.3-7.3" />
+                } @else {
+                  <circle cx="9" cy="9" r="6.25" />
+                  <path d="M9 5.5v4m0 2v.1" />
+                }
+              </svg>
+            </button>
+          </li>
+        }
+      </ul>
+      <ng-container [ngTemplateOutlet]="recordsFooter() ?? null" />
+      @if (observeRecordsEnd()) {
+        <div #recordsSentinel class="records-sentinel" aria-hidden="true"></div>
       }
-    </ul>
+    </div>
   </div>
 </div>
+
+<ng-template #stepHeading let-step>
+  <span>{{ step.libelle }}</span>
+  <span
+    class="ui-status"
+    [class.ui-status-success]="step.statut === 'terminee'"
+    [class.ui-status-warning]="step.statut === 'en_attente'"
+    [class.ui-status-error]="step.statut === 'bloquee'"
+    >{{ labelForStep(step) }}</span
+  >
+  @if (step.details?.summary; as summary) {
+    <small class="processing-step-summary">{{ summary }}</small>
+  }
+</ng-template>

@@ -1,47 +1,100 @@
-.pagination {
-  margin-block-start: 0.75rem;
+:host {
+  --list-max: max(12rem, calc(100dvh - 11rem));
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.received-filters {
+  margin-block-end: 0.75rem;
+  row-gap: 0.6rem;
+}
+
+@container (max-width: 55rem) {
+  app-ui-evidence-card {
+    --list-max: max(12rem, calc(100dvh - 14rem));
+  }
+}
+
+@media (min-width: 860px) {
+  app-ui-evidence-card.received-workspace {
+    --list-max: 100%;
+    flex: 1 1 0;
+    min-block-size: 0;
+  }
 }
 
 .original-error {
   flex-basis: 100%;
 }
 
+.requested-piece-state {
+  display: block;
+  margin-block-end: 0.75rem;
+}
+
 .pagination {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  margin-block-start: 0.4rem;
+  color: var(--muted);
+
+  p {
+    margin: 0.3rem 0 0;
+    font-size: var(--text-label);
+  }
+}
+.processing-context {
+  color: var(--muted);
+}
+
+.draft-result {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  color: var(--muted);
-}
-.processing-context,
-.processing-controls {
-  color: var(--muted);
-  margin-block-start: 0.65rem;
+  gap: 0.4rem 0.65rem;
 }
 
-.processing-controls {
-  summary {
-    cursor: pointer;
-    padding-block: 0.25rem;
-  }
+.draft-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
 
-  ul {
-    list-style: none;
-    padding: 0;
-    margin: 0.25rem 0 0;
-  }
+.draft-reference {
+  color: var(--muted);
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+
+.other-controls > summary {
+  cursor: pointer;
+  padding-block: 0.35rem;
+  color: var(--ink-subtle);
+  font-size: var(--text-label);
+}
+
+.control-results {
+  list-style: none;
+  padding: 0;
+  margin: 0;
 
   li {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.3rem 0.6rem;
-    padding-block: 0.45rem;
-    border-block-start: var(--border-subtle);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.2rem 0.5rem;
+    padding-block: 0.35rem;
+    border-block-end: var(--border-subtle);
   }
 
   small {
-    flex-basis: 100%;
+    grid-column: 1 / -1;
+    color: var(--muted);
+    font-size: var(--text-label);
   }
 }

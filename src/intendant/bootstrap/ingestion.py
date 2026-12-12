@@ -49,6 +49,7 @@ from intendant.documents.public import (
     ProcessIngestionJob,
     ReadElectronicInvoice,
 )
+from intendant.gouvernance.infrastructure.switches import Switches
 from intendant.socle.audit.infrastructure.jsonl_log import JsonlAuditLog
 from intendant.socle.audit.infrastructure.jsonl_log import SystemClock as AuditClock
 from intendant.socle.audit.public import AuditRecorder
@@ -104,6 +105,7 @@ def build_ingestion_services(
         sqlite_ledger = SqliteIngestionLedger(pack_dir / LOCAL_LEDGER)
         closers.append(sqlite_ledger.close)
         ledger, queue = sqlite_ledger, InlineIngestionQueue(process)
+    switches = Switches(pack_dir)
     ingest = IngestSources(
         PackIngestionConfig(build_pack_services(pack_dir, env).runtime),
         PackSourceReaders(pack_dir),
@@ -114,6 +116,7 @@ def build_ingestion_services(
         audit,
         LoggingQuotaAlerts(),
         SystemClock(),
+        paused=lambda unit: switches.paused(unit, "releve"),
     )
     return IngestionServices(ingest, process, redis_url, closers)
 

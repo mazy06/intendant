@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from intendant.demo.domain.defect_rates import DefectRates
     from intendant.demo.domain.documents import BusinessDocument, Purchase
+    from intendant.demo.domain.knowledge import KnowledgeCorpus
 
 
 @dataclass(frozen=True)
@@ -90,3 +91,4 @@ class DemoDataset:
     documents: tuple[BusinessDocument, ...] = ()
     """Documents tels que reçus, défauts compris, puis documents ajoutés."""
     defect_rates: DefectRates | None = None
+    knowledge: KnowledgeCorpus | None = None

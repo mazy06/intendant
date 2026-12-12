@@ -1,0 +1,39 @@
+publicOrigin: http://localhost:4420
+existingSecret: intendant-credentials
+image:
+  reference: intendant:local
+  pullPolicy: IfNotPresent
+web:
+  image: intendant-web:local
+  pullPolicy: IfNotPresent
+keycloak:
+  image: quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
+  demoAccounts: true
+postgres:
+  image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+redis:
+  image: redis:8-alpine@sha256:2bde1a2433be5f310d1be735ac9024348caee9e03de84e20f17bc324d8c04177
+persistence:
+  storageClassName: null
+  api: 1Gi
+  postgres: 2Gi
+resources:
+  api:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: "1", memory: 768Mi }
+  web:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { cpu: 200m, memory: 128Mi }
+  keycloak:
+    requests: { cpu: 250m, memory: 256Mi }
+    limits: { cpu: "2", memory: 1024Mi }
+  postgres:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: "1", memory: 768Mi }
+  redis:
+    requests: { cpu: 25m, memory: 32Mi }
+    limits: { cpu: 250m, memory: 128Mi }
+bedrock:
+  enabled: false
+  credentialsSecret: intendant-bedrock
+  demoExpiresAt: ""

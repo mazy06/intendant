@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+deadline='${deadline}'
+namespace=intendant
+kube() { /usr/local/bin/k3s kubectl -n "$namespace" "$@"; }
+
+if [[ $(date -u +%s) -ge $(date -u -d "$deadline" +%s) ]]; then
+  marker="/run/intendant-demo-accounts-disabled-$deadline"
+  if [[ -f "$marker" ]]; then exit 0; fi
+  kube exec -i deploy/intendant-keycloak -c keycloak -- /bin/bash -se -- ${users} <<'KEYCLOAK'
+set -euo pipefail
+umask 077
+config="$(mktemp /tmp/intendant-kcadm.XXXXXX)"
+rm "$config"
+trap 'rm -f "$config"' EXIT
+kcadm() { /opt/keycloak/bin/kcadm.sh "$@" --config "$config"; }
+kcadm config credentials --server http://127.0.0.1:8080/auth --realm master \
+  --user admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null 2>&1
+for account; do
+  id="$(kcadm get users -r intendant -q "username=$account" -q exact=true --fields id --format csv --noquotes | sed -e '/^id$/d' -e '/^$/d')"
+  if [[ -n "$id" ]]; then
+    [[ "$id" =~ ^[a-zA-Z0-9-]+$ ]]
+    kcadm update "users/$id" -r intendant -s enabled=false
+    kcadm create "users/$id/logout" -r intendant
+  fi
+done
+KEYCLOAK
+  touch "$marker"
+  exit 0
+fi
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+aws sts assume-role --region '${region}' --role-arn '${role}' \
+  --role-session-name intendant-bedrock --duration-seconds 3600 --query Credentials --output json |
+  jq -e 'if .AccessKeyId and .SecretAccessKey and .SessionToken and .Expiration
+         then . + {Version: 1} else error("Session STS non valide") end' > "$tmp/credentials.json"
+printf '%s\n' '[default]' 'credential_process = /bin/cat /run/intendant-bedrock/credentials.json' > "$tmp/config"
+kube create secret generic intendant-bedrock --from-file="$tmp/credentials.json" \
+  --from-file="$tmp/config" --dry-run=client -o yaml |
+  kube apply --server-side --field-manager=intendant-bedrock -f -

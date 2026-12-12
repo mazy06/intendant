@@ -41,9 +41,25 @@ class ValidationPiece(BaseModel):
     version: int
 
 
+class ValidationFilters(BaseModel):
+    unites: list[str]
+    motifs: list[str]
+
+
 class ValidationQueue(BaseModel):
     pieces: list[ValidationPiece]
     page_suivante: bool
+    total_pieces: int
+    total_pages: int
+    filtres: ValidationFilters | None = None
+
+
+class _QueueQuery(BaseModel):
+    page: int = Field(default=1, ge=1)
+    reference: str = Field(default="", max_length=256)
+    uo: str = Field(default="", max_length=256)
+    motif: str = Field(default="", max_length=128)
+    inclure_filtres: bool = False
 
 
 class ValidationZone(BaseModel):
@@ -93,6 +109,7 @@ class _Access:
     workflows: Callable[[], WorkflowServices]
     units: Callable[[str], set[str]]
     validation: DocumentValidation
+    paused: Callable[[str], bool] | None
 
     @contextmanager
     def open(self, user: Identity) -> Iterator[tuple[WorkflowServices, set[str]]]:
@@ -107,30 +124,64 @@ class _Access:
             raise HTTPException(503, "Service de validation indisponible.") from None
 
     def queue(
-        self, workflows: WorkflowServices, units: set[str], roles: frozenset[str], page: int
+        self,
+        workflows: WorkflowServices,
+        units: set[str],
+        roles: frozenset[str],
+        query: _QueueQuery,
     ) -> ValidationQueue:
+        if query.uo and not query.inclure_filtres:
+            units = units.intersection({query.uo})
+        reference = query.reference.strip().casefold()
+        start = (query.page - 1) * _PAGE_SIZE
+        end = start + _PAGE_SIZE
+        total = 0
+        available_units: set[str] = set()
+        available_reasons: set[str] = set()
         visible: list[ValidationPiece] = []
+        for piece in self.reviewable(workflows, units, roles):
+            if query.inclure_filtres:
+                available_units.add(piece.uo)
+                available_reasons.update(piece.motifs)
+            if (
+                (query.uo and piece.uo != query.uo)
+                or (query.motif and query.motif not in piece.motifs)
+                or (reference and reference not in piece.reference.casefold())
+            ):
+                continue
+            if start <= total < end:
+                visible.append(piece)
+            total += 1
+        total_pages = (total + _PAGE_SIZE - 1) // _PAGE_SIZE
+        return ValidationQueue(
+            pieces=visible,
+            page_suivante=query.page < total_pages,
+            total_pieces=total,
+            total_pages=total_pages,
+            filtres=ValidationFilters(
+                unites=sorted(available_units), motifs=sorted(available_reasons)
+            )
+            if query.inclure_filtres
+            else None,
+        )
+
+    def reviewable(
+        self, workflows: WorkflowServices, units: set[str], roles: frozenset[str]
+    ) -> Iterator[ValidationPiece]:
+        kind_for = self.validation.request_kind_lookup()
         cursor = 0
-        skip = (page - 1) * _PAGE_SIZE
         while units:
             runs = workflows.inspect_runs(DOCUMENT_WORKFLOW, units, cursor, _BATCH)
             for run in runs:
                 if not run.waiting or run.step not in _REVIEW_STEPS:
                     continue
                 for piece in pending_pieces(run.data):
-                    kind = self.validation.kind_for(run.org_unit, piece)
-                    if not self.validation.can_review(kind, piece, roles):
-                        continue
-                    if skip:
-                        skip -= 1
-                    elif len(visible) == _PAGE_SIZE:
-                        return ValidationQueue(pieces=visible, page_suivante=True)
-                    else:
-                        visible.append(_summary(run, piece))
+                    kind = kind_for(run.org_unit, piece)
+                    if self.validation.can_review(kind, piece, roles):
+                        yield _summary(run, piece)
             if len(runs) < _BATCH:
                 break
             cursor += len(runs)
-        return ValidationQueue(pieces=visible, page_suivante=False)
 
     def target(
         self, workflows: WorkflowServices, piece_id: str, units: set[str], user: Identity
@@ -154,6 +205,8 @@ class _Access:
         run, piece, kind = target.run, target.piece, target.kind
         if not run.waiting or run.step not in _REVIEW_STEPS:
             raise HTTPException(409, "Cette pièce a déjà été traitée.")
+        if self.paused is not None and self.paused(run.org_unit):
+            raise HTTPException(423, "La validation est suspendue pour cette unité.")
         request = ReviewSubmission(body.version, body.decision, body.corrections, body.motif)
         try:
             updated = self.validation.review(piece, kind, request, user.actor)
@@ -178,19 +231,21 @@ def build_validation_router(
     workflows: Callable[[], WorkflowServices],
     readable_units: Callable[[str], set[str]],
     validation: DocumentValidation,
+    *,
+    paused: Callable[[str], bool] | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/v1/validations", tags=["validations"])
-    access = _Access(workflows, readable_units, validation)
+    access = _Access(workflows, readable_units, validation, paused)
 
     @router.get("", operation_id="listerValidations")
     def queue(
         user: Annotated[Identity, Depends(identity)],
         response: Response,
-        page: Annotated[int, Query(ge=1)] = 1,
+        query: Annotated[_QueueQuery, Query()],
     ) -> ValidationQueue:
         response.headers["Cache-Control"] = "no-store"
         with access.open(user) as (session, units):
-            return access.queue(session, units, user.roles, page)
+            return access.queue(session, units, user.roles, query)
 
     @router.get("/{piece_id}", operation_id="lireValidation")
     def detail(

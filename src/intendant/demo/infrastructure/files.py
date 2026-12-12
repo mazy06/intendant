@@ -26,9 +26,10 @@ from intendant.demo.domain.documents import (
     all_fields,
 )
 from intendant.demo.domain.model import DemoDataset, DemoUser, Party
+from intendant.demo.infrastructure.knowledge_files import corpus_records, source_files
 
 MANIFEST = "MANIFEST.json"
-GENERATOR_VERSION = 3
+GENERATOR_VERSION = 4
 _LIST_RESPONSE = "urn:ietf:params:scim:api:messages:2.0:ListResponse"
 
 
@@ -105,6 +106,11 @@ class JsonFilesDatasetWriter:
             files[rendered.document.path("pdf")] = rendered.pdf
             if rendered.xml is not None:
                 files[rendered.document.path("xml")] = rendered.xml
+        if dataset.knowledge is not None:
+            files.update(source_files(dataset.knowledge))
+            files.update(
+                (name, _jsonl(rows)) for name, rows in corpus_records(dataset.knowledge).items()
+            )
         _remove_stale(out, keep=files.keys())
         files[MANIFEST] = _json(_manifest(dataset, documents) | {"fichiers": sorted(files)})
         for relative, content in files.items():
@@ -155,6 +161,10 @@ def _manifest(dataset: DemoDataset, documents: Sequence[RenderedDocument]) -> di
             "achats": len(dataset.purchases),
             "documents": len(documents),
             "documents_avec_defaut": sum(1 for r in documents if r.document.defect),
+            "connaissances": len(dataset.knowledge.sources) if dataset.knowledge else 0,
+            "connaissances_avec_defaut": len(dataset.knowledge.findings)
+            if dataset.knowledge
+            else 0,
         },
     }
 
