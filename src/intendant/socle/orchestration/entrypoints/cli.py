@@ -61,6 +61,14 @@ def build_workflow_cli(services_for: ServicesFactory) -> typer.Typer:
         _run(services_for, pack, lambda s: s.resume.execute(run_id, uo, decision))
 
     @cli.command()
+    def retry(
+        pack: Annotated[Path, typer.Argument(help="Dossier du pack client")],
+        run_id: Annotated[str, typer.Argument(help="Identifiant du traitement")],
+    ) -> None:
+        """Relance l'envoi ERP d'un traitement en attente de reprise technique."""
+        _run(services_for, pack, lambda s: s.retry(run_id))
+
+    @cli.command()
     def status(
         pack: Annotated[Path, typer.Argument(help="Dossier du pack client")],
         run_id: Annotated[str, typer.Argument(help="Identifiant du traitement")],

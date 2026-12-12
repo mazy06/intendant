@@ -114,7 +114,7 @@ def automatique(monde: Monde, client: Any) -> None:
     assert dict(entry.details)["version"] == 1
     [receipt] = client().get("/v1/pieces-recues").json()["pieces"]
     assert receipt["validation"] == "automatique"
-    assert receipt["etapes"][-1] == {
+    assert next(step for step in receipt["etapes"] if step["code"] == "decision_document") == {
         "code": "decision_document",
         "libelle": "Validation",
         "statut": "terminee",

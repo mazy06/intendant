@@ -65,6 +65,7 @@ class RunState:
     step: str | None
     outcome: str | None
     versioned_review: bool = False
+    retryable: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,6 +86,8 @@ def check_decision(run: RunState, decider_unit: str) -> None:
         raise DecisionRefusedError(f"traitement {run.run_id} : pas en attente de décision")
     if run.versioned_review:
         raise DecisionRefusedError("Cette décision requiert la revue versionnée.")
+    if run.retryable:
+        raise DecisionRefusedError("Ce traitement requiert une reprise technique.")
     inside = (
         not decider_unit
         or run.org_unit == decider_unit

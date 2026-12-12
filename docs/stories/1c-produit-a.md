@@ -354,3 +354,7 @@ Le produit exécute les contrôles déclarés dans le catalogue effectif après 
 Une pièce suffisamment fiable, conforme aux contrôles et sous le plafond de son unité peut être approuvée automatiquement. Les autres pièces rejoignent la file « Validations » des comptes habilités. La fiche place l'original à côté des champs à vérifier et surligne les zones disponibles des preuves incertaines. En vue étroite, l'original précède les champs.
 
 La validation, la correction motivée et le rejet motivé s'enregistrent avec l'acteur et la version de la pièce. Les corrections alimentent les candidats d'évaluation. Les décisions restent propres à chaque pièce dans un lot. [ADR-0021](../adr/0021-validation-des-documents.md) · [Issue #32](https://github.com/mazy06/intendant/issues/32)
+
+## [S19] Création des brouillons ERP
+
+Une facture approuvée devient un brouillon dans l'ERP déclaré pour son UO ou un CSV si aucun ERP n'est déclaré. La clé de destination rend la création idempotente et une panne laisse l'envoi en attente de reprise. Le traitement conserve le verdict de la validation et la référence du brouillon. [Issue #33](https://github.com/mazy06/intendant/issues/33) · [ADR-0022](../adr/0022-brouillons-erp.md)

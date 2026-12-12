@@ -19,6 +19,7 @@ from intendant.demo.infrastructure.files import JsonFilesDatasetWriter
 from intendant.demo.infrastructure.odoo import OdooClient, OdooInjector
 from intendant.demo.infrastructure.rendering import PdfDocumentRenderer
 from intendant.demo.public import ErpInjector, GenerateDemoGroup, InjectDemoGroup
+from intendant.documents.application.drafts import DRAFT_RETRY, DRAFT_STEP
 from intendant.documents.application.ingestion import (
     DOCUMENT_WORKFLOW,
     OPTIONAL_INPUTS,
@@ -80,6 +81,7 @@ from intendant.socle.observabilite.tracing import OtelTracer, configure_tracing
 from intendant.socle.orchestration.public import (
     GetRun,
     ResumeWorkflow,
+    RunState,
     StartWorkflow,
     StepJournal,
     WorkflowServices,
@@ -232,7 +234,7 @@ def build_workflow_services(
     )
     resolve = build_pack_services(pack_dir, env, otel).resolve
     store = _workflow_store(pack_dir, env)
-    lecture, extraction, controles, decision = _document_steps(pack_dir, env, otel)
+    lecture, extraction, controles, decision, action = _document_steps(pack_dir, env, otel)
     runner = LangGraphRunner(
         {
             WORKFLOW: approbation_definition(PackApprovalPolicy(resolve)),
@@ -246,13 +248,20 @@ def build_workflow_services(
                 OPTIONAL_INPUTS,
                 step=lecture,
                 followup=extraction,
-                following=(controles, decision),
+                following=(controles, decision, action),
                 review_waits=(VALIDATION_WAIT_STEP, CONTROLS_REVIEW_STEP),
+                review_followup=DRAFT_STEP,
+                retries={DRAFT_RETRY: DRAFT_STEP},
             ),
         },
         StepJournal(audit, tracer),
         store.saver,
     )
+
+    def retry(run_id: str) -> RunState:
+        with store.lock(run_id):
+            return runner.retry(run_id)
+
     return WorkflowServices(
         start=StartWorkflow(runner, UuidRunIds(), audit, tracer, lock=store.lock),
         resume=ResumeWorkflow(runner, audit, tracer),
@@ -262,13 +271,15 @@ def build_workflow_services(
         close=store.close,
         lock=store.lock,
         resume_review=runner.resume_review,
+        retry=retry,
     )
 
 
 def _document_steps(
     pack_dir: Path, env: Mapping[str, str], otel: TracerProvider
-) -> tuple[ProductStep, ProductStep, ProductStep, ProductStep]:
+) -> tuple[ProductStep, ProductStep, ProductStep, ProductStep, ProductStep]:
     """Les étapes produit délèguent le traitement au contexte documents."""
+    from intendant.bootstrap.drafts import draft_step  # noqa: PLC0415 (cycle de composition)
     from intendant.bootstrap.ingestion import (  # noqa: PLC0415 (cycle de composition)
         build_document_controls,
         build_document_extraction,
@@ -318,7 +329,7 @@ def _document_steps(
         with tracer.span("documents.validation", org_unit):
             data = validation.propose(org_unit, inputs["empreinte"], previous)
         if not pending_pieces(data):
-            return StepResult("automatique", None, data, decision="approuve_auto")
+            return StepResult("automatique", DRAFT_STEP, data, decision="approuve_auto")
         wait = (
             VALIDATION_WAIT_STEP if data["bilan_controles"] == "conforme" else CONTROLS_REVIEW_STEP
         )
@@ -329,6 +340,7 @@ def _document_steps(
         ProductStep(EXTRACTION_STEP, extract, (CONTROLS_WAIT_STEP, LOT_REVIEW_STEP)),
         ProductStep(CONTROLS_STEP, check),
         ProductStep(DECISION_STEP, decide, (VALIDATION_WAIT_STEP, CONTROLS_REVIEW_STEP)),
+        draft_step(pack_dir, env, tracer),
     )
 
 

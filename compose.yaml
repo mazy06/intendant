@@ -10,6 +10,18 @@
 # le réseau de la démonstration, sans mot de passe.
 name: intendant
 
+x-drafts-env: &drafts-env
+  ODOO_FR_URL: ${ODOO_FR_URL:-}
+  ERPNEXT_DE_URL: ${ERPNEXT_DE_URL:-}
+  INTENDANT_ODOO_DRAFT_DATABASE: ${INTENDANT_ODOO_DRAFT_DATABASE:-}
+  INTENDANT_ODOO_DRAFT_API_KEY: ${INTENDANT_ODOO_DRAFT_API_KEY:-}
+  INTENDANT_ODOO_DRAFT_EXPENSE_ACCOUNT: ${INTENDANT_ODOO_DRAFT_EXPENSE_ACCOUNT:-}
+  INTENDANT_ERPNEXT_DRAFT_API_KEY: ${INTENDANT_ERPNEXT_DRAFT_API_KEY:-}
+  INTENDANT_ERPNEXT_DRAFT_API_SECRET: ${INTENDANT_ERPNEXT_DRAFT_API_SECRET:-}
+  INTENDANT_ERPNEXT_DRAFT_COMPANY: ${INTENDANT_ERPNEXT_DRAFT_COMPANY:-}
+  INTENDANT_ERPNEXT_DRAFT_EXPENSE_ACCOUNT: ${INTENDANT_ERPNEXT_DRAFT_EXPENSE_ACCOUNT:-}
+  INTENDANT_ERPNEXT_DRAFT_TAX_ACCOUNT: ${INTENDANT_ERPNEXT_DRAFT_TAX_ACCOUNT:-}
+
 x-langfuse-env: &langfuse-env
   DATABASE_URL: postgresql://intendant@postgres:5432/langfuse
   NEXTAUTH_URL: http://localhost:3000
@@ -71,6 +83,7 @@ services:
         && . /run/demo/documents.env
         && exec intendant serve --host 0.0.0.0
     environment:
+      <<: *drafts-env
       INTENDANT_DATABASE_URL: postgresql://intendant@postgres:5432/intendant
       INTENDANT_REDIS_URL: redis://redis:6379
       INTENDANT_S3_ENDPOINT: http://documents-s3:9000
@@ -265,6 +278,7 @@ services:
     image: intendant:local
     entrypoint: ["sh", "-c", ". /run/demo/documents.env && exec intendant documents worker packs/exemple-groupe"]
     environment:
+      <<: *drafts-env
       INTENDANT_DATABASE_URL: postgresql://intendant@postgres:5432/intendant
       INTENDANT_REDIS_URL: redis://redis:6379
       INTENDANT_S3_ENDPOINT: http://documents-s3:9000

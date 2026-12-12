@@ -14,7 +14,7 @@ COMPANY = "Exemple Deutschland GmbH"
 ABBR = "EDG"
 DOMAIN = "exemple-deutschland.test"
 # Clé métier d'Intendant sur les documents sans identifiant naturel (ADR-0014).
-REFERENCED = ("Supplier", "Purchase Order", "Purchase Receipt")
+REFERENCED = ("Supplier", "Purchase Order", "Purchase Receipt", "Purchase Invoice")
 DRAFTS_ROLE = "Intendant Brouillons"
 READ_ONLY = (
     "Company", "Supplier", "Item", "Item Group", "UOM", "Warehouse", "Cost Center", "Account",
