@@ -21,6 +21,7 @@ from intendant.documents.domain.einvoice import (
     incoherences,
     missing_fields,
 )
+from intendant.documents.domain.extraction import xml_proofs
 
 __all__ = ["CONTROLS_WAIT_STEP", "EINVOICE_STEP", "Next", "ReadElectronicInvoice", "Reading"]
 
@@ -77,6 +78,7 @@ class ReadElectronicInvoice:
             "format": invoice.format.value,
             "type": invoice.canonical,
             "champs": dict(invoice.fields),
+            "preuves": xml_proofs(invoice.fields),
         }
         mismatches: tuple[str, ...] = ()
         if invoice.format is EInvoiceFormat.FACTUR_X:

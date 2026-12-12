@@ -12,7 +12,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from intendant.bootstrap.services import WORKFLOW_STORE
 from intendant.socle.orchestration.infrastructure.checkpointers import sqlite_store
 from tests.bdd.steps import test_ingestion as ingestion
-from tests.bdd.steps.test_ingestion import Monde, _drop, _events
+from tests.bdd.steps.test_ingestion import Monde, _drop, _edit, _events, _overlay
 
 pytestmark = pytest.mark.bdd
 scenarios("controles_documents.feature")
@@ -37,6 +37,12 @@ CHECKS = {
 given("le pack du groupe Exemple Industries")(ingestion.pack_du_groupe)
 given(parsers.parse('le dossier surveillé de "{org_unit}"'))(ingestion.dossier_surveille)
 when(parsers.parse('on relève les sources de "{org_unit}"'))(ingestion.releve)
+
+
+@given("les factures de ce scénario sont relues par un comptable")
+def revue_explicite(monde: Monde) -> None:
+    for unit in (UNIT, OTHER_UNIT, GERMAN_UNIT):
+        _edit(_overlay(monde, unit), "products.documents.types.facture.max_auto_amount", 0)
 
 
 @given("un fournisseur référencé dans cette unité")

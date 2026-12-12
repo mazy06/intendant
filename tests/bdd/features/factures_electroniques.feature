@@ -12,7 +12,7 @@ Fonctionnalité: Lecture sans LLM des factures électroniques Factur-X, UBL, CII
   Plan du scénario: Une facture électronique complète passe aux contrôles
     Étant donné une facture électronique "<format>" du générateur déposée
     Quand on relève les sources de "exemple-france/bu-services"
-    Alors le traitement du document est en attente de contrôles
+    Alors le traitement passe par les contrôles déterministes
     Et l'audit contient la lecture "lue" au format "<code>"
 
     Exemples:
@@ -25,14 +25,14 @@ Fonctionnalité: Lecture sans LLM des factures électroniques Factur-X, UBL, CII
   Scénario: Un avoir électronique est lu comme un avoir
     Étant donné un avoir électronique "ubl" du générateur déposé
     Quand on relève les sources de "exemple-france/bu-services"
-    Alors le traitement du document est en attente de contrôles
+    Alors le traitement passe par les contrôles déterministes
     Et l'audit contient la lecture "lue" au format "ubl"
 
   @securite
   Scénario: Une Factur-X dont le PDF visible diffère du XML impose une revue humaine
     Étant donné une Factur-X dont le PDF visible est celui d'une autre facture
     Quand on relève les sources de "exemple-france/bu-services"
-    Alors le traitement du document est en attente de contrôles
+    Alors le traitement passe par les contrôles déterministes
     Et l'audit contient la lecture "incoherente" au format "factur_x"
     Et le traitement porte la revue humaine "incoherence_pdf_xml"
 

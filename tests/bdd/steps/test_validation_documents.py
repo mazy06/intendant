@@ -35,10 +35,19 @@ given(parsers.parse('le dossier surveillé de "{org_unit}"'))(ingestion.dossier_
 given("un fournisseur référencé dans cette unité")(s17.registre)
 given(parsers.parse('une facture fournisseur "{number}" conforme'))(s17.conforme)
 given(parsers.parse('une facture fournisseur "{number}" avec "{defaut}"'))(s17.avec_defaut)
-given("une facture électronique du fournisseur de démonstration allemand dans son unité")(
-    s17.facture_allemande
-)
 when(parsers.parse('on relève les sources de "{org_unit}"'))(ingestion.releve)
+
+
+@given(parsers.parse('une facture fournisseur "{number}" conforme à valider'))
+def facture_a_valider(monde: Monde, number: str) -> None:
+    _edit(_overlay(monde, UNIT), "products.documents.types.facture.max_auto_amount", 0)
+    s17.conforme(monde, number)
+
+
+@given("une facture électronique du fournisseur de démonstration allemand dans son unité")
+def facture_allemande_a_valider(monde: Monde) -> None:
+    _edit(_overlay(monde, s17.GERMAN_UNIT), "products.documents.types.facture.max_auto_amount", 0)
+    s17.facture_allemande(monde)
 
 
 @given(parsers.parse('une facture PDF dont les preuves ont une confiance de "{score}"'))
@@ -125,6 +134,11 @@ def automatique(monde: Monde, client: Any) -> None:
         "libelle": "Validation",
         "statut": "terminee",
     }
+
+
+@then("le détail conserve l'origine XML du montant")
+def preuve_xml(monde: Monde) -> None:
+    assert _state(monde)["data"]["preuves"]["total_ttc"] == {"origine": "xml", "zones": []}
 
 
 @then("la pièce attend un valideur avec ses preuves positionnées")
@@ -365,6 +379,7 @@ def une_decision(monde: Monde, client: Any) -> None:
 
 @given("deux factures à valider dans l'unité française")
 def deux_factures(monde: Monde) -> None:
+    _edit(_overlay(monde, UNIT), "products.documents.types.facture.max_auto_amount", 0)
     for number in ("F-42", "F-43"):
         _drop(monde, f"{number}.xml", s17._ubl(number))
 
