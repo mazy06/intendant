@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import sqlite3
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
+from itertools import islice
 from typing import Any
 
 import psycopg
 from langchain_core.runnables import RunnableConfig
-from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.base import BaseCheckpointSaver, CheckpointTuple
 from langgraph.graph.state import CompiledStateGraph, StateGraph
 from langgraph.types import Command, Durability, StateSnapshot
 
@@ -157,10 +158,13 @@ class LangGraphRunner:
     def _recent_runs(
         self, workflow: str, units: set[str], offset: int, limit: int
     ) -> list[RunnableConfig]:
-        selected: list[RunnableConfig] = []
+        latest = self._latest_checkpoints(workflow, units)
+        return [saved.config for saved in islice(latest, offset, offset + limit)]
+
+    def _latest_checkpoints(self, workflow: str, units: set[str]) -> Iterator[CheckpointTuple]:
         seen: set[str] = set()
         before: RunnableConfig | None = None
-        while len(selected) < limit:
+        while units:
             # Borne la quantité de checkpoints chargés d'un coup par le checkpointer Postgres.
             batch = list(self._checkpointer.list(None, before=before, limit=128))
             if not batch:
@@ -177,11 +181,7 @@ class LangGraphRunner:
                 ):
                     continue
                 seen.add(run_id)
-                if len(seen) > offset:
-                    selected.append(saved.config)
-                    if len(selected) == limit:
-                        break
-        return selected
+                yield saved
 
 
 class UuidRunIds:

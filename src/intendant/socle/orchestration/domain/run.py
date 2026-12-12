@@ -69,11 +69,15 @@ class RunState:
 
 
 @dataclass(frozen=True, slots=True)
-class RunInspection:
+class RunData:
     run_id: str
     org_unit: str
     inputs: Mapping[str, str]
     data: Mapping[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class RunInspection(RunData):
     step: str | None
     waiting: bool
     failed: bool
