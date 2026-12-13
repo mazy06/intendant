@@ -20,15 +20,24 @@ describe('Secteurs et métiers', () => {
       choix: 'assurance',
       secteur: 'assurance',
       origine: 'exemple-france',
-      modules: ['factures', 'sinistres', 'devis'],
+      modules: ['factures', 'facturation', 'juridique', 'sinistres', 'devis'],
     };
     const workspace = {
       active: signal(unit),
       editable: signal(true),
       pending: signal(false),
       error: signal(''),
-      profiles: signal({ assurance: ['factures', 'connaissances', 'sinistres', 'devis'] }),
+      profiles: signal({
+        assurance: ['factures', 'connaissances', 'facturation', 'juridique', 'sinistres', 'devis'],
+      }),
+      transverses: signal(['facturation', 'juridique']),
+      transverseRegisters: signal([
+        register('facturation', 'Facturation'),
+        register('juridique', 'Juridique'),
+      ]),
       catalogue: signal({
+        facturation: register('facturation', 'Facturation'),
+        juridique: register('juridique', 'Juridique'),
         sinistres: register('sinistres', 'Sinistres'),
         devis: register('devis', 'Devis'),
       }),
@@ -74,6 +83,18 @@ describe('Secteurs et métiers', () => {
     expect(activities).toEqual([
       ['Sinistres', '/activite/sinistres'],
       ['Devis', '/activite/devis'],
+    ]);
+  });
+
+  it('ouvre chaque fonction transverse depuis la page du secteur', async () => {
+    const { view } = await render();
+    const shared = Array.from(view.querySelectorAll('.shared-functions a'), (link) => [
+      link.textContent?.trim(),
+      link.getAttribute('href'),
+    ]);
+    expect(shared).toEqual([
+      ['Facturation', '/activite/facturation'],
+      ['Juridique', '/activite/juridique'],
     ]);
   });
 });

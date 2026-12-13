@@ -40,7 +40,12 @@ export interface ListerDossiersSectoriels$Params {
     | 'maintenance'
     | 'commandes-clients'
     | 'retours'
-    | 'reassorts';
+    | 'reassorts'
+    | 'facturation'
+    | 'ressources-humaines'
+    | 'systemes-information'
+    | 'juridique'
+    | 'achats-indirects';
   uo: string;
   page?: number;
 }

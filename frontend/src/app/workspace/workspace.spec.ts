@@ -62,6 +62,7 @@ describe('Workspace', () => {
       ],
       modifiable: true,
       profils: {},
+      transverses: [],
       catalogue: {
         sinistres: { id: 'sinistres', libelle: 'Sinistres', description: '', etapes: [] },
         devis: { id: 'devis', libelle: 'Devis', description: '', etapes: [] },
@@ -82,6 +83,46 @@ describe('Workspace', () => {
     ]);
   });
 
+  it('regroupe les fonctions transverses, communes à toutes les unités', async () => {
+    const unit = 'exemple-metiers/bu-assurance';
+    const fixture = render(false, {
+      unites: [
+        {
+          uo: unit,
+          secteur: 'assurance',
+          choix: 'assurance',
+          origine: unit,
+          modules: ['factures', 'connaissances', 'facturation', 'juridique', 'sinistres'],
+        },
+      ],
+      modifiable: true,
+      profils: {},
+      transverses: ['facturation', 'ressources-humaines', 'juridique'],
+      catalogue: {
+        facturation: { id: 'facturation', libelle: 'Facturation', description: '', etapes: [] },
+        juridique: { id: 'juridique', libelle: 'Juridique', description: '', etapes: [] },
+        sinistres: { id: 'sinistres', libelle: 'Sinistres', description: '', etapes: [] },
+      },
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const view: HTMLElement = fixture.nativeElement;
+    const links = (section: string) =>
+      Array.from(view.querySelectorAll(`nav[aria-label="${section}"] a`), (link) => [
+        link.getAttribute('href'),
+        link.getAttribute('aria-label'),
+      ]);
+    expect(view.querySelector('nav[aria-label="Documents"]')).toBeNull();
+    expect(links('Transverse')).toEqual([
+      ['/pieces-recues', 'Factures'],
+      ['/connaissances', 'Connaissances'],
+      ['/activite/facturation', 'Facturation'],
+      ['/activite/juridique', 'Juridique'],
+    ]);
+    expect(links('Activités métier')).toEqual([['/activite/sinistres', 'Sinistres']]);
+    expect(links('Organisation')).toEqual([['/secteurs', 'Secteurs et métiers']]);
+  });
+
   it('change d’unité depuis le rail et actualise le lien métier', async () => {
     localStorage.setItem('intendant.sidebar', 'rail');
     const assurance = 'exemple-metiers/bu-assurance';
@@ -99,6 +140,7 @@ describe('Workspace', () => {
       ],
       modifiable: true,
       profils: {},
+      transverses: [],
       catalogue: {
         sinistres: { id: 'sinistres', libelle: 'Sinistres', description: '', etapes: [] },
         chantiers: { id: 'chantiers', libelle: 'Chantiers', description: '', etapes: [] },
@@ -123,8 +165,8 @@ describe('Workspace', () => {
       Array.from(view.querySelectorAll(`nav[aria-label="${label}"] a`), (link) =>
         link.getAttribute('aria-label'),
       );
-    expect(linksIn('Documents')).toEqual(['Factures']);
-    expect(linksIn('Organisation')).toEqual(['Secteurs et métiers', 'Connaissances']);
+    expect(linksIn('Transverse')).toEqual(['Factures', 'Connaissances']);
+    expect(linksIn('Organisation')).toEqual(['Secteurs et métiers']);
     expect(linksIn('Outils')).toEqual(['Configuration', 'Gouvernance', 'Design System']);
     expect(
       view.querySelector('nav[aria-label="Outils"] a[aria-label="Configuration"] svg circle'),

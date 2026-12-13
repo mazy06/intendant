@@ -41,7 +41,12 @@ export interface ModifierEtapeDossierSectoriel$Params {
     | 'maintenance'
     | 'commandes-clients'
     | 'retours'
-    | 'reassorts';
+    | 'reassorts'
+    | 'facturation'
+    | 'ressources-humaines'
+    | 'systemes-information'
+    | 'juridique'
+    | 'achats-indirects';
   dossier: string;
   uo: string;
   body: RegisterStageInput;

@@ -8,7 +8,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { SectorRegister } from '../api/models/sector-register';
 import { UI_MODAL_OPTIONS } from '../ui/modal/ui-modal';
 import { WorkspaceSectors } from '../workspace/workspace-sectors';
-import { activitySectors, sharedFunctions } from './activity-sectors';
+import { activitySectors } from './activity-sectors';
 import { SectorSettingsDialog } from './sector-settings-dialog';
 
 @Component({
@@ -25,7 +25,6 @@ export class SectorsPage {
 
   protected readonly workspace = inject(WorkspaceSectors);
   protected readonly sectors = activitySectors;
-  protected readonly sharedFunctions = sharedFunctions;
   protected readonly active = computed(
     () =>
       this.sectors.find((sector) => sector.id === this.params().get('secteur')) ?? this.sectors[0],
@@ -33,7 +32,10 @@ export class SectorsPage {
   /** Activités métier du secteur affiché, chacune avec son menu et son écran. */
   protected readonly activities = computed<SectorRegister[]>(() => {
     const catalogue = this.workspace.catalogue();
-    return (this.workspace.profiles()[this.active().id] ?? []).flatMap((id) => catalogue[id] ?? []);
+    const transverses = this.workspace.transverses();
+    return (this.workspace.profiles()[this.active().id] ?? [])
+      .filter((id) => !transverses.includes(id))
+      .flatMap((id) => catalogue[id] ?? []);
   });
 
   protected openSettings(): void {

@@ -28,14 +28,23 @@ export class WorkspaceSectors {
   readonly active = computed(
     () => this.units().find((unit) => unit.uo === this.requestedUnit()) ?? this.units()[0],
   );
-  /** Activités métier du secteur de l'unité active, dans l'ordre du catalogue : un menu chacune. */
-  readonly registers = computed(() => {
+  /** Fonctions communes à toutes les unités (facturation, RH, SI…), quel que soit le secteur. */
+  readonly transverses = computed<readonly string[]>(() => this.response()?.transverses ?? []);
+  private readonly activeRegisters = computed(() => {
     const catalogue = this.catalogue();
     return (this.active()?.modules ?? []).flatMap((id) => catalogue[id] ?? []);
   });
+  /** Fonctions transverses ouvertes dans l'unité active : un menu chacune. */
+  readonly transverseRegisters = computed(() =>
+    this.activeRegisters().filter((register) => this.transverses().includes(register.id)),
+  );
+  /** Activités métier propres au secteur de l'unité active : un menu chacune. */
+  readonly registers = computed(() =>
+    this.activeRegisters().filter((register) => !this.transverses().includes(register.id)),
+  );
 
   registerFor(module: string | null): SectorRegister | undefined {
-    return this.registers().find((register) => register.id === module);
+    return this.activeRegisters().find((register) => register.id === module);
   }
 
   moduleLabel(module: WorkspaceModule): string {

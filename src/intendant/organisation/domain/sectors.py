@@ -37,8 +37,12 @@ Module = Literal[
     "commandes-clients",
     "retours",
     "reassorts",
+    "facturation",
+    "ressources-humaines",
+    "systemes-information",
+    "juridique",
+    "achats-indirects",
 ]
-COMMON_MODULES: tuple[Module, ...] = ("factures", "connaissances")
 
 
 @dataclass(frozen=True, slots=True)
@@ -387,7 +391,71 @@ SECTOR_REGISTERS: dict[str, tuple[SectorRegister, ...]] = {
         ),
     ),
 }
-REGISTERS = {register.id: register for group in SECTOR_REGISTERS.values() for register in group}
+TRANSVERSE_REGISTERS: tuple[SectorRegister, ...] = (
+    _register(
+        "facturation",
+        "Facturation",
+        "Émettez les factures clients, relancez-les et suivez leur encaissement.",
+        (
+            ("a-facturer", "À facturer"),
+            ("emise", "Émise"),
+            ("relancee", "Relancée"),
+            ("encaissee", "Encaissée"),
+        ),
+    ),
+    _register(
+        "ressources-humaines",
+        "Ressources humaines",
+        "Instruisez les demandes des collaborateurs jusqu'à leur traitement.",
+        (
+            ("demande", "Demande"),
+            ("instruction", "En instruction"),
+            ("a-valider", "À valider"),
+            ("traitee", "Traitée"),
+        ),
+    ),
+    _register(
+        "systemes-information",
+        "Systèmes d'information",
+        "Qualifiez les demandes informatiques et suivez leur résolution.",
+        (
+            ("demande", "Demande"),
+            ("qualification", "Qualification"),
+            ("en-cours", "En cours"),
+            ("resolue", "Résolue"),
+        ),
+    ),
+    _register(
+        "juridique",
+        "Juridique",
+        "Analysez les demandes juridiques et les contrats avant leur revue.",
+        (
+            ("demande", "Demande"),
+            ("analyse", "Analyse"),
+            ("revue", "En revue"),
+            ("cloturee", "Clôturée"),
+        ),
+    ),
+    _register(
+        "achats-indirects",
+        "Achats indirects",
+        "Du besoin à la réception : fournitures, services et frais généraux.",
+        (
+            ("besoin", "Besoin exprimé"),
+            ("consultation", "Consultation"),
+            ("commande", "Commandé"),
+            ("receptionne", "Réceptionné"),
+        ),
+    ),
+)
+TRANSVERSE_MODULES: tuple[Module, ...] = tuple(register.id for register in TRANSVERSE_REGISTERS)
+"""Fonctions communes à toutes les unités, quel que soit leur secteur."""
+COMMON_MODULES: tuple[Module, ...] = ("factures", "connaissances", *TRANSVERSE_MODULES)
+REGISTERS = {
+    register.id: register
+    for group in (TRANSVERSE_REGISTERS, *SECTOR_REGISTERS.values())
+    for register in group
+}
 SECTOR_MODULES = {
     sector: (*COMMON_MODULES, *(register.id for register in registers))
     for sector, registers in SECTOR_REGISTERS.items()

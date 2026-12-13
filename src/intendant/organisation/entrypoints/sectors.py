@@ -18,6 +18,7 @@ from intendant.organisation.application.sectors import (
 from intendant.organisation.domain.sectors import (
     REGISTERS,
     SECTOR_MODULES,
+    TRANSVERSE_MODULES,
     Module,
     SectorRegister,
     UnitSector,
@@ -31,6 +32,7 @@ class SectorWorkspace(BaseModel):
     modifiable: bool
     profils: dict[str, tuple[Module, ...]]
     catalogue: dict[Module, SectorRegister]
+    transverses: tuple[Module, ...]
 
 
 class SectorChoice(BaseModel):
@@ -55,6 +57,7 @@ def build_sectors_router(
             modifiable=admin_role in user.roles,
             profils=SECTOR_MODULES,
             catalogue=REGISTERS,
+            transverses=TRANSVERSE_MODULES,
         )
 
     @router.get("", operation_id="lireSecteursOrganisationnels")

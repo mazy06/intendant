@@ -227,11 +227,3 @@ export const activitySectors: readonly [ActivitySector, ...ActivitySector[]] = [
     ],
   },
 ];
-
-export const sharedFunctions = [
-  'Facturation',
-  'Ressources humaines',
-  'Systèmes d’information',
-  'Juridique',
-  'Achats indirects',
-] as const;

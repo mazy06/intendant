@@ -1240,7 +1240,12 @@
               "maintenance",
               "commandes-clients",
               "retours",
-              "reassorts"
+              "reassorts",
+              "facturation",
+              "ressources-humaines",
+              "systemes-information",
+              "juridique",
+              "achats-indirects"
             ],
             "title": "Id",
             "type": "string"
@@ -1296,7 +1301,12 @@
                 "maintenance",
                 "commandes-clients",
                 "retours",
-                "reassorts"
+                "reassorts",
+                "facturation",
+                "ressources-humaines",
+                "systemes-information",
+                "juridique",
+                "achats-indirects"
               ]
             },
             "title": "Catalogue",
@@ -1339,7 +1349,12 @@
                   "maintenance",
                   "commandes-clients",
                   "retours",
-                  "reassorts"
+                  "reassorts",
+                  "facturation",
+                  "ressources-humaines",
+                  "systemes-information",
+                  "juridique",
+                  "achats-indirects"
                 ],
                 "type": "string"
               },
@@ -1347,6 +1362,50 @@
             },
             "title": "Profils",
             "type": "object"
+          },
+          "transverses": {
+            "items": {
+              "enum": [
+                "factures",
+                "connaissances",
+                "sinistres",
+                "devis",
+                "polices",
+                "attestations",
+                "soumissions",
+                "approvisionnements",
+                "stocks",
+                "livraisons",
+                "douane",
+                "fournisseurs",
+                "missions-clients",
+                "demandes-clients",
+                "integration-clients",
+                "rapports-clients",
+                "clotures-financieres",
+                "rapprochements",
+                "patrimoine",
+                "conformite",
+                "fonds",
+                "chantiers",
+                "situations-travaux",
+                "sous-traitants",
+                "ordres-fabrication",
+                "non-conformites",
+                "maintenance",
+                "commandes-clients",
+                "retours",
+                "reassorts",
+                "facturation",
+                "ressources-humaines",
+                "systemes-information",
+                "juridique",
+                "achats-indirects"
+              ],
+              "type": "string"
+            },
+            "title": "Transverses",
+            "type": "array"
           },
           "unites": {
             "items": {
@@ -1360,7 +1419,8 @@
           "unites",
           "modifiable",
           "profils",
-          "catalogue"
+          "catalogue",
+          "transverses"
         ],
         "title": "SectorWorkspace",
         "type": "object"
@@ -1757,7 +1817,12 @@
                 "maintenance",
                 "commandes-clients",
                 "retours",
-                "reassorts"
+                "reassorts",
+                "facturation",
+                "ressources-humaines",
+                "systemes-information",
+                "juridique",
+                "achats-indirects"
               ],
               "type": "string"
             },
@@ -3810,7 +3875,12 @@
                 "maintenance",
                 "commandes-clients",
                 "retours",
-                "reassorts"
+                "reassorts",
+                "facturation",
+                "ressources-humaines",
+                "systemes-information",
+                "juridique",
+                "achats-indirects"
               ],
               "title": "Module",
               "type": "string"
@@ -3909,7 +3979,12 @@
                 "maintenance",
                 "commandes-clients",
                 "retours",
-                "reassorts"
+                "reassorts",
+                "facturation",
+                "ressources-humaines",
+                "systemes-information",
+                "juridique",
+                "achats-indirects"
               ],
               "title": "Module",
               "type": "string"
@@ -4008,7 +4083,12 @@
                 "maintenance",
                 "commandes-clients",
                 "retours",
-                "reassorts"
+                "reassorts",
+                "facturation",
+                "ressources-humaines",
+                "systemes-information",
+                "juridique",
+                "achats-indirects"
               ],
               "title": "Module",
               "type": "string"

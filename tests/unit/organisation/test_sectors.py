@@ -7,6 +7,8 @@ from intendant.organisation.domain.sectors import (
     REGISTERS,
     SECTOR_MODULES,
     SECTOR_REGISTERS,
+    TRANSVERSE_MODULES,
+    TRANSVERSE_REGISTERS,
     effective_sector,
 )
 
@@ -26,7 +28,7 @@ def test_chaque_secteur_propose_plusieurs_activites_metier() -> None:
 
 def test_une_activite_appartient_a_un_seul_secteur() -> None:
     ids = [register.id for registers in SECTOR_REGISTERS.values() for register in registers]
-    assert len(ids) == len(set(ids)) == len(REGISTERS)
+    assert len(ids) == len(set(ids)) == len(REGISTERS) - len(TRANSVERSE_REGISTERS)
     assert not set(ids) & set(COMMON_MODULES)
 
 
@@ -49,3 +51,21 @@ def test_les_modules_d_une_unite_suivent_les_activites_de_son_secteur() -> None:
     assert unit.modules[: len(COMMON_MODULES)] == COMMON_MODULES
     assert unit.modules[len(COMMON_MODULES)] == "sinistres"
     assert set(unit.modules[len(COMMON_MODULES) :]) == {r.id for r in SECTOR_REGISTERS["assurance"]}
+
+
+def test_les_fonctions_transverses_sont_ouvertes_a_toutes_les_unites() -> None:
+    assert {register.libelle for register in TRANSVERSE_REGISTERS} == {
+        "Facturation",
+        "Ressources humaines",
+        "Systèmes d'information",
+        "Juridique",
+        "Achats indirects",
+    }
+    for register in TRANSVERSE_REGISTERS:
+        assert len(register.etapes) >= MIN_STAGES, register.id
+        assert REGISTERS[register.id] == register
+    without_sector = effective_sector("exemple-france", {})
+    with_sector = effective_sector("exemple-france", {"": "btp"})
+    for unit in (without_sector, with_sector):
+        assert set(TRANSVERSE_MODULES) <= set(unit.modules)
+    assert set(TRANSVERSE_MODULES) <= set(COMMON_MODULES)

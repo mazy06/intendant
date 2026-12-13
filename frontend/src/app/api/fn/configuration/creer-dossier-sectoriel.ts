@@ -41,7 +41,12 @@ export interface CreerDossierSectoriel$Params {
     | 'maintenance'
     | 'commandes-clients'
     | 'retours'
-    | 'reassorts';
+    | 'reassorts'
+    | 'facturation'
+    | 'ressources-humaines'
+    | 'systemes-information'
+    | 'juridique'
+    | 'achats-indirects';
   uo: string;
   body: RegisterInput;
 }

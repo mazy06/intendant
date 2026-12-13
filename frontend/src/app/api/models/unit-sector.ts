@@ -34,6 +34,11 @@ export interface UnitSector {
     | 'commandes-clients'
     | 'retours'
     | 'reassorts'
+    | 'facturation'
+    | 'ressources-humaines'
+    | 'systemes-information'
+    | 'juridique'
+    | 'achats-indirects'
   >;
   origine: string | null;
   secteur: string | null;

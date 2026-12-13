@@ -79,11 +79,11 @@
         </div>
       }
 
-      @if (sectors.enabled('factures')) {
-        <nav aria-label="Documents" class="navigation">
-          @if (!sidebarRail()) {
-            <p class="navigation-label">Documents</p>
-          }
+      <nav aria-label="Transverse" class="navigation">
+        @if (!sidebarRail()) {
+          <p class="navigation-label">Transverse</p>
+        }
+        @if (sectors.enabled('factures')) {
           <a
             class="navigation-link"
             routerLink="/pieces-recues"
@@ -100,8 +100,48 @@
               Factures
             }
           </a>
-        </nav>
-      }
+        }
+        @if (sectors.enabled('connaissances')) {
+          <a
+            class="navigation-link"
+            routerLink="/connaissances"
+            aria-label="Connaissances"
+            [attr.title]="sidebarRail() ? 'Connaissances' : null"
+            routerLinkActive="current"
+            ariaCurrentWhenActive="page"
+            (click)="navigationOpen.set(false)"
+          >
+            <svg class="navigation-document-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M8 3.5C6 2 3.5 2 1.5 3v9c2-1 4.5-1 6.5.5C10 11 12.5 11 14.5 12V3c-2-1-4.5-1-6.5.5Zm0 0v9"
+              />
+            </svg>
+            @if (!sidebarRail()) {
+              Connaissances
+            }
+          </a>
+        }
+        @for (register of sectors.transverseRegisters(); track register.id) {
+          <a
+            class="navigation-link"
+            [routerLink]="['/activite', register.id]"
+            [attr.aria-label]="register.libelle"
+            [attr.title]="sidebarRail() ? register.libelle : null"
+            routerLinkActive="current"
+            ariaCurrentWhenActive="page"
+            (click)="navigationOpen.set(false)"
+          >
+            <svg class="navigation-document-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M2.5 2.5h4.5v4.5H2.5zm6.5 0h4.5v4.5H9zM2.5 9h4.5v4.5H2.5zm6.5 0h4.5v4.5H9z"
+              />
+            </svg>
+            @if (!sidebarRail()) {
+              {{ register.libelle }}
+            }
+          </a>
+        }
+      </nav>
 
       @if (sectors.registers().length) {
         <nav aria-label="Activités métier" class="navigation">
@@ -149,26 +189,6 @@
             Secteurs et métiers
           }
         </a>
-        @if (sectors.enabled('connaissances')) {
-          <a
-            class="navigation-link"
-            routerLink="/connaissances"
-            aria-label="Connaissances"
-            [attr.title]="sidebarRail() ? 'Connaissances' : null"
-            routerLinkActive="current"
-            ariaCurrentWhenActive="page"
-            (click)="navigationOpen.set(false)"
-          >
-            <svg class="navigation-document-icon" viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M8 3.5C6 2 3.5 2 1.5 3v9c2-1 4.5-1 6.5.5C10 11 12.5 11 14.5 12V3c-2-1-4.5-1-6.5.5Zm0 0v9"
-              />
-            </svg>
-            @if (!sidebarRail()) {
-              Connaissances
-            }
-          </a>
-        }
       </nav>
 
       <nav aria-label="Outils" class="navigation-tools">

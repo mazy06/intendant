@@ -88,8 +88,12 @@
     <section class="shared-functions" aria-labelledby="shared-functions-title">
       <h3 id="shared-functions-title">Fonctions transverses</h3>
       <ul>
-        @for (functionName of sharedFunctions; track functionName) {
-          <li class="ui-status ui-status-muted">{{ functionName }}</li>
+        @for (shared of workspace.transverseRegisters(); track shared.id) {
+          <li>
+            <a class="ui-status ui-status-muted" [routerLink]="['/activite', shared.id]">{{
+              shared.libelle
+            }}</a>
+          </li>
         }
       </ul>
     </section>

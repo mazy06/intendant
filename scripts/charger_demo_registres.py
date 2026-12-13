@@ -10,7 +10,12 @@ from intendant.bootstrap.services import build_pack_services, build_scim_source
 from intendant.organisation.application.sectors import RegisterConflictError
 from intendant.organisation.domain.directory import DirectoryExport, DirectoryGroup, GroupMapping
 from intendant.organisation.domain.org_unit import OrgUnitPath
-from intendant.organisation.domain.sectors import SECTOR_REGISTERS, RegisterStage, SectorRegister
+from intendant.organisation.domain.sectors import (
+    SECTOR_REGISTERS,
+    TRANSVERSE_REGISTERS,
+    RegisterStage,
+    SectorRegister,
+)
 from intendant.organisation.infrastructure.sectors import (
     SECTOR_DATABASE,
     SqliteSectorRegisters,
@@ -109,6 +114,11 @@ EXAMPLES = {
     "maintenance": ("Bruit anormal sur le tour n°2", "Révision annuelle du compresseur"),
     "retours": ("Retour d'un casque défectueux", "Échange d'une lampe de bureau"),
     "reassorts": ("Rupture de cahiers en magasin", "Réassort des câbles USB"),
+    "facturation": ("Facture de prestation du mois", "Relance d'une facture échue"),
+    "ressources-humaines": ("Demande de congés d'été", "Attestation employeur"),
+    "systemes-information": ("Accès à l'ERP pour un arrivant", "Poste de travail à remplacer"),
+    "juridique": ("Revue d'un contrat de prestation", "Mise à jour des CGV"),
+    "achats-indirects": ("Fournitures de bureau", "Contrat de nettoyage des locaux"),
 }
 
 
@@ -166,7 +176,7 @@ def seed_registers(pack: Path) -> int:
         ]
         cases += [
             (register, f"DEMO-REG-{register.id.upper()}-{index:02d}", stage, title)
-            for register in others
+            for register in (*others, *TRANSVERSE_REGISTERS)
             for index, (stage, title) in enumerate(
                 zip(register.etapes, EXAMPLES[register.id], strict=False), start=1
             )
