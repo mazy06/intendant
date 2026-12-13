@@ -161,6 +161,25 @@ def test_pieces_recues_filtre_dans_le_perimetre_avant_la_pagination(
     assert _get(imported, provider, url, **filters, page="2").json()["pieces"] == []
 
 
+def test_pieces_recues_se_limitent_au_perimetre_choisi_et_a_ses_sous_unites(
+    imported: Path, provider: FakeProvider, collected_pieces: tuple[list[str], str]
+) -> None:
+    url, admin = "/v1/pieces-recues", "admin@intendant.test"
+    run_ids, _ = collected_pieces
+    german = _get(imported, provider, url, user=admin, perimetre="exemple-deutschland").json()
+    assert [piece["id"] for piece in german["pieces"]] == [run_ids[1]]
+    assert german["unites"]
+    assert all(unit.startswith("exemple-deutschland") for unit in german["unites"])
+    french = _get(imported, provider, url, user=admin, perimetre="exemple-france").json()
+    assert {piece["id"] for piece in french["pieces"]} == {run_ids[0], run_ids[2]}
+    assert "exemple-deutschland/bu-equipements" not in french["unites"]
+    assert len(_get(imported, provider, url, user=admin, perimetre="").json()["pieces"]) == 3
+    # Le périmètre restreint, il n'élargit jamais : hors des droits, la liste reste vide.
+    assert _get(imported, provider, url, perimetre="exemple-deutschland").json()["pieces"] == []
+    # « exemple-france » ne couvre pas une UO homonyme plus longue (« exemple-france-bis »).
+    assert _get(imported, provider, url, user=admin, perimetre="exemple-fr").json()["pieces"] == []
+
+
 def test_local_demo_administrator_reads_both_entities(
     imported: Path, provider: FakeProvider
 ) -> None:

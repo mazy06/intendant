@@ -1,0 +1,132 @@
+@if (register(); as active) {
+  <header class="ui-page-heading ui-page-heading-with-actions">
+    <div>
+      <h1>{{ active.libelle }}</h1>
+      <p>{{ workspace.active()?.uo || 'Groupe' }} · {{ active.description }}</p>
+    </div>
+    <div class="ui-page-actions">
+      @if (workspace.editable() && !adding()) {
+        <button mat-flat-button type="button" (click)="adding.set(true)">Ajouter un dossier</button>
+      }
+    </div>
+  </header>
+
+  @if (error()) {
+    <app-ui-alert tone="error">{{ error() }}</app-ui-alert>
+  }
+
+  @if (adding() && workspace.editable()) {
+    <form class="ui-panel register-form" (ngSubmit)="add()">
+      <div class="ui-field">
+        <label for="register-reference" class="ui-field-label">Référence</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input
+            matInput
+            id="register-reference"
+            name="reference"
+            [(ngModel)]="reference"
+            [disabled]="saving()"
+            maxlength="70"
+            required
+          />
+        </mat-form-field>
+      </div>
+      <div class="ui-field">
+        <label for="register-title" class="ui-field-label">Intitulé</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input
+            matInput
+            id="register-title"
+            name="title"
+            [(ngModel)]="title"
+            [disabled]="saving()"
+            maxlength="160"
+            required
+          />
+        </mat-form-field>
+      </div>
+      <div class="ui-page-actions">
+        <button mat-button type="button" [disabled]="saving()" (click)="adding.set(false)">
+          Annuler
+        </button>
+        <button
+          mat-flat-button
+          type="submit"
+          [disabled]="saving() || !reference().trim() || !title().trim()"
+        >
+          Enregistrer
+        </button>
+      </div>
+    </form>
+  }
+
+  @if (loading()) {
+    <app-ui-view-state kind="loading" message="Chargement des dossiers…" />
+  } @else if (result(); as entries) {
+    <app-activity-overview [register]="active" [entries]="entries.dossiers" />
+    @if (entries.dossiers.length) {
+      <ul class="ui-panel register-list" [attr.aria-label]="active.libelle">
+        @for (entry of entries.dossiers; track entry.id) {
+          <li>
+            <div class="record-label">
+              <span>{{ entry.intitule }}</span>
+              <small>{{ entry.reference }}</small>
+            </div>
+            @if (workspace.editable()) {
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-select
+                  [aria-label]="'Étape de ' + entry.reference"
+                  [value]="entry.etape"
+                  [disabled]="saving()"
+                  (selectionChange)="move(entry, $event)"
+                >
+                  @for (stage of active.etapes; track stage.id) {
+                    <mat-option [value]="stage.id">{{ stage.libelle }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            } @else {
+              <span class="ui-status">{{ stageLabel(active, entry.etape) }}</span>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <app-ui-view-state kind="empty" message="Aucun dossier sur cette page." />
+    }
+    @if (page() > 1 || entries.page_suivante) {
+      <nav class="ui-page-actions register-pagination" aria-label="Pagination du registre">
+        <button
+          mat-button
+          type="button"
+          [disabled]="saving() || page() === 1"
+          (click)="switchPage(-1)"
+        >
+          Précédente
+        </button>
+        <span>Page {{ page() }}</span>
+        <button
+          mat-button
+          type="button"
+          [disabled]="saving() || !entries.page_suivante"
+          (click)="switchPage(1)"
+        >
+          Suivante
+        </button>
+      </nav>
+    }
+  }
+  @if (error() && !loading()) {
+    <button mat-button type="button" (click)="refresh()">Recharger le registre</button>
+  }
+} @else if (workspace.pending()) {
+  <app-ui-view-state kind="loading" message="Chargement de l’unité active…" />
+} @else {
+  <header class="ui-page-heading ui-page-heading-with-actions">
+    <div>
+      <h1>Activité métier</h1>
+      <p>Ce module est indisponible pour l’unité active.</p>
+    </div>
+    <a matButton="tonal" routerLink="/secteurs">Voir les secteurs</a>
+  </header>
+}

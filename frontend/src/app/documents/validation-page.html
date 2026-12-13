@@ -2,7 +2,7 @@
   <a
     class="validation-back"
     mat-button
-    routerLink="/validations"
+    routerLink="/pieces-recues/validations"
     [queryParams]="query()"
     [state]="{ validationTable: returnPosition }"
   >
@@ -248,7 +248,7 @@
           <td mat-cell *matCellDef="let piece">
             <a
               class="validation-document"
-              [routerLink]="['/validations', piece.id]"
+              [routerLink]="['/pieces-recues/validations', piece.id]"
               [queryParams]="query()"
               [attr.data-piece-id]="piece.id"
               [state]="tableState(piece.id)"

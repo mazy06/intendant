@@ -138,6 +138,7 @@ Pour tester la pagination de **Validations**, utilisez `--pagination-validations
 | Pièce | Cas à explorer |
 |---|---|
 | `DEMO-AUTO` | Un dépôt approuvé automatiquement et un second PDF avec la même référence signalé comme doublon |
+| `DEMO-NOM-FOURNISSEUR` | Un autre nom pour la même TVA que `DEMO-AUTO`, à examiner dans le contexte fournisseur |
 | `DEMO-CONFIANCE` | Un total de faible confiance surligné dans la fiche de validation |
 | `DEMO-ECART` et `DEMO-IBAN` | Un écart de totaux et un changement d'IBAN sur une facture UBL |
 | `DEMO-LOT-A` et `DEMO-LOT-B` | Deux plages du même PDF, chacune avec sa décision |

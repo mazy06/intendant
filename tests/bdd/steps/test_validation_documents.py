@@ -190,6 +190,24 @@ def autorisations(monde: Monde, client: Any) -> None:
     assert attempt.outcome == "refuse"
 
 
+@then("un compte des deux entités ne voit que la file de l'entité choisie")
+def file_du_perimetre(client: Any) -> None:
+    admin = client("admin")
+    for scope, unit, reference in [
+        ("exemple-france", UNIT, "F-42"),
+        ("exemple-deutschland", s17.GERMAN_UNIT, "R-42"),
+    ]:
+        params = {"perimetre": scope, "inclure_filtres": True}
+        response = admin.get("/v1/validations", params=params).json()
+        [piece] = response["pieces"]
+        assert (piece["uo"], piece["reference"]) == (unit, reference)
+        assert response["filtres"]["unites"] == [unit]
+    both = admin.get("/v1/validations").json()["pieces"]
+    assert {piece["uo"] for piece in both} == {UNIT, s17.GERMAN_UNIT}
+    outside = client().get("/v1/validations", params={"perimetre": "exemple-deutschland"})
+    assert outside.json()["pieces"] == []
+
+
 @then("les files des deux comptables restent distinctes")
 def files_distinctes(client: Any) -> None:
     for token, unit, reference in [

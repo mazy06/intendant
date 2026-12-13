@@ -20,6 +20,7 @@ import { UiScrollRegion } from '../ui/scroll-region/scroll-region';
 import { UiSearchField } from '../ui/search-field/search-field';
 import { UiViewState } from '../ui/view-state/view-state';
 import { AdvancedFieldsShowcase } from './advanced-fields-showcase';
+import { BusinessShowcase } from './business-showcase';
 import { InteractionShowcase } from './interaction-showcase';
 import { ModalShowcase } from './modal-showcase';
 import { ScreenLayoutShowcase } from './screen-layout-showcase';
@@ -70,6 +71,7 @@ const ALERT_MESSAGES: Record<AlertTone, string> = {
     UiSearchField,
     UiViewState,
     AdvancedFieldsShowcase,
+    BusinessShowcase,
     InteractionShowcase,
     ModalShowcase,
     ScreenLayoutShowcase,

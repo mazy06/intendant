@@ -384,6 +384,234 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "IntakeChoice": {
+        "properties": {
+          "cible": {
+            "title": "Cible",
+            "type": "string"
+          },
+          "dossier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dossier"
+          },
+          "type": {
+            "enum": [
+              "dossier",
+              "google-drive",
+              "sharepoint",
+              "onedrive",
+              "sftp"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "cible"
+        ],
+        "title": "IntakeChoice",
+        "type": "object"
+      },
+      "IntakeFolder": {
+        "properties": {
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "relatif": {
+            "title": "Relatif",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nom",
+          "relatif"
+        ],
+        "title": "IntakeFolder",
+        "type": "object"
+      },
+      "IntakeFolders": {
+        "properties": {
+          "chemin": {
+            "title": "Chemin",
+            "type": "string"
+          },
+          "dossier": {
+            "title": "Dossier",
+            "type": "string"
+          },
+          "dossiers": {
+            "items": {
+              "$ref": "#/components/schemas/IntakeFolder"
+            },
+            "title": "Dossiers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "chemin",
+          "dossier",
+          "dossiers"
+        ],
+        "title": "IntakeFolders",
+        "type": "object"
+      },
+      "IntakeInput": {
+        "additionalProperties": false,
+        "properties": {
+          "cible": {
+            "maxLength": 180,
+            "title": "Cible",
+            "type": "string"
+          },
+          "dossier": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dossier"
+          },
+          "type": {
+            "enum": [
+              "dossier",
+              "google-drive",
+              "sharepoint",
+              "onedrive",
+              "sftp"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "cible"
+        ],
+        "title": "IntakeInput",
+        "type": "object"
+      },
+      "IntakeProfile": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "racine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Racine"
+          },
+          "type": {
+            "enum": [
+              "dossier",
+              "google-drive",
+              "sharepoint",
+              "onedrive",
+              "sftp"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nom",
+          "type"
+        ],
+        "title": "IntakeProfile",
+        "type": "object"
+      },
+      "IntakeReport": {
+        "properties": {
+          "bilan": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Bilan",
+            "type": "object"
+          }
+        },
+        "required": [
+          "bilan"
+        ],
+        "title": "IntakeReport",
+        "type": "object"
+      },
+      "IntakeState": {
+        "properties": {
+          "modifiable": {
+            "title": "Modifiable",
+            "type": "boolean"
+          },
+          "profils": {
+            "items": {
+              "$ref": "#/components/schemas/IntakeProfile"
+            },
+            "title": "Profils",
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntakeChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unites": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unites",
+            "type": "array"
+          },
+          "uo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uo"
+          }
+        },
+        "required": [
+          "unites",
+          "uo",
+          "modifiable",
+          "source",
+          "profils"
+        ],
+        "title": "IntakeState",
+        "type": "object"
+      },
       "JournalEvent": {
         "properties": {
           "acteur": {
@@ -465,6 +693,18 @@
             "pattern": "\\S",
             "title": "Question",
             "type": "string"
+          },
+          "uo": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uo"
           }
         },
         "required": [
@@ -797,6 +1037,122 @@
         "title": "ProfilePhotoUpdate",
         "type": "object"
       },
+      "RegisterEntry": {
+        "properties": {
+          "etape": {
+            "title": "Etape",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "intitule": {
+            "title": "Intitule",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "reference",
+          "intitule",
+          "etape",
+          "version"
+        ],
+        "title": "RegisterEntry",
+        "type": "object"
+      },
+      "RegisterInput": {
+        "additionalProperties": false,
+        "properties": {
+          "intitule": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Intitule",
+            "type": "string"
+          },
+          "reference": {
+            "maxLength": 70,
+            "minLength": 1,
+            "title": "Reference",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "intitule"
+        ],
+        "title": "RegisterInput",
+        "type": "object"
+      },
+      "RegisterPage": {
+        "properties": {
+          "dossiers": {
+            "items": {
+              "$ref": "#/components/schemas/RegisterEntry"
+            },
+            "title": "Dossiers",
+            "type": "array"
+          },
+          "page_suivante": {
+            "title": "Page Suivante",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dossiers",
+          "page_suivante"
+        ],
+        "title": "RegisterPage",
+        "type": "object"
+      },
+      "RegisterStage": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "libelle": {
+            "title": "Libelle",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "libelle"
+        ],
+        "title": "RegisterStage",
+        "type": "object"
+      },
+      "RegisterStageInput": {
+        "additionalProperties": false,
+        "properties": {
+          "etape": {
+            "maxLength": 60,
+            "title": "Etape",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "etape",
+          "version"
+        ],
+        "title": "RegisterStageInput",
+        "type": "object"
+      },
       "Sante": {
         "properties": {
           "dependances": {
@@ -816,6 +1172,492 @@
           "dependances"
         ],
         "title": "Sante",
+        "type": "object"
+      },
+      "SectorChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "secteur": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secteur"
+          }
+        },
+        "required": [
+          "secteur"
+        ],
+        "title": "SectorChoice",
+        "type": "object"
+      },
+      "SectorRegister": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "etapes": {
+            "items": {
+              "$ref": "#/components/schemas/RegisterStage"
+            },
+            "title": "Etapes",
+            "type": "array"
+          },
+          "id": {
+            "enum": [
+              "factures",
+              "connaissances",
+              "sinistres",
+              "devis",
+              "polices",
+              "attestations",
+              "soumissions",
+              "approvisionnements",
+              "stocks",
+              "livraisons",
+              "douane",
+              "fournisseurs",
+              "missions-clients",
+              "demandes-clients",
+              "integration-clients",
+              "rapports-clients",
+              "clotures-financieres",
+              "rapprochements",
+              "patrimoine",
+              "conformite",
+              "fonds",
+              "chantiers",
+              "situations-travaux",
+              "sous-traitants",
+              "ordres-fabrication",
+              "non-conformites",
+              "maintenance",
+              "commandes-clients",
+              "retours",
+              "reassorts",
+              "facturation",
+              "ressources-humaines",
+              "systemes-information",
+              "juridique",
+              "achats-indirects"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "libelle": {
+            "title": "Libelle",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "libelle",
+          "description",
+          "etapes"
+        ],
+        "title": "SectorRegister",
+        "type": "object"
+      },
+      "SectorWorkspace": {
+        "properties": {
+          "catalogue": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SectorRegister"
+            },
+            "propertyNames": {
+              "enum": [
+                "factures",
+                "connaissances",
+                "sinistres",
+                "devis",
+                "polices",
+                "attestations",
+                "soumissions",
+                "approvisionnements",
+                "stocks",
+                "livraisons",
+                "douane",
+                "fournisseurs",
+                "missions-clients",
+                "demandes-clients",
+                "integration-clients",
+                "rapports-clients",
+                "clotures-financieres",
+                "rapprochements",
+                "patrimoine",
+                "conformite",
+                "fonds",
+                "chantiers",
+                "situations-travaux",
+                "sous-traitants",
+                "ordres-fabrication",
+                "non-conformites",
+                "maintenance",
+                "commandes-clients",
+                "retours",
+                "reassorts",
+                "facturation",
+                "ressources-humaines",
+                "systemes-information",
+                "juridique",
+                "achats-indirects"
+              ]
+            },
+            "title": "Catalogue",
+            "type": "object"
+          },
+          "modifiable": {
+            "title": "Modifiable",
+            "type": "boolean"
+          },
+          "profils": {
+            "additionalProperties": {
+              "items": {
+                "enum": [
+                  "factures",
+                  "connaissances",
+                  "sinistres",
+                  "devis",
+                  "polices",
+                  "attestations",
+                  "soumissions",
+                  "approvisionnements",
+                  "stocks",
+                  "livraisons",
+                  "douane",
+                  "fournisseurs",
+                  "missions-clients",
+                  "demandes-clients",
+                  "integration-clients",
+                  "rapports-clients",
+                  "clotures-financieres",
+                  "rapprochements",
+                  "patrimoine",
+                  "conformite",
+                  "fonds",
+                  "chantiers",
+                  "situations-travaux",
+                  "sous-traitants",
+                  "ordres-fabrication",
+                  "non-conformites",
+                  "maintenance",
+                  "commandes-clients",
+                  "retours",
+                  "reassorts",
+                  "facturation",
+                  "ressources-humaines",
+                  "systemes-information",
+                  "juridique",
+                  "achats-indirects"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Profils",
+            "type": "object"
+          },
+          "transverses": {
+            "items": {
+              "enum": [
+                "factures",
+                "connaissances",
+                "sinistres",
+                "devis",
+                "polices",
+                "attestations",
+                "soumissions",
+                "approvisionnements",
+                "stocks",
+                "livraisons",
+                "douane",
+                "fournisseurs",
+                "missions-clients",
+                "demandes-clients",
+                "integration-clients",
+                "rapports-clients",
+                "clotures-financieres",
+                "rapprochements",
+                "patrimoine",
+                "conformite",
+                "fonds",
+                "chantiers",
+                "situations-travaux",
+                "sous-traitants",
+                "ordres-fabrication",
+                "non-conformites",
+                "maintenance",
+                "commandes-clients",
+                "retours",
+                "reassorts",
+                "facturation",
+                "ressources-humaines",
+                "systemes-information",
+                "juridique",
+                "achats-indirects"
+              ],
+              "type": "string"
+            },
+            "title": "Transverses",
+            "type": "array"
+          },
+          "unites": {
+            "items": {
+              "$ref": "#/components/schemas/UnitSector"
+            },
+            "title": "Unites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "unites",
+          "modifiable",
+          "profils",
+          "catalogue",
+          "transverses"
+        ],
+        "title": "SectorWorkspace",
+        "type": "object"
+      },
+      "SupplierContext": {
+        "properties": {
+          "a_verifier": {
+            "title": "A Verifier",
+            "type": "boolean"
+          },
+          "lu_le": {
+            "format": "date-time",
+            "title": "Lu Le",
+            "type": "string"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/SupplierObservation"
+            },
+            "title": "Observations",
+            "type": "array"
+          },
+          "page_suivante": {
+            "title": "Page Suivante",
+            "type": "boolean"
+          },
+          "revues": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SupplierNameReview"
+            },
+            "title": "Revues",
+            "type": "array"
+          },
+          "tva": {
+            "title": "Tva",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tva",
+          "observations",
+          "a_verifier",
+          "lu_le",
+          "page_suivante"
+        ],
+        "title": "SupplierContext",
+        "type": "object"
+      },
+      "SupplierDecision": {
+        "properties": {
+          "acteur": {
+            "title": "Acteur",
+            "type": "string"
+          },
+          "decide_le": {
+            "format": "date-time",
+            "title": "Decide Le",
+            "type": "string"
+          },
+          "motif": {
+            "title": "Motif",
+            "type": "string"
+          },
+          "nom_retenu": {
+            "title": "Nom Retenu",
+            "type": "string"
+          },
+          "piece_retenue": {
+            "title": "Piece Retenue",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SupplierObservation"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "piece_retenue",
+          "nom_retenu",
+          "motif",
+          "acteur",
+          "decide_le",
+          "sources"
+        ],
+        "title": "SupplierDecision",
+        "type": "object"
+      },
+      "SupplierNameReview": {
+        "properties": {
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplierDecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_piece_id": {
+            "title": "Source Piece Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_piece_id",
+          "version"
+        ],
+        "title": "SupplierNameReview",
+        "type": "object"
+      },
+      "SupplierObservation": {
+        "properties": {
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SupplierSource"
+          },
+          "tva": {
+            "title": "Tva",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nom",
+          "tva",
+          "source"
+        ],
+        "title": "SupplierObservation",
+        "type": "object"
+      },
+      "SupplierReviewDetail": {
+        "properties": {
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplierDecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "modifiable": {
+            "title": "Modifiable",
+            "type": "boolean"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SupplierObservation"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "modifiable",
+          "sources",
+          "decision"
+        ],
+        "title": "SupplierReviewDetail",
+        "type": "object"
+      },
+      "SupplierReviewInput": {
+        "additionalProperties": false,
+        "properties": {
+          "motif": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Motif",
+            "type": "string"
+          },
+          "piece_retenue": {
+            "pattern": "^document_recu-[0-9a-f]{32}(--[0-9a-f]{32})?$",
+            "title": "Piece Retenue",
+            "type": "string"
+          },
+          "version": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "piece_retenue",
+          "motif"
+        ],
+        "title": "SupplierReviewInput",
+        "type": "object"
+      },
+      "SupplierSource": {
+        "properties": {
+          "connecteur": {
+            "default": "documents",
+            "title": "Connecteur",
+            "type": "string"
+          },
+          "piece_id": {
+            "title": "Piece Id",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "uo": {
+            "title": "Uo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "piece_id",
+          "reference",
+          "uo"
+        ],
+        "title": "SupplierSource",
         "type": "object"
       },
       "SwitchChange": {
@@ -928,6 +1770,100 @@
           "cout_eur"
         ],
         "title": "UnitCost",
+        "type": "object"
+      },
+      "UnitSector": {
+        "properties": {
+          "choix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choix"
+          },
+          "modules": {
+            "items": {
+              "enum": [
+                "factures",
+                "connaissances",
+                "sinistres",
+                "devis",
+                "polices",
+                "attestations",
+                "soumissions",
+                "approvisionnements",
+                "stocks",
+                "livraisons",
+                "douane",
+                "fournisseurs",
+                "missions-clients",
+                "demandes-clients",
+                "integration-clients",
+                "rapports-clients",
+                "clotures-financieres",
+                "rapprochements",
+                "patrimoine",
+                "conformite",
+                "fonds",
+                "chantiers",
+                "situations-travaux",
+                "sous-traitants",
+                "ordres-fabrication",
+                "non-conformites",
+                "maintenance",
+                "commandes-clients",
+                "retours",
+                "reassorts",
+                "facturation",
+                "ressources-humaines",
+                "systemes-information",
+                "juridique",
+                "achats-indirects"
+              ],
+              "type": "string"
+            },
+            "title": "Modules",
+            "type": "array"
+          },
+          "origine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origine"
+          },
+          "secteur": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secteur"
+          },
+          "uo": {
+            "title": "Uo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uo",
+          "choix",
+          "secteur",
+          "origine",
+          "modules"
+        ],
+        "title": "UnitSector",
         "type": "object"
       },
       "UnitesOrganisationnelles": {
@@ -1669,6 +2605,318 @@
         ]
       }
     },
+    "/v1/factures/sources": {
+      "get": {
+        "operationId": "lireSourceFactures",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "uo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Uo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read",
+        "tags": [
+          "documents"
+        ]
+      },
+      "put": {
+        "operationId": "modifierSourceFactures",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "uo",
+            "required": true,
+            "schema": {
+              "maxLength": 256,
+              "title": "Uo",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntakeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Choose",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/factures/sources/dossiers": {
+      "get": {
+        "operationId": "listerDossiersSourceFactures",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "uo",
+            "required": true,
+            "schema": {
+              "maxLength": 256,
+              "title": "Uo",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "enum": [
+                "dossier",
+                "sftp"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "connexion",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 63,
+              "title": "Connexion",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "chemin",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 180,
+              "title": "Chemin",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeFolders"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Folders",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/factures/sources/import-local": {
+      "post": {
+        "operationId": "importerPieceLocale",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "uo",
+            "required": true,
+            "schema": {
+              "maxLength": 256,
+              "title": "Uo",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "nom",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Nom",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/factures/sources/releve": {
+      "post": {
+        "operationId": "synchroniserSourceFactures",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "uo",
+            "required": true,
+            "schema": {
+              "maxLength": 256,
+              "title": "Uo",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sync",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
     "/v1/gouvernance/arret": {
       "get": {
         "operationId": "lireArretsGouvernance",
@@ -1986,6 +3234,19 @@
             }
           },
           {
+            "description": "UO choisie dans la barre latérale : la liste couvre cette UO et ses sous-unités",
+            "in": "query",
+            "name": "perimetre",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "UO choisie dans la barre latérale : la liste couvre cette UO et ses sous-unités",
+              "maxLength": 256,
+              "title": "Perimetre",
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "reference",
             "required": false,
@@ -2058,6 +3319,220 @@
           }
         ],
         "summary": "Pièces reçues et état de traitement dans les UO consultables",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/pieces-recues/{piece_id}/contexte-fournisseur": {
+      "get": {
+        "operationId": "lireContexteFournisseur",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "pattern": "^document_recu-[0-9a-f]{32}(--[0-9a-f]{32})?$",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sources",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "pattern": "^document_recu-[0-9a-f]{32}(--[0-9a-f]{32})?$",
+                    "type": "string"
+                  },
+                  "maxItems": 10,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sources"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierContext"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Jeton absent ou invalide"
+          },
+          "404": {
+            "description": "Contexte fournisseur indisponible"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Service indisponible"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Attributs fournisseur sourcés sur des factures approuvées et consultables",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/pieces-recues/{piece_id}/contexte-fournisseur/revues/{source_id}": {
+      "get": {
+        "operationId": "lireRevueNomFournisseur",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "pattern": "^document_recu-[0-9a-f]{32}(--[0-9a-f]{32})?$",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "pattern": "^document_recu-[0-9a-f]{32}(--[0-9a-f]{32})?$",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierReviewDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Detail",
+        "tags": [
+          "documents"
+        ]
+      },
+      "post": {
+        "operationId": "deciderNomFournisseur",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "piece_id",
+            "required": true,
+            "schema": {
+              "pattern": "^document_recu-[0-9a-f]{32}(--[0-9a-f]{32})?$",
+              "title": "Piece Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "pattern": "^document_recu-[0-9a-f]{32}(--[0-9a-f]{32})?$",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierReviewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierDecision"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decision",
         "tags": [
           "documents"
         ]
@@ -2279,6 +3754,410 @@
         ]
       }
     },
+    "/v1/secteurs-organisationnels": {
+      "get": {
+        "operationId": "lireSecteursOrganisationnels",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectorWorkspace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read",
+        "tags": [
+          "configuration"
+        ]
+      },
+      "put": {
+        "operationId": "modifierSecteurOrganisationnel",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "uo",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "title": "Uo",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SectorChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectorWorkspace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Choose",
+        "tags": [
+          "configuration"
+        ]
+      }
+    },
+    "/v1/secteurs-organisationnels/modules/{module}": {
+      "get": {
+        "operationId": "listerDossiersSectoriels",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "module",
+            "required": true,
+            "schema": {
+              "enum": [
+                "factures",
+                "connaissances",
+                "sinistres",
+                "devis",
+                "polices",
+                "attestations",
+                "soumissions",
+                "approvisionnements",
+                "stocks",
+                "livraisons",
+                "douane",
+                "fournisseurs",
+                "missions-clients",
+                "demandes-clients",
+                "integration-clients",
+                "rapports-clients",
+                "clotures-financieres",
+                "rapprochements",
+                "patrimoine",
+                "conformite",
+                "fonds",
+                "chantiers",
+                "situations-travaux",
+                "sous-traitants",
+                "ordres-fabrication",
+                "non-conformites",
+                "maintenance",
+                "commandes-clients",
+                "retours",
+                "reassorts",
+                "facturation",
+                "ressources-humaines",
+                "systemes-information",
+                "juridique",
+                "achats-indirects"
+              ],
+              "title": "Module",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "uo",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "title": "Uo",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Cases",
+        "tags": [
+          "configuration"
+        ]
+      },
+      "post": {
+        "operationId": "creerDossierSectoriel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "module",
+            "required": true,
+            "schema": {
+              "enum": [
+                "factures",
+                "connaissances",
+                "sinistres",
+                "devis",
+                "polices",
+                "attestations",
+                "soumissions",
+                "approvisionnements",
+                "stocks",
+                "livraisons",
+                "douane",
+                "fournisseurs",
+                "missions-clients",
+                "demandes-clients",
+                "integration-clients",
+                "rapports-clients",
+                "clotures-financieres",
+                "rapprochements",
+                "patrimoine",
+                "conformite",
+                "fonds",
+                "chantiers",
+                "situations-travaux",
+                "sous-traitants",
+                "ordres-fabrication",
+                "non-conformites",
+                "maintenance",
+                "commandes-clients",
+                "retours",
+                "reassorts",
+                "facturation",
+                "ressources-humaines",
+                "systemes-information",
+                "juridique",
+                "achats-indirects"
+              ],
+              "title": "Module",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "uo",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "title": "Uo",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterEntry"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Case",
+        "tags": [
+          "configuration"
+        ]
+      }
+    },
+    "/v1/secteurs-organisationnels/modules/{module}/{dossier}": {
+      "put": {
+        "operationId": "modifierEtapeDossierSectoriel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "module",
+            "required": true,
+            "schema": {
+              "enum": [
+                "factures",
+                "connaissances",
+                "sinistres",
+                "devis",
+                "polices",
+                "attestations",
+                "soumissions",
+                "approvisionnements",
+                "stocks",
+                "livraisons",
+                "douane",
+                "fournisseurs",
+                "missions-clients",
+                "demandes-clients",
+                "integration-clients",
+                "rapports-clients",
+                "clotures-financieres",
+                "rapprochements",
+                "patrimoine",
+                "conformite",
+                "fonds",
+                "chantiers",
+                "situations-travaux",
+                "sous-traitants",
+                "ordres-fabrication",
+                "non-conformites",
+                "maintenance",
+                "commandes-clients",
+                "retours",
+                "reassorts",
+                "facturation",
+                "ressources-humaines",
+                "systemes-information",
+                "juridique",
+                "achats-indirects"
+              ],
+              "title": "Module",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "dossier",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Dossier",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "uo",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "title": "Uo",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterStageInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterEntry"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Move Case",
+        "tags": [
+          "configuration"
+        ]
+      }
+    },
     "/v1/unites-organisationnelles": {
       "get": {
         "operationId": "listerUnitesConsultables",
@@ -2345,6 +4224,19 @@
               "default": "",
               "maxLength": 256,
               "title": "Uo",
+              "type": "string"
+            }
+          },
+          {
+            "description": "UO choisie dans la barre latérale : la liste couvre cette UO et ses sous-unités",
+            "in": "query",
+            "name": "perimetre",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "UO choisie dans la barre latérale : la liste couvre cette UO et ses sous-unités",
+              "maxLength": 256,
+              "title": "Perimetre",
               "type": "string"
             }
           },

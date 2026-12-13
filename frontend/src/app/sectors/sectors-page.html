@@ -1,0 +1,101 @@
+<header class="ui-page-heading ui-page-heading-with-actions">
+  <div>
+    <h1>Secteurs et métiers</h1>
+    <p>
+      Explorez les activités et les métiers de chaque secteur pour définir le contexte de votre
+      organisation.
+    </p>
+  </div>
+  <div class="ui-page-actions">
+    <button
+      matIconButton
+      type="button"
+      aria-label="Choisir le secteur de l’organisation"
+      title="Choisir le secteur de l’organisation"
+      (click)="openSettings()"
+    >
+      <svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 7h10m4 0h2M4 17h4m4 0h8M14 4.5v5M8 14.5v5" />
+      </svg>
+    </button>
+  </div>
+</header>
+
+<nav mat-tab-nav-bar class="ui-tabs" [tabPanel]="sectorPanel" aria-label="Secteurs d’activité">
+  @for (sector of sectors; track sector.id) {
+    <a mat-tab-link [routerLink]="['/secteurs', sector.id]" [active]="active().id === sector.id">
+      <svg class="sector-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path [attr.d]="sector.icon" />
+      </svg>
+      {{ sector.name }}
+    </a>
+  }
+</nav>
+
+<mat-tab-nav-panel #sectorPanel>
+  @let sector = active();
+  <div class="sector-content">
+    <section class="sector-summary" aria-labelledby="sector-title">
+      <svg class="sector-icon summary-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path [attr.d]="sector.icon" />
+      </svg>
+      <h2 id="sector-title">{{ sector.name }}</h2>
+      <p>{{ sector.description }}</p>
+      @if (workspace.profiles()[sector.id]; as modules) {
+        <ul class="module-list sector-profile" aria-label="Modules du profil">
+          @for (module of modules; track module) {
+            <li class="ui-status ui-status-muted">{{ workspace.moduleLabel(module) }}</li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="ui-panel occupation-panel" aria-labelledby="activities-title">
+      <header class="occupation-heading">
+        <h3 id="activities-title">Activités métier</h3>
+        <span>{{ activities().length }} activités</span>
+      </header>
+      <ul class="occupation-list activity-list">
+        @for (activity of activities(); track activity.id) {
+          <li>
+            <h4>{{ activity.libelle }}</h4>
+            <p>
+              {{ activity.description }}
+              @if (workspace.registerFor(activity.id)) {
+                <a class="activity-link" [routerLink]="['/activite', activity.id]">Ouvrir</a>
+              }
+            </p>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section class="ui-panel occupation-panel" aria-labelledby="occupations-title">
+      <header class="occupation-heading">
+        <h3 id="occupations-title">Métiers du secteur</h3>
+        <span>{{ sector.occupations.length }} métiers</span>
+      </header>
+      <ul class="occupation-list">
+        @for (occupation of sector.occupations; track occupation.name) {
+          <li>
+            <h4>{{ occupation.name }}</h4>
+            <p>{{ occupation.duties }}</p>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section class="shared-functions" aria-labelledby="shared-functions-title">
+      <h3 id="shared-functions-title">Fonctions transverses</h3>
+      <ul>
+        @for (shared of workspace.transverseRegisters(); track shared.id) {
+          <li>
+            <a class="ui-status ui-status-muted" [routerLink]="['/activite', shared.id]">{{
+              shared.libelle
+            }}</a>
+          </li>
+        }
+      </ul>
+    </section>
+  </div>
+</mat-tab-nav-panel>

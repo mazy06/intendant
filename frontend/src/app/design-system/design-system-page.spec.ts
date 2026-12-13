@@ -91,7 +91,9 @@ describe('DesignSystemPage', () => {
     expect(view.querySelector('[data-state="error"] [role="alert"]')).not.toBeNull();
     view.querySelector<HTMLButtonElement>('[data-state="error"] button')!.click();
     fixture.detectChanges();
-    expect(view.querySelector('tbody tr.mat-mdc-row')?.textContent).toContain('Facture fournisseur');
+    expect(view.querySelector('tbody tr.mat-mdc-row')?.textContent).toContain(
+      'Facture fournisseur',
+    );
   });
 
   it('revient à la première page quand une recherche réduit les résultats', async () => {
@@ -122,6 +124,19 @@ describe('DesignSystemPage', () => {
     alertSection?.querySelector<HTMLButtonElement>('button')?.click();
     fixture.detectChanges();
     expect(view.querySelector('app-ui-alert')?.textContent).toContain('Information');
+  });
+
+  it('présente les composants métier de l’Assurance, un par tâche', async () => {
+    await selectCategory('Composants métier');
+    for (const selector of [
+      'app-ui-claim-settlement',
+      'app-ui-quote-comparison',
+      'app-ui-policy-amendment',
+      'app-ui-certificate-check',
+      'app-ui-submission-triage',
+    ]) {
+      expect(view.querySelector(selector), selector).not.toBeNull();
+    }
   });
 
   it('répartit les motifs métier dans quatre onglets et conserve le filtre', async () => {

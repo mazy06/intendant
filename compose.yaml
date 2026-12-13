@@ -80,7 +80,7 @@ services:
       - sh
       - -c
       - >-
-        intendant directory import packs/exemple-groupe --scim packs/exemple-groupe/annuaire-demo
+        python /run/intendant-demo/charger_demo_registres.py packs/exemple-groupe
         && { ! getent hosts langfuse-web >/dev/null || . /run/demo/langfuse-api.env; }
         && . /run/demo/documents.env
         && { [ ! -r /run/demo/s19.env ] || . /run/demo/s19.env; }
@@ -92,6 +92,7 @@ services:
       INTENDANT_S3_ENDPOINT: http://documents-s3:9000
       INTENDANT_S3_ACCESS_KEY: intendant-documents
       INTENDANT_S3_BUCKET: intendant-documents
+      INTENDANT_DOCUMENT_SOURCE_PROFILES: ${INTENDANT_DOCUMENT_SOURCE_PROFILES:-}
       INTENDANT_ACTOR: local:demo
       # Émetteur vu du navigateur ; clés lues par le réseau interne.
       INTENDANT_OIDC_ISSUER: http://localhost:8080/realms/intendant
@@ -103,7 +104,9 @@ services:
     ports: ["127.0.0.1:8000:8000"]
     volumes:
       - intendant-etat:/app/packs/exemple-groupe/.intendant
+      - documents-depot:/app/packs/exemple-groupe/depot
       - demo-secrets:/run/demo:ro
+      - ./scripts/charger_demo_registres.py:/run/intendant-demo/charger_demo_registres.py:ro
     depends_on:
       secrets: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
@@ -295,6 +298,7 @@ services:
       INTENDANT_S3_ENDPOINT: http://documents-s3:9000
       INTENDANT_S3_ACCESS_KEY: intendant-documents
       INTENDANT_S3_BUCKET: intendant-documents
+      INTENDANT_DOCUMENT_SOURCE_PROFILES: ${INTENDANT_DOCUMENT_SOURCE_PROFILES:-}
       INTENDANT_ACTOR: local:demo
     volumes:
       - intendant-etat:/app/packs/exemple-groupe/.intendant

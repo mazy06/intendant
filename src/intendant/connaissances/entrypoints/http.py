@@ -9,13 +9,14 @@ from pydantic import BaseModel, Field
 from intendant.connaissances.application.answer import Answer, KnowledgeAssistant
 from intendant.connaissances.application.results import CatalogError, InputError
 from intendant.connaissances.domain.search import MAX_CHARS
-from intendant.organisation.public import AuditUnavailableError
+from intendant.organisation.public import OrganisationError
 from intendant.socle.identite.public import Identity
 
 
 class KnowledgeQuestion(BaseModel):
     question: str = Field(min_length=1, max_length=MAX_CHARS, pattern=r"\S")
     langue: Literal["fr", "de"] = "fr"
+    uo: str | None = Field(default=None, max_length=512)
 
 
 class KnowledgeFeedback(BaseModel):
@@ -37,6 +38,8 @@ def build_knowledge_router(
     assistant: Callable[[Identity], KnowledgeAssistant],
     save: Callable[[str, str, Answer], str],
     rate: Rate,
+    *,
+    available_units: Callable[[str], set[str]] | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/v1/connaissances", tags=["connaissances"])
 
@@ -48,11 +51,22 @@ def build_knowledge_router(
     ) -> KnowledgeReply:
         response.headers["Cache-Control"] = "no-store"
         try:
-            result = assistant(user).ask(user.user_name, body.question, body.langue)
+            if available_units is None:
+                result = assistant(user).ask(user.user_name, body.question, body.langue)
+            else:
+                units = available_units(user.user_name)
+                if not units or (body.uo is not None and body.uo not in units):
+                    raise HTTPException(403, "Connaissances indisponibles pour cette unité.")
+                engine = assistant(user)
+                reader, home = engine.reader(user.user_name, login=True)
+                unit = home if body.uo is None else body.uo
+                if unit not in units:
+                    raise HTTPException(403, "Connaissances indisponibles pour cette unité.")
+                result = engine.answering.answer(reader, unit, body.question, body.langue)
             return KnowledgeReply(
                 reponse_id=save(user.actor, body.question, result), reponse=result
             )
-        except (CatalogError, InputError, AuditUnavailableError):
+        except (CatalogError, InputError, OrganisationError):
             raise HTTPException(
                 503, "Assistant de connaissances indisponible pour ce compte."
             ) from None

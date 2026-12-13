@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from intendant.organisation.application.errors import (
@@ -17,7 +18,12 @@ from intendant.organisation.application.ports import (
     PackSource,
     Tracer,
 )
-from intendant.organisation.domain.directory import DirectoryImportError, Member, build_directory
+from intendant.organisation.domain.directory import (
+    DirectoryImportError,
+    GroupMapping,
+    Member,
+    build_directory,
+)
 
 IMPORT_ACTION = "directory.import"
 MEMBER_READ_ACTION = "directory.member.read"
@@ -41,7 +47,9 @@ class ImportDirectory:
     audit: AuditTrail
     tracer: Tracer = NO_TRACING
 
-    def execute(self, source: DirectorySource) -> ImportReport:
+    def execute(
+        self, source: DirectorySource, *, additional_mappings: Sequence[GroupMapping] = ()
+    ) -> ImportReport:
         """Construit l'annuaire et ne l'enregistre que s'il a changé (import idempotent).
 
         Un export incohérent lève `DirectoryImportError` avant toute écriture : l'annuaire
@@ -50,7 +58,7 @@ class ImportDirectory:
         """
         with self.tracer.span(IMPORT_ACTION, GROUP):
             try:
-                report = self._import(source)
+                report = self._import(source, additional_mappings)
             except DirectoryImportError as error:
                 self._refused(len(error.problems))
                 raise
@@ -72,8 +80,12 @@ class ImportDirectory:
             )
             return report
 
-    def _import(self, source: DirectorySource) -> ImportReport:
-        built = build_directory(source.read(), self.pack.directory_mappings())
+    def _import(
+        self, source: DirectorySource, additional_mappings: Sequence[GroupMapping]
+    ) -> ImportReport:
+        built = build_directory(
+            source.read(), (*self.pack.directory_mappings(), *additional_mappings)
+        )
         changed = self.repository.load() != built.directory
         if changed:
             self.repository.save(built.directory)

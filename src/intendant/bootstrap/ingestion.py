@@ -35,6 +35,7 @@ from intendant.documents.infrastructure.einvoice import XmlElectronicInvoiceRead
 from intendant.documents.infrastructure.extraction_llm import GatewayExtractionModel
 from intendant.documents.infrastructure.extraction_ocr import TesseractOcr
 from intendant.documents.infrastructure.extraction_visual import PositionedVisualReader
+from intendant.documents.infrastructure.intake_selection import IntakeSelection
 from intendant.documents.infrastructure.ledger import SqliteIngestionLedger
 from intendant.documents.infrastructure.pack_ingestion import PackIngestionConfig
 from intendant.documents.infrastructure.pages import PdfiumPageCounter, PdfiumText
@@ -50,6 +51,8 @@ from intendant.documents.public import (
     ReadElectronicInvoice,
 )
 from intendant.gouvernance.infrastructure.switches import Switches
+from intendant.organisation.domain.sectors import effective_sector
+from intendant.organisation.infrastructure.sectors import SECTOR_DATABASE, SqliteSectorSettings
 from intendant.socle.audit.infrastructure.jsonl_log import JsonlAuditLog
 from intendant.socle.audit.infrastructure.jsonl_log import SystemClock as AuditClock
 from intendant.socle.audit.public import AuditRecorder
@@ -106,8 +109,11 @@ def build_ingestion_services(
         closers.append(sqlite_ledger.close)
         ledger, queue = sqlite_ledger, InlineIngestionQueue(process)
     switches = Switches(pack_dir)
+    sectors = SqliteSectorSettings(pack_dir / SECTOR_DATABASE)
     ingest = IngestSources(
-        PackIngestionConfig(build_pack_services(pack_dir, env).runtime),
+        PackIngestionConfig(
+            build_pack_services(pack_dir, env).runtime, intake_selection(pack_dir, env)
+        ),
         PackSourceReaders(pack_dir),
         PdfiumPageCounter(),
         document_store(pack_dir, env),
@@ -117,8 +123,17 @@ def build_ingestion_services(
         LoggingQuotaAlerts(),
         SystemClock(),
         paused=lambda unit: switches.paused(unit, "releve"),
+        enabled=lambda unit: "factures" in effective_sector(unit, sectors.read()).modules,
     )
     return IngestionServices(ingest, process, redis_url, closers)
+
+
+def intake_selection(pack_dir: Path, env: Mapping[str, str]) -> IntakeSelection:
+    return IntakeSelection(
+        pack_dir / ".intendant" / "source-selection.sqlite",
+        env.get("INTENDANT_DOCUMENT_SOURCE_PROFILES", ""),
+        pack_dir,
+    )
 
 
 def _redis(url: str, closers: list[Callable[[], None]]) -> tuple[IngestionLedger, IngestionQueue]:

@@ -4,4 +4,5 @@
 export interface KnowledgeQuestion {
   langue?: 'fr' | 'de';
   question: string;
+  uo?: string | null;
 }

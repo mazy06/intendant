@@ -19,7 +19,7 @@ from intendant.documents.application.validation import (
     pending_pieces,
 )
 from intendant.documents.domain.document_type import DocumentType
-from intendant.documents.entrypoints.http import PlagePdf
+from intendant.documents.entrypoints.http import SCOPE_DESCRIPTION, PlagePdf, within_scope
 from intendant.organisation.public import OrganisationError
 from intendant.socle.audit.public import AuditLogError
 from intendant.socle.identite.public import Identity
@@ -58,6 +58,7 @@ class _QueueQuery(BaseModel):
     page: int = Field(default=1, ge=1)
     reference: str = Field(default="", max_length=256)
     uo: str = Field(default="", max_length=256)
+    perimetre: str = Field(default="", max_length=256, description=SCOPE_DESCRIPTION)
     motif: str = Field(default="", max_length=128)
     inclure_filtres: bool = False
 
@@ -130,6 +131,7 @@ class _Access:
         roles: frozenset[str],
         query: _QueueQuery,
     ) -> ValidationQueue:
+        units = within_scope(units, query.perimetre)
         if query.uo and not query.inclure_filtres:
             units = units.intersection({query.uo})
         reference = query.reference.strip().casefold()

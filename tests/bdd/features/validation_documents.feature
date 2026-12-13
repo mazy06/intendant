@@ -49,6 +49,15 @@ Fonctionnalité: Décider de la validation des pièces après les contrôles
     Et on relève les sources de "exemple-france/bu-services"
     Alors les files des deux comptables restent distinctes
 
+  @multi-bu
+  Scénario: La file se limite à l'unité choisie dans la barre latérale et à ses sous-unités
+    Étant donné le dossier surveillé de "exemple-deutschland/bu-equipements"
+    Et une facture électronique du fournisseur de démonstration allemand dans son unité
+    Et une facture fournisseur "F-42" conforme à valider
+    Quand on relève les sources de "exemple-deutschland/bu-equipements"
+    Et on relève les sources de "exemple-france/bu-services"
+    Alors un compte des deux entités ne voit que la file de l'entité choisie
+
   Scénario: Une correction validée après redémarrage crée un candidat d'évaluation
     Étant donné une facture fournisseur "F-42" conforme à valider
     Quand on relève les sources de "exemple-france/bu-services"

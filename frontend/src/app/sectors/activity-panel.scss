@@ -1,0 +1,21 @@
+:host {
+  display: block;
+}
+
+.activity-panel {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem;
+}
+
+.activity-panel-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+
+  h2 {
+    font-size: var(--text-control);
+  }
+}

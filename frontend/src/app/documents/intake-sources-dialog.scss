@@ -1,0 +1,64 @@
+.source-settings {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.provider-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  gap: 0.45rem;
+}
+
+.provider {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0.3rem;
+  padding: 0.65rem 0.3rem;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-control);
+  cursor: pointer;
+}
+
+.provider svg {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.35;
+  stroke-linejoin: round;
+}
+
+.provider:hover,
+.provider[aria-pressed='true'] {
+  background: var(--wash);
+}
+
+.provider[aria-pressed='true'] {
+  border-color: var(--line-strong);
+}
+
+.provider:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.source-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+
+.folder-choice {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+}
+
+.folder-choice code {
+  max-inline-size: 100%;
+  color: var(--muted);
+  font-size: var(--text-control);
+  overflow-wrap: anywhere;
+}

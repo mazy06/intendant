@@ -1,0 +1,44 @@
+<mat-tab-group
+  class="ui-tabs workflow-gallery business-gallery"
+  aria-label="Composants métier par secteur"
+  mat-align-tabs="start"
+  [mat-stretch-tabs]="false"
+  animationDuration="0ms"
+>
+  <mat-tab label="Assurance">
+    <ng-template matTabContent>
+      <section class="workflow-example" aria-labelledby="titre-metier-sinistre">
+        <h2 id="titre-metier-sinistre">Règlement d’un sinistre · Sinistres</h2>
+        <app-ui-claim-settlement
+          [reference]="claim.reference"
+          [peril]="claim.peril"
+          [coverages]="claim.coverages"
+        />
+      </section>
+      <section class="workflow-example" aria-labelledby="titre-metier-devis">
+        <h2 id="titre-metier-devis">Comparaison de devis · Devis</h2>
+        <app-ui-quote-comparison [coverages]="quotes.coverages" [quotes]="quotes.quotes" />
+      </section>
+      <section class="workflow-example" aria-labelledby="titre-metier-avenant">
+        <h2 id="titre-metier-avenant">Écarts d’un avenant · Polices et avenants</h2>
+        <app-ui-policy-amendment
+          [policy]="amendment.policy"
+          [clauses]="amendment.clauses"
+          [premiumBeforeCents]="amendment.premiumBeforeCents"
+          [premiumAfterCents]="amendment.premiumAfterCents"
+        />
+      </section>
+      <section class="workflow-example" aria-labelledby="titre-metier-attestation">
+        <h2 id="titre-metier-attestation">Contrôle d’une attestation · Attestations</h2>
+        <app-ui-certificate-check
+          [reference]="certificate.reference"
+          [checks]="certificate.checks"
+        />
+      </section>
+      <section class="workflow-example" aria-labelledby="titre-metier-soumission">
+        <h2 id="titre-metier-soumission">Qualification des demandes · Soumissions</h2>
+        <app-ui-submission-triage [submissions]="triage.submissions" />
+      </section>
+    </ng-template>
+  </mat-tab>
+</mat-tab-group>

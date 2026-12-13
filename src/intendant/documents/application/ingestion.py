@@ -26,6 +26,7 @@ from intendant.documents.domain.ingestion import (
     IngestionJob,
     Mime,
     SourceConfig,
+    SourceKind,
     detect_mime,
     fingerprint,
     hour_slot,
@@ -93,16 +94,39 @@ class IngestSources:
     alerts: QuotaAlerts
     clock: Clock
     paused: Callable[[str], bool] | None = None
+    enabled: Callable[[str], bool] | None = None
 
-    def execute(self, org_unit: str) -> IngestionReport:
+    def receive_file(self, org_unit: str, file: IncomingFile) -> IngestionReport:
+        """Admet une pièce choisie dans le navigateur, via le même circuit que la relève."""
+        report = IngestionReport()
+        if self.enabled is not None and not self.enabled(org_unit):
+            report.errors["secteur"] = "module_factures_inactif"
+            return report
+        if self.paused is not None and self.paused(org_unit):
+            report.errors["gouvernance"] = "arret_gouvernance"
+            return report
+        config = self.config.for_unit(org_unit)
+        source = SourceConfig(file.source, SourceKind.FOLDER, {})
+        outcome, _ = self._take(org_unit, config, source, file)
+        report.count(source.name, outcome)
+        if outcome == "attente":
+            self.alerts.quota_reached(org_unit, source.name)
+        return report
+
+    def execute(self, org_unit: str, *, only_source: str | None = None) -> IngestionReport:
         """Relève chaque source de l'UO une fois. Une source injoignable n'arrête pas les
         autres. Complexité : O(F) pour F fichiers relevés, plus la lecture des PDF."""
         report = IngestionReport()
+        if self.enabled is not None and not self.enabled(org_unit):
+            report.errors["secteur"] = "module_factures_inactif"
+            return report
         if self.paused is not None and self.paused(org_unit):
             report.errors["gouvernance"] = "arret_gouvernance"
             return report
         config = self.config.for_unit(org_unit)
         for source in config.sources:
+            if only_source is not None and source.name != only_source:
+                continue
             try:
                 reader = self.readers.open(org_unit, source, config.limits.max_bytes)
                 try:

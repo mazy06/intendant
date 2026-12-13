@@ -71,7 +71,7 @@ def compact(value: Any) -> str:
 
 
 def supplier_identity(fields: Mapping[str, Any]) -> str | None:
-    tax = _vat(fields.get("fournisseur_tva"))
+    tax = normalized_vat(fields.get("fournisseur_tva"))
     company = siren.compact(compact(fields.get("fournisseur_siren")))
     facility = siret.compact(compact(fields.get("fournisseur_siret")))
     registrations = set()
@@ -141,7 +141,7 @@ def _vat_check(fields: Mapping[str, Any]) -> Check:
     tax = compact(fields.get("fournisseur_tva"))
     if not tax:
         return Check(code, "non_applicable")
-    if not _vat(tax):
+    if not normalized_vat(tax):
         return Check(code, "anomalie", "tva_invalide")
     return Check(code)
 
@@ -180,7 +180,7 @@ def _day(value: Any) -> date | None:
         return None
 
 
-def _vat(value: Any) -> str:
+def normalized_vat(value: Any) -> str:
     tax = compact(value)
     if not _MIN_VAT_LENGTH <= len(tax) <= _MAX_VAT_LENGTH:
         return ""

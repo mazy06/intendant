@@ -16,12 +16,13 @@ from hashlib import sha256
 from pathlib import Path
 
 import psycopg
+from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.checkpoint.sqlite import SqliteSaver
 from psycopg.rows import DictRow, dict_row
 
-from intendant.socle.orchestration.domain.run import OrchestrationError
+from intendant.socle.orchestration.domain.run import OrchestrationError, RunData
 
 
 class CheckpointStoreError(OrchestrationError):
@@ -33,6 +34,21 @@ class CheckpointStore:
     saver: BaseCheckpointSaver[str]
     close: Callable[[], None]
     lock: Callable[[str], AbstractContextManager[None]]
+
+    def read_data(self, workflow: str, run_id: str) -> tuple[str, RunData] | None:
+        config: RunnableConfig = {"configurable": {"thread_id": run_id, "checkpoint_ns": ""}}
+        try:
+            saved = self.saver.get_tuple(config)
+        except (psycopg.Error, sqlite3.Error):
+            raise CheckpointStoreError("base des traitements indisponible") from None
+        if saved is None:
+            return None
+        values = saved.checkpoint["channel_values"]
+        if values.get("workflow") != workflow or values.get("run_id") != run_id:
+            return None
+        return saved.checkpoint["id"], RunData(
+            run_id, values["org_unit"], values["inputs"], values.get("data", {})
+        )
 
 
 def postgres_store(url: str) -> CheckpointStore:

@@ -2,6 +2,8 @@
 
 L’[issue de pilotage](https://github.com/mazy06/intendant/issues/49) porte sur un pilote de quatre à six semaines avec une organisation partenaire. Le parcours de démonstration constitue une recette technique. Le bilan du pilote repose sur les mesures recueillies avec l’équipe partenaire.
 
+La simulation Baitly prolonge ce cadrage avec une recette SMTP, IMAP et Odoo ainsi qu’une grille de mesure métier. [Dossier Baitly](2-pilote-baitly.md)
+
 ## Avant la première facture
 
 - Désigner un sponsor, un référent comptable, un contact ERP et un contact sécurité. Choisir une unité, un canal de réception, un ERP de test et les utilisateurs habilités.

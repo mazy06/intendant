@@ -1,0 +1,34 @@
+.sector-settings {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.sector-unit-context {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-control);
+  overflow-wrap: anywhere;
+}
+
+.effective-sector {
+  display: grid;
+  gap: 0.4rem;
+  font-size: var(--text-control);
+}
+
+.effective-sector p {
+  margin: 0;
+}
+
+.effective-sector span {
+  color: var(--muted);
+}
+
+.module-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}

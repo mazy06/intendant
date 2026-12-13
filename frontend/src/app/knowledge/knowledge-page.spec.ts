@@ -7,6 +7,20 @@ import { repondreConnaissances } from '../api/fn/connaissances/repondre-connaiss
 import { KnowledgePage } from './knowledge-page';
 
 describe('KnowledgePage', () => {
+  it('préremplit une question exemple et rend le focus au champ sans lancer la recherche', async () => {
+    const invoke = vi.fn();
+    TestBed.configureTestingModule({ providers: [{ provide: Api, useValue: { invoke } }] });
+    const fixture = TestBed.createComponent(KnowledgePage);
+    await fixture.whenStable();
+    const root: HTMLElement = fixture.nativeElement;
+    root.querySelector<HTMLButtonElement>('.example')!.click();
+    await fixture.whenStable();
+    const field = root.querySelector('textarea')!;
+    expect(field.value).toBe('Comment remplacer un badge perdu ?');
+    expect(root.ownerDocument.activeElement).toBe(field);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
   it('affiche le passage cité et enregistre le retour', async () => {
     const invoke = vi
       .fn()
