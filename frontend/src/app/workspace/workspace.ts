@@ -21,6 +21,7 @@ import { BrandLogo } from '../ui/brand-logo/brand-logo';
 import { ProfileButton } from './profile/profile-button';
 import { ProfileName } from './profile/profile-name';
 import { ProfilePhoto } from './profile/profile-photo';
+import { navigationIcon } from './navigation-icons';
 import { WorkspaceSectors } from './workspace-sectors';
 
 const COMPACT_WORKSPACE = '(max-width: 760px)';
@@ -67,6 +68,7 @@ export class Workspace implements OnInit {
     { initialValue: this.breakpoints.isMatched(COMPACT_WORKSPACE) },
   );
   protected readonly navigationOpen = signal(false);
+  protected readonly navigationIcon = navigationIcon;
   protected readonly profilePhoto = inject(ProfilePhoto);
   protected readonly profileName = inject(ProfileName);
   protected readonly sectors = inject(WorkspaceSectors);

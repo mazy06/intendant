@@ -120,6 +120,8 @@ describe('Workspace', () => {
       ['/activite/juridique', 'Juridique'],
     ]);
     expect(links('Activités métier')).toEqual([['/activite/sinistres', 'Sinistres']]);
+    const icons = Array.from(view.querySelectorAll('nav a path'), (path) => path.getAttribute('d'));
+    expect(new Set(icons).size).toBe(icons.length);
     expect(links('Organisation')).toEqual([['/secteurs', 'Secteurs et métiers']]);
   });
 

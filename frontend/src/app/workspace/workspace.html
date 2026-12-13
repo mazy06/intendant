@@ -132,9 +132,7 @@
             (click)="navigationOpen.set(false)"
           >
             <svg class="navigation-document-icon" viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M2.5 2.5h4.5v4.5H2.5zm6.5 0h4.5v4.5H9zM2.5 9h4.5v4.5H2.5zm6.5 0h4.5v4.5H9z"
-              />
+              <path [attr.d]="navigationIcon(register.id)" />
             </svg>
             @if (!sidebarRail()) {
               {{ register.libelle }}
@@ -159,7 +157,7 @@
               (click)="navigationOpen.set(false)"
             >
               <svg class="navigation-document-icon" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M2 5h12v8.5H2zm4 0V2.5h4V5m-8 3.5h12m-7 0v1h2v-1" />
+                <path [attr.d]="navigationIcon(register.id)" />
               </svg>
               @if (!sidebarRail()) {
                 {{ register.libelle }}
