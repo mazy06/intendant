@@ -1,3 +1,8 @@
+import { CertificateField } from '../ui/metiers/assurance/certificate-check';
+import { ClaimCoverage } from '../ui/metiers/assurance/claim-settlement';
+import { PolicyClause } from '../ui/metiers/assurance/policy-amendment';
+import { InsuranceQuote } from '../ui/metiers/assurance/quote-comparison';
+import { InsuranceSubmission } from '../ui/metiers/assurance/submission-triage';
 import { ForecastSeries } from '../ui/visuals/forecast-chart';
 import { VisualScore } from '../ui/visuals/score-cards';
 import { ReconciliationRow } from '../ui/workflow/reconciliation';
@@ -6,7 +11,7 @@ import { ReviewShare, ReviewTask } from '../ui/workflow/review-summary';
 import { WorkspaceModule } from '../workspace/workspace-sectors';
 
 /**
- * Motif du design system affiché en tête de chaque écran d'activité.
+ * Motif du design system ou composant métier affiché en tête d'un écran d'activité.
  *
  * `evidence` se construit à partir des dossiers réels du registre. Les autres motifs ont besoin de
  * quantités (stocks, scores, montants) que les registres ne portent pas encore : ils affichent des
@@ -14,7 +19,40 @@ import { WorkspaceModule } from '../workspace/workspace-sectors';
  * Une activité absente de cette table suit ses dossiers étape par étape (frise animée).
  */
 export type ActivityView =
+  | { readonly kind: 'timeline'; readonly title: string }
   | { readonly kind: 'evidence'; readonly title: string }
+  | {
+      readonly kind: 'claim';
+      readonly title: string;
+      readonly reference: string;
+      readonly peril: string;
+      readonly coverages: readonly ClaimCoverage[];
+    }
+  | {
+      readonly kind: 'quotes';
+      readonly title: string;
+      readonly coverages: readonly string[];
+      readonly quotes: readonly InsuranceQuote[];
+    }
+  | {
+      readonly kind: 'amendment';
+      readonly title: string;
+      readonly policy: string;
+      readonly premiumBeforeCents: number;
+      readonly premiumAfterCents: number;
+      readonly clauses: readonly PolicyClause[];
+    }
+  | {
+      readonly kind: 'certificate';
+      readonly title: string;
+      readonly reference: string;
+      readonly checks: readonly CertificateField[];
+    }
+  | {
+      readonly kind: 'triage';
+      readonly title: string;
+      readonly submissions: readonly InsuranceSubmission[];
+    }
   | {
       readonly kind: 'forecast';
       readonly title: string;
@@ -50,7 +88,7 @@ export type ActivityView =
       readonly tasks: readonly ReviewTask[];
     };
 
-const evidence = (title: string): ActivityView => ({ kind: 'evidence', title });
+export const evidence = (title: string): ActivityView => ({ kind: 'evidence', title });
 
 const stockForecast = (title: string, actual: number[], forecast: number[]): ActivityView => ({
   kind: 'forecast',
@@ -70,9 +108,7 @@ const workload = (title: string, actual: number[], forecast: number[]): Activity
   riskLabel: 'Charge prévue au-dessus de la capacité',
 });
 
-export const ACTIVITY_VIEWS: Partial<Record<WorkspaceModule, ActivityView>> = {
-  sinistres: evidence('Pièces des sinistres'),
-  attestations: evidence('Attestations à délivrer'),
+const STANDARD_VIEWS: Partial<Record<WorkspaceModule, ActivityView>> = {
   conformite: evidence('Preuves de conformité'),
   'integration-clients': evidence('Dossiers d’intégration'),
   'ressources-humaines': evidence('Demandes des collaborateurs'),
@@ -250,3 +286,14 @@ export const ACTIVITY_VIEWS: Partial<Record<WorkspaceModule, ActivityView>> = {
     ],
   },
 };
+
+/** Vue par défaut : les dossiers réels de l'activité, étape par étape. */
+export const TIMELINE: ActivityView = { kind: 'timeline', title: 'Suivi par étape' };
+
+export type ActivityViews = Partial<Record<WorkspaceModule, readonly ActivityView[]>>;
+
+/** Vues de chaque activité, dans l'ordre d'affichage ; les secteurs détaillés complètent la table. */
+export function activityViews(...sectors: readonly ActivityViews[]): ActivityViews {
+  const standard = Object.entries(STANDARD_VIEWS).map(([module, view]) => [module, [view]]);
+  return Object.assign(Object.fromEntries(standard) as ActivityViews, ...sectors);
+}

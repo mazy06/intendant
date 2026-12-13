@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { RegisterEntry } from '../api/models/register-entry';
 import { SectorRegister } from '../api/models/sector-register';
 import { ActivityOverview } from './activity-overview';
-import { ACTIVITY_VIEWS } from './activity-views';
+import { ACTIVITY_VIEWS } from './activity-catalog';
 
 describe('Vue de l’activité', () => {
   const stages = [
@@ -45,7 +45,7 @@ describe('Vue de l’activité', () => {
   });
 
   it('présente les dossiers comme des justificatifs à réunir', () => {
-    const view = render('sinistres');
+    const view = render('conformite');
     const states = Array.from(
       view.querySelectorAll('app-ui-evidence-progress li .ui-status'),
       (s) => s.textContent?.trim(),
@@ -61,21 +61,43 @@ describe('Vue de l’activité', () => {
     ['rapprochements', 'app-ui-reconciliation'],
     ['rapports-clients', 'app-ui-report-preview'],
     ['clotures-financieres', 'app-ui-review-summary'],
+    ['sinistres', 'app-ui-claim-settlement'],
+    ['devis', 'app-ui-quote-comparison'],
+    ['polices', 'app-ui-policy-amendment'],
+    ['attestations', 'app-ui-certificate-check'],
+    ['soumissions', 'app-ui-submission-triage'],
   ])('affiche pour %s le motif %s, signalé comme exemple', (module, selector) => {
     const view = render(module);
     expect(view.querySelector(selector)).not.toBeNull();
     expect(view.textContent).toContain('Données d’exemple');
   });
 
-  it('utilise chaque motif métier et chaque visuel animé du design system', () => {
-    const kinds = new Set(Object.values(ACTIVITY_VIEWS).map((view) => view.kind));
+  it('complète le composant de l’Assurance par le suivi des dossiers réels', () => {
+    const view = render('sinistres');
+    const titles = Array.from(view.querySelectorAll('h2'), (title) => title.textContent?.trim());
+    expect(titles).toEqual(['Règlement du sinistre', 'Pièces des sinistres']);
+    expect(view.querySelector('app-ui-evidence-progress')).not.toBeNull();
+    const ids = Array.from(view.querySelectorAll('h2'), (title) => title.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('utilise chaque motif métier, chaque visuel animé et chaque composant de l’Assurance', () => {
+    const kinds = new Set(
+      Object.values(ACTIVITY_VIEWS).flatMap((views) => (views ?? []).map((view) => view.kind)),
+    );
     expect([...kinds].sort()).toEqual([
+      'amendment',
+      'certificate',
+      'claim',
       'evidence',
       'forecast',
+      'quotes',
       'reconciliation',
       'report',
       'review',
       'scores',
+      'timeline',
+      'triage',
     ]);
   });
 });
