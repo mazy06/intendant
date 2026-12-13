@@ -63,6 +63,7 @@
   @if (loading()) {
     <app-ui-view-state kind="loading" message="Chargement des dossiers…" />
   } @else if (result(); as entries) {
+    <app-activity-overview [register]="active" [entries]="entries.dossiers" />
     @if (entries.dossiers.length) {
       <ul class="ui-panel register-list" [attr.aria-label]="active.libelle">
         @for (entry of entries.dossiers; track entry.id) {

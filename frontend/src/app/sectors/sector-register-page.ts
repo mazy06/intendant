@@ -18,6 +18,7 @@ import { SectorRegister } from '../api/models/sector-register';
 import { UiAlert } from '../ui/alert/alert';
 import { UiViewState } from '../ui/view-state/view-state';
 import { WorkspaceModule, WorkspaceSectors } from '../workspace/workspace-sectors';
+import { ActivityOverview } from './activity-overview';
 
 interface RegisterScope {
   module: WorkspaceModule;
@@ -27,6 +28,7 @@ interface RegisterScope {
 @Component({
   selector: 'app-sector-register-page',
   imports: [
+    ActivityOverview,
     FormsModule,
     MatButtonModule,
     MatFormFieldModule,

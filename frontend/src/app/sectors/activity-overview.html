@@ -1,0 +1,46 @@
+@let current = view();
+<section class="ui-panel activity-overview" aria-labelledby="activity-overview-title">
+  <header class="activity-overview-heading">
+    <h2 id="activity-overview-title">{{ current?.title ?? 'Suivi par étape' }}</h2>
+    @if (current && current.kind !== 'evidence') {
+      <span class="ui-status ui-status-muted">Données d’exemple</span>
+    }
+  </header>
+  @if (current?.kind === 'evidence') {
+    <app-ui-evidence-progress [items]="evidence()" [readOnly]="true" />
+  } @else if (current?.kind === 'forecast') {
+    <app-ui-forecast-chart
+      [series]="current.series"
+      [direction]="current.direction"
+      [thresholdLabel]="current.thresholdLabel"
+      [riskLabel]="current.riskLabel"
+    />
+  } @else if (current?.kind === 'scores') {
+    <app-ui-score-cards [scores]="current.scores" />
+  } @else if (current?.kind === 'reconciliation') {
+    <app-ui-reconciliation [rows]="current.rows" />
+  } @else if (current?.kind === 'report') {
+    <app-ui-report-preview
+      [title]="current.title"
+      [period]="current.period"
+      [sources]="sources()"
+      [figures]="current.figures"
+      [total]="current.total"
+      (sourceChanged)="updateSource($event)"
+    />
+  } @else if (current?.kind === 'review') {
+    <app-ui-review-summary
+      [allocationLabel]="current.allocationLabel"
+      [allocationTotal]="current.allocationTotal"
+      [shares]="current.shares"
+      [title]="current.meeting"
+      [dateTime]="current.dateTime"
+      [dateLabel]="current.dateLabel"
+      [attendees]="current.attendees"
+      [tasks]="tasks()"
+      (taskChanged)="updateTask($event)"
+    />
+  } @else {
+    <app-ui-process-timeline [steps]="steps()" [initialStep]="busiestStep()" />
+  }
+</section>
